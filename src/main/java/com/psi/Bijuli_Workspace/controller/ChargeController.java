@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
 import com.psi.Bijuli_Workspace.dto.BillDTO;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
-
 import com.psi.Bijuli_Workspace.service.ChargeService;
 
 
@@ -51,4 +50,24 @@ public class ChargeController {
         BillDTO bill = chargeService.getBillByReceiptNumber(receiptNumber);
         return ResponseEntity.ok(bill);
     }
+
+    @PostMapping("/cancel")
+    public ResponseEntity<String> cancelCharge(@RequestParam Long chargeId, @RequestParam String cancelledBy) {
+        chargeService.cancelCharge(chargeId, cancelledBy);
+        return ResponseEntity.ok("Charge cancelled and ledger updated");
+    }
+
+    @PostMapping("/refund")
+    public ResponseEntity<String> refundCharge(@RequestParam Long customerId, @RequestParam BigDecimal refundAmount, @RequestParam String refundedBy) {
+        chargeService.refundCharge(customerId, refundAmount, refundedBy);
+        return ResponseEntity.ok("Charge refunded and ledger updated");
+    }
+
+    @PostMapping("/cancel-payment")
+    public ResponseEntity<String> cancelPayment(@RequestParam String receiptNumber, @RequestParam String cancelledBy) {
+        chargeService.cancelPayment(receiptNumber, cancelledBy);
+        return ResponseEntity.ok("Payment cancelled and ledger updated");
+    }
+    
+    
 }

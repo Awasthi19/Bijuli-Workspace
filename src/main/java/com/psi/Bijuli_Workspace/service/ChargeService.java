@@ -345,8 +345,6 @@ public class ChargeService {
         return "REC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
-
-
     public BillDTO getBillByReceiptNumber(String receiptNumber) {
         LedgerEntry paymentEntry = ledgerEntryRepository.findByReceiptNumber(receiptNumber)
                 .orElseThrow(() -> new RuntimeException("Receipt number not found: " + receiptNumber));
@@ -373,6 +371,139 @@ public class ChargeService {
         return bill;
     }
 
-    
+    @Transactional
+    public void cancelCharge(Long chargeId, String cancelledBy) {
+        // Fetch the charge that needs to be cancelled
+        Charge charge = chargeRepository.findById(chargeId)
+                .orElseThrow(() -> new RuntimeException("Charge not found with ID: " + chargeId));
+        
+        Customer customer = charge.getCustomer();
+        BigDecimal chargeAmount = charge.getAmount();
+        
+        // Get all payments related to this charge before deletion
+        List<ChargePayment> payments = new ArrayList<>(charge.getPayments());
+        BigDecimal totalPaid = charge.getTotalPaid();
+        
+        // Create a ledger entry to reverse the charge
+        LedgerEntry reversalEntry = new LedgerEntry();
+        reversalEntry.setCustomer(customer);
+        reversalEntry.setDate(LocalDateTime.now());
+        reversalEntry.setDescription("Cancelled: " + charge.getDescription());
+        reversalEntry.setDebit(BigDecimal.ZERO);
+        reversalEntry.setCredit(chargeAmount);
+        reversalEntry.setEntryBy(cancelledBy);
+        
+        // Add details about the payments in the remarks
+        StringBuilder remarksBuilder = new StringBuilder("Charge #" + chargeId + " cancelled. ");
+        
+        if (!payments.isEmpty()) {
+            remarksBuilder.append("Related payments: ");
+            for (ChargePayment payment : payments) {
+                remarksBuilder.append("Receipt #")
+                             .append(payment.getReceiptNumber() != null ? payment.getReceiptNumber() : "N/A")
+                             .append(" (")
+                             .append(payment.getAmount())
+                             .append("), ");
+            }
+            // Remove the trailing comma and space
+            if (payments.size() > 0) {
+                remarksBuilder.setLength(remarksBuilder.length() - 2);
+            }
+        }
+        
+        reversalEntry.setRemarks(remarksBuilder.toString());
+        
+        // Calculate the new balance
+        BigDecimal currentBalance = calculateCustomerBalance(customer);
+        reversalEntry.setBalance(currentBalance.subtract(chargeAmount));
+        
+        // Save the reversal entry
+        ledgerEntryRepository.save(reversalEntry);
+        
+        // Delete the charge (this will also delete related payments due to CascadeType.ALL)
+        chargeRepository.delete(charge);
+        
+        // Log the cancellation
+        System.out.println("Charge #" + chargeId + " cancelled by " + cancelledBy + 
+                           ". Amount: " + chargeAmount + ", Paid: " + totalPaid);
+    }
+
+    @Transactional
+    public void refundCharge(Long customerId, BigDecimal refundAmount, String refundedBy) {
+        // get the customer balance
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
+        
+        BigDecimal customerBalance = calculateCustomerBalance(customer);
+
+        if (customerBalance.compareTo(BigDecimal.ZERO) < 0) {
+            // check if the refund amount is greater than the balance
+
+            if (refundAmount.compareTo(customerBalance.abs()) > 0) {
+                throw new RuntimeException("Refund amount is greater than the balance");
+            }
+
+            // create a ledger entry for refund
+            LedgerEntry refundEntry = new LedgerEntry();
+            refundEntry.setCustomer(customer);
+            refundEntry.setDate(LocalDateTime.now());
+            refundEntry.setDescription("Refund");
+            refundEntry.setDebit(refundAmount);
+            refundEntry.setCredit(BigDecimal.ZERO);
+            refundEntry.setEntryBy(refundedBy);
+            refundEntry.setBalance(customerBalance.add(refundAmount));
+
+            // save the ledger entry
+            ledgerEntryRepository.save(refundEntry);
+        }
+        else {
+            throw new RuntimeException("Customer has an outstanding balance");
+        }
+    }
+
+
+    @Transactional
+    public void cancelPayment(String receiptNumber, String cancelledBy) {
+        // Step 1: Find the original payment ledger entry
+        LedgerEntry originalEntry = ledgerEntryRepository.findByReceiptNumber(receiptNumber)
+            .orElseThrow(() -> new RuntimeException("Payment not found with receipt number: " + receiptNumber));
+
+        BigDecimal paymentAmount = originalEntry.getCredit();
+        if (paymentAmount == null || paymentAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("Invalid payment amount for receipt number: " + receiptNumber);
+        }
+
+        // Step 2: Find and reverse all charge payments associated with this receipt number
+        List<ChargePayment> chargePayments = chargePaymentRepository.findByReceiptNumber(receiptNumber);
+        for (ChargePayment cp : chargePayments) {
+            Charge charge = cp.getCharge();
+            // Remove the payment from the charge's payment list
+            charge.getPayments().remove(cp);
+            // Update the charge's paid status if it’s no longer fully paid
+            if (!charge.isFullyPaid()) {
+                charge.setPaid(false);
+                charge.setPaidDate(null);
+            }
+            // Note: orphanRemoval=true on Charge.payments will delete the ChargePayment when the charge is saved
+        }
+
+        // Step 3: Calculate the current customer balance
+        BigDecimal currentBalance = calculateCustomerBalance(originalEntry.getCustomer());
+
+        // Step 4: Create a reversing ledger entry
+        LedgerEntry reversalEntry = new LedgerEntry();
+        reversalEntry.setCustomer(originalEntry.getCustomer());
+        reversalEntry.setDate(LocalDateTime.now());
+        reversalEntry.setDescription("Cancelled Payment: " + originalEntry.getDescription());
+        reversalEntry.setDebit(paymentAmount);
+        reversalEntry.setCredit(BigDecimal.ZERO);
+        reversalEntry.setBalance(currentBalance.add(paymentAmount));
+        reversalEntry.setEntryBy(cancelledBy);
+        reversalEntry.setRemarks("Cancelled payment with receipt number " + receiptNumber);
+
+        // Step 5: Persist the changes
+        ledgerEntryRepository.save(reversalEntry);
+        // Charges are managed entities; changes to their payments list will be persisted on transaction commit
+    }
 
 }

@@ -1,0 +1,53 @@
+package com.psi.Bijuli_Workspace.repository;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.psi.Bijuli_Workspace.model.Rate;
+import com.psi.Bijuli_Workspace.model.RateType;
+
+/**
+ * Repository interface for managing Rate entities.
+ */
+@Repository
+public interface RateRepository extends JpaRepository<Rate, Long> {
+
+    /**
+     * Finds all rates of a specific rate type.
+     * @param rateType The type of rate to retrieve.
+     * @return A list of rates matching the rate type.
+     */
+    List<Rate> findByRateType(RateType rateType);
+
+    /**
+     * Finds all rates applicable to a specific customer type.
+     * @param customerType The customer type to filter by.
+     * @return A list of rates for the specified customer type.
+     */
+    List<Rate> findByCustomerType(String customerType);
+
+    /**
+     * Finds all rates of a specific rate type and customer type.
+     * @param rateType The type of rate.
+     * @param customerType The customer type.
+     * @return A list of rates matching both rate type and customer type.
+     */
+    List<Rate> findByRateTypeAndCustomerType(RateType rateType, String customerType);
+
+    /**
+     * Finds all rates of a specific rate type, ordered by minThreshold ascending.
+     * @param rateType The type of rate.
+     * @return A list of rates ordered by minThreshold.
+     */
+    List<Rate> findByRateTypeOrderByMinThresholdAsc(RateType rateType);
+
+    /**
+     * Finds all rates of a specific rate type and customer type, ordered by minThreshold ascending.
+     * @param rateType The type of rate.
+     * @param customerType The customer type.
+     * @return A list of rates ordered by minThreshold.
+     */
+    List<Rate> findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType rateType, String customerType);
+}

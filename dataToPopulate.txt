@@ -83,3 +83,50 @@ Invoke-RestMethod -Uri "http://localhost:8081/api/charges/administrative" -Metho
 Invoke-RestMethod -Uri "http://localhost:8081/api/charges/meter-reading" -Method Post -ContentType "application/json" -Body '{"customerId": 1, "year": 2025, "month": "October", "currentReading": 250}'
 Invoke-RestMethod -Uri "http://localhost:8081/api/charges/pay?customerId=1&amount=600.00&paidBy=sus" -Method Post
 Invoke-RestMethod -Uri "http://localhost:8081/api/charges/bill?receiptNumber=REC-D0930484" -Method Get
+
+Invoke-RestMethod -Method Post -Uri "http://localhost:8081/api/charges/cancel?chargeId=5&cancelledBy=ADMIN" -ContentType "application/json"
+
+Invoke-RestMethod -Method Post -Uri "http://localhost:8081/api/charges/refund?customerId=1&refundAmount=100.00&refundedBy=ADMIN" -ContentType "application/json"
+
+Invoke-RestMethod -Uri "http://localhost:8081/api/charges/cancel-payment?receiptNumber=REC-EFD93FE5&cancelledBy=admin" -Method Post
+
+-- PENALTY rates
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('PENALTY', 5, 14, 23, NULL);
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('PENALTY', 10, 24, 33, NULL);
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('PENALTY', 15, 34, NULL, NULL);
+
+-- UNIT_CONSUMPTION rates for GENERAL
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('UNIT_CONSUMPTION', 8, 0, 30, 'GENERAL');
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('UNIT_CONSUMPTION', 9, 31, 100, 'GENERAL');
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('UNIT_CONSUMPTION', 10, 101, NULL, 'GENERAL');
+
+-- UNIT_CONSUMPTION rates for AGRICULTURE
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('UNIT_CONSUMPTION', 7.5, 0, 30, 'AGRICULTURE');
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('UNIT_CONSUMPTION', 8, 31, 100, 'AGRICULTURE');
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('UNIT_CONSUMPTION', 9, 101, NULL, 'AGRICULTURE');
+
+-- CUSTOMER_REGISTRATION rates
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('CUSTOMER_REGISTRATION', 1000, NULL, NULL, 'PRIVATE');
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('CUSTOMER_REGISTRATION', 500, NULL, NULL, 'AGRICULTURE');
+
+-- METER_CONNECTION rate
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
+VALUES ('METER_CONNECTION', 500, NULL, NULL, NULL);
