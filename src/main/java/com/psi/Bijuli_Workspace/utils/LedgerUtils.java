@@ -1,0 +1,193 @@
+package com.psi.Bijuli_Workspace.utils;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import com.psi.Bijuli_Workspace.model.Charge;
+import com.psi.Bijuli_Workspace.model.ChargePayment;
+import com.psi.Bijuli_Workspace.model.Customer;
+import com.psi.Bijuli_Workspace.model.CustomerType;
+import com.psi.Bijuli_Workspace.model.LedgerEntry;
+import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
+import com.psi.Bijuli_Workspace.model.Rate;
+import com.psi.Bijuli_Workspace.model.RateType;
+import com.psi.Bijuli_Workspace.repository.ChargeRepository;
+import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
+import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
+import com.psi.Bijuli_Workspace.repository.RateRepository;
+
+@Component
+public class LedgerUtils {
+
+    @Autowired
+    private LedgerEntryRepository ledgerEntryRepository;
+
+    @Autowired
+    private ChargeRepository chargeRepository;
+
+    @Autowired
+    private RateRepository rateRepository;
+
+    @Autowired CustomerTypeRepository customerTypeRepository;
+
+    public void addChargeToLedger(Charge charge) {
+        BigDecimal currentBalance = calculateCustomerBalance(charge.getCustomer());
+        BigDecimal chargeAmount = charge.getAmount();
+        BigDecimal debitAmount = chargeAmount;
+        BigDecimal creditAmount = BigDecimal.ZERO;
+
+        if (currentBalance.compareTo(BigDecimal.ZERO) < 0) {
+            BigDecimal advancePayment = currentBalance.abs();
+            BigDecimal amountPaidInternally = advancePayment.min(chargeAmount);
+
+            if (amountPaidInternally.compareTo(BigDecimal.ZERO) > 0) {
+                ChargePayment internalPayment = new ChargePayment();
+                internalPayment.setCharge(charge);
+                internalPayment.setAmount(amountPaidInternally);
+                internalPayment.setPaidDate(LocalDateTime.now());
+                internalPayment.setReceiptNumber(null);
+                charge.addPayment(internalPayment);
+
+                creditAmount = amountPaidInternally;
+
+                if (charge.isFullyPaid()) {
+                    charge.setPaid(true);
+                    charge.setPaidDate(LocalDateTime.now());
+                }
+
+                chargeRepository.save(charge);
+            }
+        }
+
+        LedgerEntry ledgerEntry = new LedgerEntry();
+        ledgerEntry.setCustomer(charge.getCustomer());
+        ledgerEntry.setDate(LocalDateTime.now());
+        ledgerEntry.setDescription(charge.getDescription());
+        ledgerEntry.setDebit(debitAmount);
+        ledgerEntry.setCredit(creditAmount);
+        ledgerEntry.setBalance(currentBalance.compareTo(BigDecimal.ZERO) < 0 ?
+                currentBalance.add(debitAmount) :
+                currentBalance.add(debitAmount).subtract(creditAmount));
+        ledgerEntry.setEntryBy("SYSTEM");
+
+        if (creditAmount.compareTo(BigDecimal.ZERO) > 0) {
+            ledgerEntry.setRemarks("Adjusted with advance payment of " + creditAmount);
+        }
+
+        ledgerEntryRepository.save(ledgerEntry);
+    }
+
+    public BigDecimal calculateCustomerBalance(Customer customer) {
+        List<LedgerEntry> entries = ledgerEntryRepository.findByCustomerIdOrderByDateDesc(customer.getId());
+        return entries.isEmpty() ? BigDecimal.ZERO : entries.get(0).getBalance();
+    }
+
+    public BigDecimal determinePenalty(Charge charge) {
+        // If charge is not a MeterReadingCharge, no penalty applies
+        if (!(charge instanceof MeterReadingCharge)) return BigDecimal.ZERO;
+        
+        MeterReadingCharge meterCharge = (MeterReadingCharge) charge;
+        LocalDateTime currentDate = LocalDateTime.now();
+        
+        // Find the last payment date or default to upload date
+        LocalDateTime lastPaymentDate = meterCharge.getPayments().stream()
+                .map(ChargePayment::getPaidDate)
+                .max(LocalDateTime::compareTo)
+                .orElse(meterCharge.getUploadDate());
+        
+        // If no last payment date, no penalty
+        if (lastPaymentDate == null) return BigDecimal.ZERO;
+        
+        // Calculate how many minutes late the payment is
+        long minutesLate = ChronoUnit.MINUTES.between(lastPaymentDate, currentDate);
+        
+        // Calculate unpaid amount
+        BigDecimal totalPaid = charge.getTotalPaid() != null ? charge.getTotalPaid() : BigDecimal.ZERO;
+        BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
+        
+        // If nothing unpaid, no penalty
+        if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0) return BigDecimal.ZERO;
+
+        // hey look here
+        CustomerType customerType = customerTypeRepository.findById(charge.getCustomer().getCustomerType().getId())
+                .orElseThrow(() -> new RuntimeException("Customer type not found"));
+        
+        // Determine which penalty rate to apply based on minutes late
+        List<Rate> penaltyRates = rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType.PENALTY, customerType);
+        
+        // Find the applicable penalty rate based on thresholds
+        BigDecimal penaltyRate = BigDecimal.ZERO;
+        
+        
+        for (Rate rate : penaltyRates) {
+            
+            // Check if minutes late falls within this rate's thresholds
+            boolean meetsMinThreshold = rate.getMinThreshold() == null || minutesLate >= rate.getMinThreshold();
+            boolean meetsMaxThreshold = rate.getMaxThreshold() == null || minutesLate <= rate.getMaxThreshold();
+            
+            if (meetsMinThreshold && meetsMaxThreshold) {
+                penaltyRate = rate.getValue();
+                break;
+            }
+        }
+    
+        // Calculate penalty amount (penalty rate is assumed to be a percentage in the database)
+        return unpaidAmount.multiply(penaltyRate.divide(BigDecimal.valueOf(100)));
+    }
+
+    public BigDecimal calculateTieredAmount(BigDecimal consumptionUnits, CustomerType customerType) {
+        List<Rate> rates = rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(
+            RateType.UNIT_CONSUMPTION, customerType);
+    
+        if (rates.isEmpty()) {
+            throw new RuntimeException("No rates defined for customer type: " + customerType);
+        }
+    
+        // Special case: single rate with no thresholds (flat rate)
+        if (rates.size() == 1 && rates.get(0).getMinThreshold() == null && rates.get(0).getMaxThreshold() == null) {
+            return consumptionUnits.multiply(rates.get(0).getValue());
+        }
+    
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        BigDecimal unitsRemaining = consumptionUnits;
+        
+        for (Rate rate : rates) {
+            if (unitsRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+                break;
+            }
+    
+            BigDecimal tierUnits;
+            Integer minThreshold = rate.getMinThreshold() != null ? rate.getMinThreshold() : 0;
+            Integer maxThreshold = rate.getMaxThreshold();
+    
+            if (maxThreshold == null) {
+                tierUnits = unitsRemaining;
+            } else {
+                BigDecimal tierMax = BigDecimal.valueOf(maxThreshold);
+                BigDecimal tierMin = BigDecimal.valueOf(minThreshold);
+                BigDecimal tierRange = tierMax.subtract(tierMin);
+                
+                if (consumptionUnits.compareTo(tierMin) <= 0) {
+                    continue;
+                }
+                
+                tierUnits = consumptionUnits.min(tierMax).subtract(tierMin);
+                if (tierUnits.compareTo(BigDecimal.ZERO) < 0) {
+                    tierUnits = BigDecimal.ZERO;
+                }
+            }
+    
+            BigDecimal tierAmount = tierUnits.multiply(rate.getValue());
+            totalAmount = totalAmount.add(tierAmount);
+            unitsRemaining = unitsRemaining.subtract(tierUnits);
+        }
+    
+        return totalAmount;
+    }
+
+}

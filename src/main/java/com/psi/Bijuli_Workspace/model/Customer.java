@@ -6,6 +6,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -15,10 +17,16 @@ public class Customer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String customerNo;
-    private LocalDate registrationDate;
-    private LocalDate meterConnectedDate;
     private String customersNameEnglish;
     private String customersNameNepali;
+    private String nibedanDartaNumber;
+    private LocalDate registrationDate;
+
+    private String gender;
+    private String spouseName;
+    private String fatherName;
+    private String grandFatherName;
+    private LocalDate dob;
     private String citizenshipNo;
     private LocalDate citizenshipIssueDate;
     private String citizenshipIssueDistrict;
@@ -26,20 +34,15 @@ public class Customer {
     private String addressNepali;
     private String marga;
     private String mobileNumber;
-    private String meterStatus;
-    private String customerType;
-    private String ampereRating;
+    private String numberOfConsumers;
+
+    @ManyToOne
+    @JoinColumn(name = "customer_type_id")
+    private CustomerType customerType;
+
     private String meterSerial;
     private String meterInitialReading;
-    private LocalDate readingEffectiveDate;
-    private String numberOfConsumers;
-    private String gender;
-    private String spouseName;
-    private String fatherName;
-    private String grandFatherName;
-    private String nibedanDartaNumber;
-    private LocalDate dob;
-    private String transformer;
+    
 
     private boolean active = true;
 
@@ -50,8 +53,6 @@ public class Customer {
     public void setCustomerNo(String customerNo) { this.customerNo = customerNo; }
     public LocalDate getRegistrationDate() { return registrationDate; }
     public void setRegistrationDate(LocalDate registrationDate) { this.registrationDate = registrationDate; }
-    public LocalDate getMeterConnectedDate() { return meterConnectedDate; }
-    public void setMeterConnectedDate(LocalDate meterConnectedDate) { this.meterConnectedDate = meterConnectedDate; }
     public String getCustomersNameEnglish() { return customersNameEnglish; }
     public void setCustomersNameEnglish(String customersNameEnglish) { this.customersNameEnglish = customersNameEnglish; }
     public String getCustomersNameNepali() { return customersNameNepali; }
@@ -70,18 +71,12 @@ public class Customer {
     public void setMarga(String marga) { this.marga = marga; }
     public String getMobileNumber() { return mobileNumber; }
     public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
-    public String getMeterStatus() { return meterStatus; }
-    public void setMeterStatus(String meterStatus) { this.meterStatus = meterStatus; }
-    public String getCustomerType() { return customerType; }
-    public void setCustomerType(String customerType) { this.customerType = customerType; }
-    public String getAmpereRating() { return ampereRating; }
-    public void setAmpereRating(String ampereRating) { this.ampereRating = ampereRating; }
+    public CustomerType getCustomerType() { return customerType; }
+    public void setCustomerType(CustomerType customerType) { this.customerType = customerType; }
     public String getMeterSerial() { return meterSerial; }
     public void setMeterSerial(String meterSerial) { this.meterSerial = meterSerial; }
     public String getMeterInitialReading() { return meterInitialReading; }
     public void setMeterInitialReading(String meterInitialReading) { this.meterInitialReading = meterInitialReading; }
-    public LocalDate getReadingEffectiveDate() { return readingEffectiveDate; }
-    public void setReadingEffectiveDate(LocalDate readingEffectiveDate) { this.readingEffectiveDate = readingEffectiveDate; }
     public String getNumberOfConsumers() { return numberOfConsumers; }
     public void setNumberOfConsumers(String numberOfConsumers) { this.numberOfConsumers = numberOfConsumers; }
     public String getGender() { return gender; }
@@ -96,8 +91,6 @@ public class Customer {
     public void setNibedanDartaNumber(String nibedanDartaNumber) { this.nibedanDartaNumber = nibedanDartaNumber; }
     public LocalDate getDob() { return dob; }
     public void setDob(LocalDate dob) { this.dob = dob; }
-    public String getTransformer() { return transformer; }
-    public void setTransformer(String transformer) { this.transformer = transformer; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
 }

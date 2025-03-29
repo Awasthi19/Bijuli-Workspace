@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.psi.Bijuli_Workspace.model.CustomerType;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
@@ -75,7 +76,7 @@ public class RateService {
      * @param customerType The customer type (e.g., "GENERAL", "AGRICULTURE").
      * @return A list of unit consumption rates.
      */
-    public List<Rate> getUnitConsumptionRates(String customerType) {
+    public List<Rate> getUnitConsumptionRates(CustomerType customerType) {
         return rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType.UNIT_CONSUMPTION, customerType);
     }
 
@@ -87,22 +88,5 @@ public class RateService {
         return rateRepository.findByRateTypeOrderByMinThresholdAsc(RateType.PENALTY);
     }
 
-    /**
-     * Retrieves the customer registration rate for a specific customer type.
-     * @param customerType The customer type.
-     * @return The registration rate, or null if not found.
-     */
-    public Rate getCustomerRegistrationRate(String customerType) {
-        List<Rate> rates = rateRepository.findByRateTypeAndCustomerType(RateType.CUSTOMER_REGISTRATION, customerType);
-        return rates.isEmpty() ? null : rates.get(0);
-    }
 
-    /**
-     * Retrieves the meter connection rate.
-     * @return The meter connection rate, or null if not found.
-     */
-    public Rate getMeterConnectionRate() {
-        List<Rate> rates = rateRepository.findByRateType(RateType.METER_CONNECTION);
-        return rates.isEmpty() ? null : rates.get(0);
-    }
 }

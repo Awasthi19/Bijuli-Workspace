@@ -9,6 +9,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -26,14 +28,15 @@ public class Rate {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal value;
 
-    @Column(name = "min_threshold")
+    @Column(name = "min_threshold") 
     private Integer minThreshold;
 
-    @Column(name = "max_threshold")
+    @Column(name = "max_threshold") 
     private Integer maxThreshold;
 
-    @Column(name = "customer_type")
-    private String customerType;
+    @ManyToOne
+    @JoinColumn(name = "customer_type")
+    private CustomerType customerType;
 
     // Getters and Setters
     public Long getId() {
@@ -76,11 +79,11 @@ public class Rate {
         this.maxThreshold = maxThreshold;
     }
 
-    public String getCustomerType() {
+    public CustomerType getCustomerType() {
         return customerType;
     }
 
-    public void setCustomerType(String customerType) {
+    public void setCustomerType(CustomerType customerType) {
         this.customerType = customerType;
     }
 }

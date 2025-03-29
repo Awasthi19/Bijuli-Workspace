@@ -1,5 +1,6 @@
 package com.psi.Bijuli_Workspace.service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -8,10 +9,11 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.psi.Bijuli_Workspace.config.DateConverter;
 import com.psi.Bijuli_Workspace.dto.CustomerRequest;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
+import com.psi.Bijuli_Workspace.utils.NumberGenerator;
+import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 
 @Service
 public class CustomerService {
@@ -20,93 +22,93 @@ public class CustomerService {
     private CustomerRepository customerRepository;
 
     @Autowired
-    private DateConverter dateConverter;
+    private CustomerTypeRepository customerTypeRepository;
+    
+    @Autowired
+    private NumberGenerator numberGenerator;
 
     public Customer registerCustomer(CustomerRequest request) {
         Customer customer = new Customer();
-        customer.setCustomerNo(request.getCustomerNumber());
-        customer.setRegistrationDate(request.getRegistrationDate() != null ? dateConverter.bsToAd(request.getRegistrationDate()) : null);
-        customer.setMeterConnectedDate(request.getMeterConnectedDate() != null ? dateConverter.bsToAd(request.getMeterConnectedDate()) : null);
+
+        // Always generate customer number and Nibedan Darta number
+        String customerNumber = numberGenerator.generateCustomerNumber();
+        String nibedanDartaNumber = numberGenerator.generateNibedanDartaNumber();
+        
+        customer.setCustomerNo(customerNumber);
+        customer.setNibedanDartaNumber(nibedanDartaNumber);
+        
+        customer.setRegistrationDate(request.getRegistrationDate() != null ? 
+            LocalDate.parse(request.getRegistrationDate()) : null);
         customer.setCustomersNameEnglish(request.getCustomerNameEnglish());
         customer.setCustomersNameNepali(request.getCustomerNameNepali());
         customer.setCitizenshipNo(request.getCitizenshipNumber());
-        customer.setCitizenshipIssueDate(request.getCitizenshipIssueDate() != null ? dateConverter.bsToAd(request.getCitizenshipIssueDate()) : null);
+        customer.setCitizenshipIssueDate(request.getCitizenshipIssueDate() != null ? 
+            LocalDate.parse(request.getCitizenshipIssueDate()) : null);
         customer.setCitizenshipIssueDistrict(request.getCitizenshipIssueDistrict());
         customer.setAddressEnglish(request.getAddressEnglish());
         customer.setAddressNepali(request.getAddressNepali());
         customer.setMarga(request.getMarga());
         customer.setMobileNumber(request.getMobileNumber());
-        customer.setMeterStatus(request.getMeterStatus());
-        customer.setCustomerType(request.getCustomerType());
-        customer.setAmpereRating(request.getAmpereRating());
+        
+        // Look up and set the CustomerType
+        if (request.getCustomerTypeName() != null && request.getAmpereRating() != null) {
+            customerTypeRepository.findByCustomerTypeNameAndAmpereRating(
+                request.getCustomerTypeName(), 
+                request.getAmpereRating()
+            ).ifPresent(customer::setCustomerType);
+        }
+        
         customer.setMeterSerial(request.getMeterSerial());
         customer.setMeterInitialReading(request.getMeterInitialReading());
-        customer.setReadingEffectiveDate(request.getReadingEffectiveDate() != null ? dateConverter.bsToAd(request.getReadingEffectiveDate()) : null);
+        
         customer.setNumberOfConsumers(request.getNumberOfConsumers());
         customer.setGender(request.getGender());
         customer.setSpouseName(request.getSpouseName());
         customer.setFatherName(request.getFatherName());
         customer.setGrandFatherName(request.getGrandFatherName());
-        customer.setNibedanDartaNumber(request.getNibedanDartaNumber());
-        customer.setDob(request.getDob() != null ? dateConverter.bsToAd(request.getDob()) : null);
-        customer.setTransformer(request.getTransformer());
+        customer.setDob(request.getDob() != null ? 
+            LocalDate.parse(request.getDob()) : null);
 
         customer = customerRepository.save(customer);
-
         return customer;
     }
 
     public List<Customer> searchCustomers(String customerIdQuery, String customerNameQuery) {
-        // If both queries are provided, search by both criteria
         if (customerIdQuery != null && !customerIdQuery.isEmpty() && 
             customerNameQuery != null && !customerNameQuery.isEmpty()) {
             
             List<Customer> idResults = new ArrayList<>();
             try {
-                // Try to find by numeric ID
-                Long id = Long.parseLong(customerIdQuery);
-                customerRepository.findById(id).ifPresent(idResults::add);
+                customerRepository.findById(Long.valueOf(customerIdQuery)).ifPresent(idResults::add);
             } catch (NumberFormatException e) {
-                // If not a number, try to find by partial customerNo match
                 idResults = customerRepository.findByCustomerNoContainingIgnoreCase(customerIdQuery);
             }
             
-            // Find by name
             List<Customer> nameResults = customerRepository.findByCustomersNameContainingIgnoreCase(customerNameQuery);
-            
-            // Combine results (keeping only customers that match both criteria)
             return idResults.stream()
                     .filter(nameResults::contains)
                     .collect(Collectors.toList());
         }
-        // If only ID query is provided
         else if (customerIdQuery != null && !customerIdQuery.isEmpty()) {
             try {
-                // Try to find by numeric ID first
-                Long id = Long.parseLong(customerIdQuery);
-                Optional<Customer> byId = customerRepository.findById(id);
+                Optional<Customer> byId = customerRepository.findById(Long.valueOf(customerIdQuery));
                 if (byId.isPresent()) {
                     return List.of(byId.get());
                 }
             } catch (NumberFormatException e) {
-                // Not a numeric ID, continue to next check
+                // Not a numeric ID
             }
             
-            // Try exact match on customerNo
             Optional<Customer> exactMatch = customerRepository.findByCustomerNo(customerIdQuery);
             if (exactMatch.isPresent()) {
                 return List.of(exactMatch.get());
             }
             
-            // If no exact match, try partial match
             return customerRepository.findByCustomerNoContainingIgnoreCase(customerIdQuery);
         } 
-        // If only name query is provided
         else if (customerNameQuery != null && !customerNameQuery.isEmpty()) {
-            // Search by name
             return customerRepository.findByCustomersNameContainingIgnoreCase(customerNameQuery);
         } 
-        // If no query parameters, return all customers
         else {
             return customerRepository.findAll();
         }
@@ -126,12 +128,8 @@ public class CustomerService {
     
     private void updateCustomerFields(Customer customer, CustomerRequest request) {
         Optional.ofNullable(request.getRegistrationDate())
-                .map(dateConverter::bsToAd)
+                .map(LocalDate::parse)
                 .ifPresent(customer::setRegistrationDate);
-                
-        Optional.ofNullable(request.getMeterConnectedDate())
-                .map(dateConverter::bsToAd)
-                .ifPresent(customer::setMeterConnectedDate);
                 
         Optional.ofNullable(request.getCustomerNameEnglish())
                 .ifPresent(customer::setCustomersNameEnglish);
@@ -143,7 +141,7 @@ public class CustomerService {
                 .ifPresent(customer::setCitizenshipNo);
                 
         Optional.ofNullable(request.getCitizenshipIssueDate())
-                .map(dateConverter::bsToAd)
+                .map(LocalDate::parse)
                 .ifPresent(customer::setCitizenshipIssueDate);
                 
         Optional.ofNullable(request.getCitizenshipIssueDistrict())
@@ -160,25 +158,30 @@ public class CustomerService {
                 
         Optional.ofNullable(request.getMobileNumber())
                 .ifPresent(customer::setMobileNumber);
+        
+        // Update customer type based on whether one or both components changed
+        if (request.getCustomerTypeName() != null || request.getAmpereRating() != null) {
+            // Get the current values if new ones aren't provided
+            String typeName = request.getCustomerTypeName() != null ? 
+                request.getCustomerTypeName() : 
+                (customer.getCustomerType() != null ? customer.getCustomerType().getCustomerTypeName() : null);
                 
-        Optional.ofNullable(request.getMeterStatus())
-                .ifPresent(customer::setMeterStatus);
-                
-        Optional.ofNullable(request.getCustomerType())
-                .ifPresent(customer::setCustomerType);
-                
-        Optional.ofNullable(request.getAmpereRating())
-                .ifPresent(customer::setAmpereRating);
+            String ampereRating = request.getAmpereRating() != null ? 
+                request.getAmpereRating() : 
+                (customer.getCustomerType() != null ? customer.getCustomerType().getAmpereRating() : null);
+            
+            // Only attempt to find and update customer type if we have both values
+            if (typeName != null && ampereRating != null) {
+                customerTypeRepository.findByCustomerTypeNameAndAmpereRating(typeName, ampereRating)
+                    .ifPresent(customer::setCustomerType);
+            }
+        }
                 
         Optional.ofNullable(request.getMeterSerial())
                 .ifPresent(customer::setMeterSerial);
                 
         Optional.ofNullable(request.getMeterInitialReading())
                 .ifPresent(customer::setMeterInitialReading);
-                
-        Optional.ofNullable(request.getReadingEffectiveDate())
-                .map(dateConverter::bsToAd)
-                .ifPresent(customer::setReadingEffectiveDate);
                 
         Optional.ofNullable(request.getNumberOfConsumers())
                 .ifPresent(customer::setNumberOfConsumers);
@@ -199,11 +202,8 @@ public class CustomerService {
                 .ifPresent(customer::setNibedanDartaNumber);
                 
         Optional.ofNullable(request.getDob())
-                .map(dateConverter::bsToAd)
+                .map(LocalDate::parse)
                 .ifPresent(customer::setDob);
-                
-        Optional.ofNullable(request.getTransformer())
-                .ifPresent(customer::setTransformer);
     }
     
     public void deactivateCustomer(String customerNo) {
@@ -229,6 +229,4 @@ public class CustomerService {
         customer.setActive(true);
         customerRepository.save(customer);
     }
-
-    
 }
