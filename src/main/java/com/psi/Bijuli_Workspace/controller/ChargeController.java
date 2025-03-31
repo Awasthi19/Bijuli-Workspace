@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.controller;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +29,14 @@ public class ChargeController {
     public ResponseEntity<String> createAdministrativeCharge(@RequestBody AdministrativeChargeDTO dto) {
         chargeService.createAdministrativeCharge(dto);
         return ResponseEntity.ok("Administrative charge created and ledger updated");
+    }
+
+    @PostMapping("/administrative/batch")
+    public ResponseEntity<String> createBatchAdministrativeCharges(
+            @RequestParam Long customerId,
+            @RequestBody List<AdministrativeChargeDTO> charges) {
+        List<Long> createdIds = chargeService.createBatchAdministrativeCharges(customerId, charges);
+        return ResponseEntity.ok("Created " + createdIds.size() + " administrative charges and updated ledger");
     }
 
     @PostMapping("/meter-reading")

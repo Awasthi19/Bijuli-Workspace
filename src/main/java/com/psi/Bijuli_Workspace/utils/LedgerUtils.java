@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.psi.Bijuli_Workspace.model.AmpereRating; // Add this import
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Customer;
@@ -33,7 +34,8 @@ public class LedgerUtils {
     @Autowired
     private RateRepository rateRepository;
 
-    @Autowired CustomerTypeRepository customerTypeRepository;
+    @Autowired
+    private CustomerTypeRepository customerTypeRepository;
 
     public void addChargeToLedger(Charge charge) {
         BigDecimal currentBalance = calculateCustomerBalance(charge.getCustomer());
@@ -113,20 +115,24 @@ public class LedgerUtils {
         // If nothing unpaid, no penalty
         if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0) return BigDecimal.ZERO;
 
-        // hey look here
-        CustomerType customerType = customerTypeRepository.findById(charge.getCustomer().getCustomerType().getId())
+        Customer customer = charge.getCustomer();
+        CustomerType customerType = customerTypeRepository.findById(customer.getCustomerType().getId())
                 .orElseThrow(() -> new RuntimeException("Customer type not found"));
         
-        // Determine which penalty rate to apply based on minutes late
-        List<Rate> penaltyRates = rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType.PENALTY, customerType);
+        // Fetch ampereRating from the Customer model (always present)
+        AmpereRating ampereRating = customer.getAmpereRating();
+        if (ampereRating == null) {
+            throw new RuntimeException("Ampere rating is required for customer: " + customer.getId());
+        }
+        
+        // Fetch penalty rates using the AmpereRating instance
+        List<Rate> penaltyRates = rateRepository.findByRateTypeAndCustomerTypeAndAmpereRatingOrderByMinThresholdAsc(
+                RateType.PENALTY, customerType, ampereRating);
         
         // Find the applicable penalty rate based on thresholds
         BigDecimal penaltyRate = BigDecimal.ZERO;
         
-        
         for (Rate rate : penaltyRates) {
-            
-            // Check if minutes late falls within this rate's thresholds
             boolean meetsMinThreshold = rate.getMinThreshold() == null || minutesLate >= rate.getMinThreshold();
             boolean meetsMaxThreshold = rate.getMaxThreshold() == null || minutesLate <= rate.getMaxThreshold();
             
@@ -136,16 +142,21 @@ public class LedgerUtils {
             }
         }
     
-        // Calculate penalty amount (penalty rate is assumed to be a percentage in the database)
+        // Calculate penalty amount (penalty rate is assumed to be a percentage)
         return unpaidAmount.multiply(penaltyRate.divide(BigDecimal.valueOf(100)));
     }
 
-    public BigDecimal calculateTieredAmount(BigDecimal consumptionUnits, CustomerType customerType) {
-        List<Rate> rates = rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(
-            RateType.UNIT_CONSUMPTION, customerType);
+    public BigDecimal calculateTieredAmount(BigDecimal consumptionUnits, CustomerType customerType, AmpereRating ampereRating) {
+        if (ampereRating == null) {
+            throw new RuntimeException("Ampere rating is required for tiered amount calculation");
+        }
+
+        List<Rate> rates = rateRepository.findByRateTypeAndCustomerTypeAndAmpereRatingOrderByMinThresholdAsc(
+                RateType.UNIT_CONSUMPTION, customerType, ampereRating);
     
         if (rates.isEmpty()) {
-            throw new RuntimeException("No rates defined for customer type: " + customerType);
+            throw new RuntimeException("No rates defined for customer type: " + customerType + 
+                    " and ampere rating: " + ampereRating.getId());
         }
     
         // Special case: single rate with no thresholds (flat rate)
@@ -189,5 +200,4 @@ public class LedgerUtils {
     
         return totalAmount;
     }
-
 }

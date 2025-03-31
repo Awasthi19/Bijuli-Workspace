@@ -31,12 +31,16 @@ public class Rate {
     @Column(name = "min_threshold") 
     private Integer minThreshold;
 
-    @Column(name = "max_threshold") 
+    @Column(name = "max_threshold")
     private Integer maxThreshold;
 
     @ManyToOne
     @JoinColumn(name = "customer_type")
     private CustomerType customerType;
+
+    @ManyToOne
+    @JoinColumn(name = "ampere_rating_id")
+    private AmpereRating ampereRating;
 
     // Getters and Setters
     public Long getId() {
@@ -85,5 +89,13 @@ public class Rate {
 
     public void setCustomerType(CustomerType customerType) {
         this.customerType = customerType;
+    }
+
+    public AmpereRating getAmpereRating() {
+        return ampereRating;
+    }
+
+    public void setAmpereRating(AmpereRating ampereRating) {
+        this.ampereRating = ampereRating;
     }
 }

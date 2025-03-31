@@ -14,9 +14,8 @@ public class CustomerRequest {
     private String addressNepali;
     private String marga;
     private String mobileNumber;
-    private String meterStatus;
-    private String customerTypeName;
-    private String ampereRating;
+    private Long customerTypeId;
+    private Long ampereRatingId;
     private String meterSerial;
     private String meterInitialReading;
     
@@ -52,12 +51,11 @@ public class CustomerRequest {
     public void setMarga(String marga) { this.marga = marga; }
     public String getMobileNumber() { return mobileNumber; }
     public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
-    public String getMeterStatus() { return meterStatus; }
-    public void setMeterStatus(String meterStatus) { this.meterStatus = meterStatus; }
-    public String getCustomerTypeName() { return customerTypeName; }
-    public void setCustomerTypeName(String customerTypeName) { this.customerTypeName = customerTypeName; }
-    public String getAmpereRating() { return ampereRating; }
-    public void setAmpereRating(String ampereRating) { this.ampereRating = ampereRating; }
+    
+    public Long getCustomerTypeId() { return customerTypeId; }
+    public void setCustomerTypeId(Long customerTypeId) { this.customerTypeId = customerTypeId; }
+    public Long getAmpereRatingId() { return ampereRatingId; }
+    public void setAmpereRatingId(Long ampereRatingId) { this.ampereRatingId = ampereRatingId; }
     public String getMeterSerial() { return meterSerial; }
     public void setMeterSerial(String meterSerial) { this.meterSerial = meterSerial; }
     public String getMeterInitialReading() { return meterInitialReading; }

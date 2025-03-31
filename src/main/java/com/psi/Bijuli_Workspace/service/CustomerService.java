@@ -14,6 +14,7 @@ import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
+import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
 
 @Service
 public class CustomerService {
@@ -23,6 +24,9 @@ public class CustomerService {
 
     @Autowired
     private CustomerTypeRepository customerTypeRepository;
+
+    @Autowired
+    private AmpereRatingRepository ampereRatingRepository;
     
     @Autowired
     private NumberGenerator numberGenerator;
@@ -50,12 +54,14 @@ public class CustomerService {
         customer.setMarga(request.getMarga());
         customer.setMobileNumber(request.getMobileNumber());
         
-        // Look up and set the CustomerType
-        if (request.getCustomerTypeName() != null && request.getAmpereRating() != null) {
-            customerTypeRepository.findByCustomerTypeNameAndAmpereRating(
-                request.getCustomerTypeName(), 
-                request.getAmpereRating()
-            ).ifPresent(customer::setCustomerType);
+        // Set CustomerType and AmpereRating using IDs directly
+        if (request.getCustomerTypeId() != null) {
+            customerTypeRepository.findById(request.getCustomerTypeId())
+                .ifPresent(customer::setCustomerType);
+        }
+        if (request.getAmpereRatingId() != null) {
+            ampereRatingRepository.findById(request.getAmpereRatingId())
+                .ifPresent(customer::setAmpereRating);
         }
         
         customer.setMeterSerial(request.getMeterSerial());
@@ -159,22 +165,14 @@ public class CustomerService {
         Optional.ofNullable(request.getMobileNumber())
                 .ifPresent(customer::setMobileNumber);
         
-        // Update customer type based on whether one or both components changed
-        if (request.getCustomerTypeName() != null || request.getAmpereRating() != null) {
-            // Get the current values if new ones aren't provided
-            String typeName = request.getCustomerTypeName() != null ? 
-                request.getCustomerTypeName() : 
-                (customer.getCustomerType() != null ? customer.getCustomerType().getCustomerTypeName() : null);
-                
-            String ampereRating = request.getAmpereRating() != null ? 
-                request.getAmpereRating() : 
-                (customer.getCustomerType() != null ? customer.getCustomerType().getAmpereRating() : null);
-            
-            // Only attempt to find and update customer type if we have both values
-            if (typeName != null && ampereRating != null) {
-                customerTypeRepository.findByCustomerTypeNameAndAmpereRating(typeName, ampereRating)
-                    .ifPresent(customer::setCustomerType);
-            }
+        // Update CustomerType and AmpereRating using IDs directly
+        if (request.getCustomerTypeId() != null) {
+            customerTypeRepository.findById(request.getCustomerTypeId())
+                .ifPresent(customer::setCustomerType);
+        }
+        if (request.getAmpereRatingId() != null) {
+            ampereRatingRepository.findById(request.getAmpereRatingId())
+                .ifPresent(customer::setAmpereRating);
         }
                 
         Optional.ofNullable(request.getMeterSerial())

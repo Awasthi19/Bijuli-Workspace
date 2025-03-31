@@ -15,7 +15,6 @@ INSERT INTO bsad_mapping (id, bs_month, bs_year, ad_month_start) VALUES
 
 
 Invoke-RestMethod -Uri "http://localhost:8081/api/register" -Method Post -Headers @{"Content-Type"="application/json"} -Body (@{
-    customerNumber = "213"
     registrationDate = "2081-10-01"
     meterConnectedDate = "2081-10-05"
     customerNameEnglish = "hey you"
@@ -90,43 +89,145 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8081/api/charges/refund?cu
 
 Invoke-RestMethod -Uri "http://localhost:8081/api/charges/cancel-payment?receiptNumber=REC-EFD93FE5&cancelledBy=admin" -Method Post
 
--- PENALTY rates
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('PENALTY', 5, 14, 23, NULL);
 
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('PENALTY', 10, 24, 33, NULL);
 
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('PENALTY', 15, 34, NULL, NULL);
+------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------
 
--- UNIT_CONSUMPTION rates for GENERAL
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('UNIT_CONSUMPTION', 8, 0, 30, 'GENERAL');
+database access : psql -h localhost -p 5432 -U psi -d bijulidb
+prompt for passeord : 1234
 
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('UNIT_CONSUMPTION', 9, 31, 100, 'GENERAL');
+-- Insert into ampere_rating
+INSERT INTO ampere_rating (id, ampere_rating)
+VALUES 
+    (1, '5A'),
+    (2, '15A'),
+    (3, '30A');
 
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('UNIT_CONSUMPTION', 10, 101, NULL, 'GENERAL');
+-- Insert into customer_type
+INSERT INTO customer_type (id, customer_type_name)
+VALUES 
+    (1, 'Residential'),
+    (2, 'Commercial'),
+    (3, 'Industrial');
 
--- UNIT_CONSUMPTION rates for AGRICULTURE
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('UNIT_CONSUMPTION', 7.5, 0, 30, 'AGRICULTURE');
+INSERT INTO setup_charge (id, name) 
+VALUES 
+    (1, 'CustomerRegistration'),
+    (2, 'MeterChange'),
+    (1, 'MeterThausari'),
+    (3, 'MeterNamsari');
 
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('UNIT_CONSUMPTION', 8, 31, 100, 'AGRICULTURE');
+INSERT INTO setup_subcharge (id, name, amount, customer_type, ampere_rating_id, setup_charge_id)
+VALUES 
+    -- Residential, 5A
+    (1, 'Registration Fee - Residential 5A', 500.00, 1, 1, 1),
+    (2, 'Meter Connection Fee - Residential 5A', 300.00, 1, 1, 1),
+    (3, 'Technical Fee - Residential 5A', 200.00, 1, 1, 1),
 
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('UNIT_CONSUMPTION', 9, 101, NULL, 'AGRICULTURE');
+    -- Residential, 15A
+    (4, 'Registration Fee - Residential 15A', 750.00, 1, 2, 1),
+    (5, 'Meter Connection Fee - Residential 15A', 450.00, 1, 2, 1),
+    (6, 'Technical Fee - Residential 15A', 300.00, 1, 2, 1),
 
--- CUSTOMER_REGISTRATION rates
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('CUSTOMER_REGISTRATION', 1000, NULL, NULL, 'PRIVATE');
+    -- Residential, 30A
+    (7, 'Registration Fee - Residential 30A', 1000.00, 1, 3, 1),
+    (8, 'Meter Connection Fee - Residential 30A', 600.00, 1, 3, 1),
+    (9, 'Technical Fee - Residential 30A', 400.00, 1, 3, 1),
 
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('CUSTOMER_REGISTRATION', 500, NULL, NULL, 'AGRICULTURE');
+    -- Commercial, 5A
+    (10, 'Registration Fee - Commercial 5A', 800.00, 2, 1, 1),
+    (11, 'Meter Connection Fee - Commercial 5A', 400.00, 2, 1, 1),
+    (12, 'Technical Fee - Commercial 5A', 300.00, 2, 1, 1),
 
--- METER_CONNECTION rate
-INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type)
-VALUES ('METER_CONNECTION', 500, NULL, NULL, NULL);
+    -- Commercial, 15A
+    (13, 'Registration Fee - Commercial 15A', 1200.00, 2, 2, 1),
+    (14, 'Meter Connection Fee - Commercial 15A', 600.00, 2, 2, 1),
+    (15, 'Technical Fee - Commercial 15A', 450.00, 2, 2, 1),
+
+    -- Commercial, 30A
+    (16, 'Registration Fee - Commercial 30A', 1500.00, 2, 3, 1),
+    (17, 'Meter Connection Fee - Commercial 30A', 800.00, 2, 3, 1),
+    (18, 'Technical Fee - Commercial 30A', 600.00, 2, 3, 1),
+
+    -- Industrial, 5A
+    (19, 'Registration Fee - Industrial 5A', 1000.00, 3, 1, 1),
+    (20, 'Meter Connection Fee - Industrial 5A', 500.00, 3, 1, 1),
+    (21, 'Technical Fee - Industrial 5A', 400.00, 3, 1, 1),
+
+    -- Industrial, 15A
+    (22, 'Registration Fee - Industrial 15A', 1500.00, 3, 2, 1),
+    (23, 'Meter Connection Fee - Industrial 15A', 750.00, 3, 2, 1),
+    (24, 'Technical Fee - Industrial 15A', 600.00, 3, 2, 1),
+
+    -- Industrial, 30A
+    (25, 'Registration Fee - Industrial 30A', 2000.00, 3, 3, 1),
+    (26, 'Meter Connection Fee - Industrial 30A', 1000.00, 3, 3, 1),
+    (27, 'Technical Fee - Industrial 30A', 800.00, 3, 3, 1);
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type, ampere_rating_id)
+VALUES 
+    -- Residential, 5A, UNIT_CONSUMPTION tiers
+    ('UNIT_CONSUMPTION', 2.50, 0, 100, 1, 1),    -- 0-100 units: $2.50/unit
+    ('UNIT_CONSUMPTION', 3.00, 101, 200, 1, 1),  -- 101-200 units: $3.00/unit
+    ('UNIT_CONSUMPTION', 4.00, 201, NULL, 1, 1), -- 201+ units: $4.00/unit
+
+    -- Residential, 15A, UNIT_CONSUMPTION tiers
+    ('UNIT_CONSUMPTION', 2.75, 0, 150, 1, 2),    -- 0-150 units: $2.75/unit
+    ('UNIT_CONSUMPTION', 3.25, 151, 300, 1, 2),  -- 151-300 units: $3.25/unit
+    ('UNIT_CONSUMPTION', 4.50, 301, NULL, 1, 2), -- 301+ units: $4.50/unit
+
+    -- Commercial, 15A, UNIT_CONSUMPTION tiers
+    ('UNIT_CONSUMPTION', 3.00, 0, 200, 2, 2),    -- 0-200 units: $3.00/unit
+    ('UNIT_CONSUMPTION', 4.00, 201, 500, 2, 2),  -- 201-500 units: $4.00/unit
+    ('UNIT_CONSUMPTION', 5.00, 501, NULL, 2, 2); -- 501+ units: $5.00/unit
+
+INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type, ampere_rating_id)
+VALUES 
+    -- Penalty for Residential, 5A
+    ('PENALTY', 0.50, 2, NULL, 1, 1),  -- 0.5% penalty after 2 minutes
+    -- Penalty for Residential, 15A
+    ('PENALTY', 0.75, 2, NULL, 1, 2),  -- 0.75% penalty after 2 minutes
+    -- Penalty for Commercial, 15A
+    ('PENALTY', 1, 2, NULL, 2, 2);  -- 1% penalty after 2 minutes
+
+
+================================================================================================================
+
+Invoke-RestMethod -Uri "http://localhost:8081/api/register" -Method Post -Headers @{"Content-Type"="application/json"} -Body (@{
+    registrationDate = "2081-10-01"
+    customerNameEnglish = "hey you"
+    customerNameNepali = "डो"
+    citizenshipNumber = "123456789"
+    citizenshipIssueDate = "2081-10-15"
+    citizenshipIssueDistrict = "Kathmandu"
+    addressEnglish = "123 Main Street"
+    addressNepali = "१२३ मुख्य सडक"
+    marga = "Main Marga"
+    mobileNumber = "9800000000"
+    customerTypeId = 1  
+    ampereRatingId = 2  
+    meterSerial = "MTR123456"
+    meterInitialReading = "100"
+    numberOfConsumers = "4"
+    gender = "Male"
+    spouseName = "Jane Doe"
+    fatherName = "Richard Roe"
+    grandFatherName = "Robert Roe"
+    dob = "2081-01-01"
+} | ConvertTo-Json -Depth 4)
+
+Invoke-RestMethod -Uri "http://localhost:8081/api/setup-charges/registration?customerTypeId=1&ereRatingId=2" -Method Get
+
+Invoke-WebRequest -Uri "http://localhost:8081/api/charges/administrative/batch?customerId=1" -Method POST -ContentType "application/json" -Body '[{"description": "Setup fee", "amount": 150.00}, {"description": "Documentation fee", "amount": 35.00}]'
+
+
+
+
+
+
+
+
+
+

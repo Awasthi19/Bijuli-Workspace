@@ -71,14 +71,6 @@ public class RateService {
         return rateRepository.findByRateType(rateType);
     }
 
-    /**
-     * Retrieves unit consumption rates for a specific customer type, ordered by minThreshold.
-     * @param customerType The customer type (e.g., "GENERAL", "AGRICULTURE").
-     * @return A list of unit consumption rates.
-     */
-    public List<Rate> getUnitConsumptionRates(CustomerType customerType) {
-        return rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType.UNIT_CONSUMPTION, customerType);
-    }
 
     /**
      * Retrieves penalty rates, ordered by minThreshold.

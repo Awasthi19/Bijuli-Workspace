@@ -22,6 +22,10 @@ public class SetupSubcharge {
     private CustomerType customerType;
 
     @ManyToOne
+    @JoinColumn(name = "ampere_rating_id")
+    private AmpereRating ampereRating;
+
+    @ManyToOne
     @JoinColumn(name = "setup_charge_id") 
     private SetupCharge setupCharge;
 
@@ -65,4 +69,13 @@ public class SetupSubcharge {
     public void setSetupCharge(SetupCharge setupCharge) {
         this.setupCharge = setupCharge;
     }
+
+    public AmpereRating getAmpereRating() {
+        return ampereRating;
+    }
+
+    public void setAmpereRating(AmpereRating ampereRating) {
+        this.ampereRating = ampereRating;
+    }
+    
 }

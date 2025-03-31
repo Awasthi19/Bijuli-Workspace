@@ -40,6 +40,10 @@ public class Customer {
     @JoinColumn(name = "customer_type_id")
     private CustomerType customerType;
 
+    @ManyToOne
+    @JoinColumn(name = "ampere_rating_id")
+    private AmpereRating ampereRating;
+
     private String meterSerial;
     private String meterInitialReading;
     
@@ -93,4 +97,8 @@ public class Customer {
     public void setDob(LocalDate dob) { this.dob = dob; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    public AmpereRating getAmpereRating() { return ampereRating; }
+    public void setAmpereRating(AmpereRating ampereRating) { this.ampereRating = ampereRating; }
+    
 }

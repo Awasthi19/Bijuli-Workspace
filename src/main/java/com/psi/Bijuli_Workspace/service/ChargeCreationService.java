@@ -2,6 +2,8 @@ package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -42,7 +44,7 @@ public class ChargeCreationService {
         BigDecimal currentReading = dto.getCurrentReading();
         BigDecimal consumptionUnits = currentReading.subtract(previousReading);
 
-        BigDecimal amount = ledgerUtils.calculateTieredAmount(consumptionUnits, customer.getCustomerType());
+        BigDecimal amount = ledgerUtils.calculateTieredAmount(consumptionUnits, customer.getCustomerType(), customer.getAmpereRating());
 
         MeterReadingCharge charge = new MeterReadingCharge();
         charge.setCustomer(customer);
@@ -73,5 +75,35 @@ public class ChargeCreationService {
         ledgerUtils.addChargeToLedger(charge);
 
         return charge.getId();
+    }
+
+    @Transactional
+    public List<Long> createBatchAdministrativeCharges(Long customerId, List<AdministrativeChargeDTO> chargesDto) {
+        // Look up the customer once
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
+
+        List<Long> createdChargeIds = new ArrayList<>();
+        List<AdministrativeCharge> chargesToSave = new ArrayList<>();
+
+        // Create all charge entities
+        for (AdministrativeChargeDTO dto : chargesDto) {
+            AdministrativeCharge charge = new AdministrativeCharge();
+            charge.setCustomer(customer);
+            charge.setDescription(dto.getDescription());
+            charge.setAmount(dto.getAmount());
+            chargesToSave.add(charge);
+        }
+
+        // Save all charges in one batch
+        List<AdministrativeCharge> savedCharges = chargeRepository.saveAll(chargesToSave);
+
+        // Update ledger for each charge
+        for (AdministrativeCharge charge : savedCharges) {
+            ledgerUtils.addChargeToLedger(charge);
+            createdChargeIds.add(charge.getId());
+        }
+
+        return createdChargeIds;
     }
 }

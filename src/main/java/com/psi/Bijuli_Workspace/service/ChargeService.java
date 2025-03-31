@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,10 @@ public class ChargeService {
 
     public Long createAdministrativeCharge(AdministrativeChargeDTO dto) {
         return chargeCreationService.createAdministrativeCharge(dto);
+    }
+
+    public List<Long> createBatchAdministrativeCharges(Long customerId, List<AdministrativeChargeDTO> charges) {
+        return chargeCreationService.createBatchAdministrativeCharges(customerId, charges);
     }
 
     public void processPayment(Long customerId, BigDecimal paymentAmount, String paidBy) {

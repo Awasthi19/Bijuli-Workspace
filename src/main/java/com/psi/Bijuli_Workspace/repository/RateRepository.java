@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import com.psi.Bijuli_Workspace.model.AmpereRating;
 import com.psi.Bijuli_Workspace.model.CustomerType;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
@@ -45,10 +46,9 @@ public interface RateRepository extends JpaRepository<Rate, Long> {
     List<Rate> findByRateTypeOrderByMinThresholdAsc(RateType rateType);
 
     /**
-     * Finds all rates of a specific rate type and customer type, ordered by minThreshold ascending.
+     * Finds all rates of a specific rate type, ordered by maxThreshold ascending.
      * @param rateType The type of rate.
-     * @param customerType The customer type.
-     * @return A list of rates ordered by minThreshold.
+     * @return A list of rates ordered by maxThreshold.
      */
-    List<Rate> findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType rateType, CustomerType customerType);
+    List<Rate> findByRateTypeAndCustomerTypeAndAmpereRatingOrderByMinThresholdAsc(RateType rateType, CustomerType customerType, AmpereRating ampereRatingId);
 }
