@@ -34,9 +34,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     @Query("SELECT c FROM Customer c WHERE c.active = false")
     List<Customer> findAllInactiveCustomers();
 
-    @Query("SELECT c.nibedanDartaNumber FROM Customer c WHERE c.nibedanDartaNumber LIKE :prefix% ORDER BY c.nibedanDartaNumber DESC")
+    @Query("SELECT MAX(c.nibedanDartaNumber) FROM Customer c WHERE c.nibedanDartaNumber LIKE :prefix%")
     String findLatestNibedanDartaNumberByPrefix(@Param("prefix") String prefix);
-
     //find max id
     @Query("SELECT MAX(c.id) FROM Customer c")
     Long findMaxId();

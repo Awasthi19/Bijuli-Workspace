@@ -1,5 +1,6 @@
 package com.psi.Bijuli_Workspace.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import jakarta.persistence.Entity;
@@ -45,7 +46,7 @@ public class Customer {
     private AmpereRating ampereRating;
 
     private String meterSerial;
-    private String meterInitialReading;
+    private BigDecimal meterInitialReading;
     
 
     private boolean active = true;
@@ -79,8 +80,8 @@ public class Customer {
     public void setCustomerType(CustomerType customerType) { this.customerType = customerType; }
     public String getMeterSerial() { return meterSerial; }
     public void setMeterSerial(String meterSerial) { this.meterSerial = meterSerial; }
-    public String getMeterInitialReading() { return meterInitialReading; }
-    public void setMeterInitialReading(String meterInitialReading) { this.meterInitialReading = meterInitialReading; }
+    public BigDecimal getMeterInitialReading() { return meterInitialReading; }
+    public void setMeterInitialReading(BigDecimal meterInitialReading) { this.meterInitialReading = meterInitialReading; }
     public String getNumberOfConsumers() { return numberOfConsumers; }
     public void setNumberOfConsumers(String numberOfConsumers) { this.numberOfConsumers = numberOfConsumers; }
     public String getGender() { return gender; }

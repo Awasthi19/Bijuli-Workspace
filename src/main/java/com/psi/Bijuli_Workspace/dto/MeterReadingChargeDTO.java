@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 public class MeterReadingChargeDTO {
     private Long customerId;
     private int year;
-    private String month;
+    private int month;
     private BigDecimal currentReading;
 
     // Getters and Setters
@@ -13,8 +13,8 @@ public class MeterReadingChargeDTO {
     public void setCustomerId(Long customerId) { this.customerId = customerId; }
     public int getYear() { return year; }
     public void setYear(int year) { this.year = year; }
-    public String getMonth() { return month; }
-    public void setMonth(String month) { this.month = month; }
+    public int getMonth() { return month; }
+    public void setMonth(int month) { this.month = month; }
     public BigDecimal getCurrentReading() { return currentReading; }
     public void setCurrentReading(BigDecimal currentReading) { this.currentReading = currentReading; }
 }

@@ -35,6 +35,54 @@ sql_statements = [
         (4, 'MeterNamsari');
     """,
     """
+    INSERT INTO setup_subcharge (id, name, amount, customer_type, ampere_rating_id, setup_charge_id)
+    VALUES 
+    -- Residential, 5A
+    (1, 'Registration Fee - Residential 5A', 500.00, 1, 1, 1),
+    (2, 'Meter Connection Fee - Residential 5A', 300.00, 1, 1, 1),
+    (3, 'Technical Fee - Residential 5A', 200.00, 1, 1, 1),
+
+    -- Residential, 15A
+    (4, 'Registration Fee - Residential 15A', 750.00, 1, 2, 1),
+    (5, 'Meter Connection Fee - Residential 15A', 450.00, 1, 2, 1),
+    (6, 'Technical Fee - Residential 15A', 300.00, 1, 2, 1),
+
+    -- Residential, 30A
+    (7, 'Registration Fee - Residential 30A', 1000.00, 1, 3, 1),
+    (8, 'Meter Connection Fee - Residential 30A', 600.00, 1, 3, 1),
+    (9, 'Technical Fee - Residential 30A', 400.00, 1, 3, 1),
+
+    -- Commercial, 5A
+    (10, 'Registration Fee - Commercial 5A', 800.00, 2, 1, 1),
+    (11, 'Meter Connection Fee - Commercial 5A', 400.00, 2, 1, 1),
+    (12, 'Technical Fee - Commercial 5A', 300.00, 2, 1, 1),
+
+    -- Commercial, 15A
+    (13, 'Registration Fee - Commercial 15A', 1200.00, 2, 2, 1),
+    (14, 'Meter Connection Fee - Commercial 15A', 600.00, 2, 2, 1),
+    (15, 'Technical Fee - Commercial 15A', 450.00, 2, 2, 1),
+
+    -- Commercial, 30A
+    (16, 'Registration Fee - Commercial 30A', 1500.00, 2, 3, 1),
+    (17, 'Meter Connection Fee - Commercial 30A', 800.00, 2, 3, 1),
+    (18, 'Technical Fee - Commercial 30A', 600.00, 2, 3, 1),
+
+    -- Industrial, 5A
+    (19, 'Registration Fee - Industrial 5A', 1000.00, 3, 1, 1),
+    (20, 'Meter Connection Fee - Industrial 5A', 500.00, 3, 1, 1),
+    (21, 'Technical Fee - Industrial 5A', 400.00, 3, 1, 1),
+
+    -- Industrial, 15A
+    (22, 'Registration Fee - Industrial 15A', 1500.00, 3, 2, 1),
+    (23, 'Meter Connection Fee - Industrial 15A', 750.00, 3, 2, 1),
+    (24, 'Technical Fee - Industrial 15A', 600.00, 3, 2, 1),
+
+    -- Industrial, 30A
+    (25, 'Registration Fee - Industrial 30A', 2000.00, 3, 3, 1),
+    (26, 'Meter Connection Fee - Industrial 30A', 1000.00, 3, 3, 1),
+    (27, 'Technical Fee - Industrial 30A', 800.00, 3, 3, 1);
+    """,
+    """
     INSERT INTO rate (rate_type, value, min_threshold, max_threshold, customer_type, ampere_rating_id)
     VALUES 
         ('UNIT_CONSUMPTION', 2.50, 0, 100, 1, 1),

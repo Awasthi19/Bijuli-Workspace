@@ -15,7 +15,7 @@ public class MeterReadingCharge extends Charge {
     private int year;
     
     @Column(nullable = false)
-    private String month;
+    private int month;
     
     @Column(name = "previous_reading")
     private BigDecimal previousReading;
@@ -31,16 +31,13 @@ public class MeterReadingCharge extends Charge {
     
     @Column(name = "verified_date")
     private LocalDateTime verifiedDate;
-    
-    @Column(name = "meter_status")
-    private String meterStatus;
 
     
     // Getters and Setters (unchanged)
     public int getYear() { return year; }
     public void setYear(int year) { this.year = year; }
-    public String getMonth() { return month; }
-    public void setMonth(String month) { this.month = month; }
+    public int getMonth() { return month; }
+    public void setMonth(int month) { this.month = month; }
     public BigDecimal getPreviousReading() { return previousReading; }
     public void setPreviousReading(BigDecimal previousReading) { this.previousReading = previousReading; }
     public BigDecimal getCurrentReading() { return currentReading; }
@@ -51,6 +48,4 @@ public class MeterReadingCharge extends Charge {
     public void setUploadDate(LocalDateTime uploadDate) { this.uploadDate = uploadDate; }
     public LocalDateTime getVerifiedDate() { return verifiedDate; }
     public void setVerifiedDate(LocalDateTime verifiedDate) { this.verifiedDate = verifiedDate; }
-    public String getMeterStatus() { return meterStatus; }
-    public void setMeterStatus(String meterStatus) { this.meterStatus = meterStatus; }
 }

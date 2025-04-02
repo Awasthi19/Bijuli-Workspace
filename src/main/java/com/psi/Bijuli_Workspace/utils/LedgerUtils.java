@@ -5,9 +5,12 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.psi.Bijuli_Workspace.controller.CustomerController;
 import com.psi.Bijuli_Workspace.model.AmpereRating; // Add this import
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
@@ -24,6 +27,8 @@ import com.psi.Bijuli_Workspace.repository.RateRepository;
 
 @Component
 public class LedgerUtils {
+
+    private static final Logger logger = LoggerFactory.getLogger(CustomerController.class);
 
     @Autowired
     private LedgerEntryRepository ledgerEntryRepository;
@@ -97,16 +102,17 @@ public class LedgerUtils {
         LocalDateTime currentDate = LocalDateTime.now();
         
         // Find the last payment date or default to upload date
-        LocalDateTime lastPaymentDate = meterCharge.getPayments().stream()
-                .map(ChargePayment::getPaidDate)
-                .max(LocalDateTime::compareTo)
-                .orElse(meterCharge.getUploadDate());
-        
-        // If no last payment date, no penalty
-        if (lastPaymentDate == null) return BigDecimal.ZERO;
+        LocalDateTime uploadDate = meterCharge.getUploadDate();
+
+        logger.info("Upload date: " + uploadDate);
+        System.out.println("Upload date: " + uploadDate);
+        System.out.println("Current date: " + currentDate);
         
         // Calculate how many minutes late the payment is
-        long minutesLate = ChronoUnit.MINUTES.between(lastPaymentDate, currentDate);
+        long minutesLate = ChronoUnit.MINUTES.between(uploadDate, currentDate); 
+        
+        logger.info("Minutes late: " + minutesLate);
+        System.out.println("Minutes late: " + minutesLate);
         
         // Calculate unpaid amount
         BigDecimal totalPaid = charge.getTotalPaid() != null ? charge.getTotalPaid() : BigDecimal.ZERO;

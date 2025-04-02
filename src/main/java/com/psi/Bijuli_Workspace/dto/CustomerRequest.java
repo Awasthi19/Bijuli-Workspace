@@ -1,5 +1,7 @@
 package com.psi.Bijuli_Workspace.dto;
 
+import java.math.BigDecimal;
+
 public class CustomerRequest {
 
     private String customerNumber;
@@ -17,7 +19,7 @@ public class CustomerRequest {
     private Long customerTypeId;
     private Long ampereRatingId;
     private String meterSerial;
-    private String meterInitialReading;
+    private BigDecimal meterInitialReading;
     
     private String numberOfConsumers;
     private String gender;
@@ -58,8 +60,8 @@ public class CustomerRequest {
     public void setAmpereRatingId(Long ampereRatingId) { this.ampereRatingId = ampereRatingId; }
     public String getMeterSerial() { return meterSerial; }
     public void setMeterSerial(String meterSerial) { this.meterSerial = meterSerial; }
-    public String getMeterInitialReading() { return meterInitialReading; }
-    public void setMeterInitialReading(String meterInitialReading) { this.meterInitialReading = meterInitialReading; }
+    public BigDecimal getMeterInitialReading() { return meterInitialReading; }
+    public void setMeterInitialReading(BigDecimal meterInitialReading) { this.meterInitialReading = meterInitialReading; }
     public String getNumberOfConsumers() { return numberOfConsumers; }
     public void setNumberOfConsumers(String numberOfConsumers) { this.numberOfConsumers = numberOfConsumers; }
     public String getGender() { return gender; }

@@ -12,4 +12,11 @@
     > run `mvn clean install`
     > add HomeController.java to D:\Bijuli-Workspace\src\main\java\com\psi\Bijuli_Workspace\
     > `mvn spring-boot:run` to run server
+
+
+if meter reading of previous month is like mistaken and it was paid 
+if this month is also updated 
+then we should be able to cancel 
+previous month 
+and re meter read and give the meter
     

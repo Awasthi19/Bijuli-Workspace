@@ -12,12 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.psi.Bijuli_Workspace.dto.BillDTO;
 import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
-import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
+import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
@@ -74,7 +74,7 @@ public class PaymentService {
             if (charge instanceof MeterReadingCharge) {
                 BigDecimal penalty = ledgerUtils.determinePenalty(charge);
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-                    AdministrativeCharge penaltyCharge = createPenaltyCharge(customerId, penalty, charge.getId());
+                    PenaltyCharge penaltyCharge = createPenaltyCharge(customerId, penalty, (MeterReadingCharge) charge,receiptNumber);
                     newlyCreatedPenalties.add(penaltyCharge);
                     paymentEntry.setBalance(currentBalance.subtract(paymentAmount).add(penalty));
                 }
@@ -159,14 +159,16 @@ public class PaymentService {
         return bill;
     }
 
-    private AdministrativeCharge createPenaltyCharge(Long customerId, BigDecimal penalty, Long chargeId) {
+    private PenaltyCharge createPenaltyCharge(Long customerId, BigDecimal penalty, MeterReadingCharge meterReadingCharge ,String receiptNumber) {
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
 
-        AdministrativeCharge penaltyCharge = new AdministrativeCharge();
+        PenaltyCharge penaltyCharge = new PenaltyCharge();
         penaltyCharge.setCustomer(customer);
-        penaltyCharge.setDescription("Penalty for late payment of Charge #" + chargeId);
+        penaltyCharge.setDescription("Penalty for " + meterReadingCharge.getMonth() + "/" + meterReadingCharge.getYear() );
         penaltyCharge.setAmount(penalty);
+        penaltyCharge.setReceiptNumber(receiptNumber);
+        penaltyCharge.setMeterReadingCharge(meterReadingCharge);
 
         chargeRepository.save(penaltyCharge);
         ledgerUtils.addChargeToLedger(penaltyCharge);

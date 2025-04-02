@@ -1,5 +1,6 @@
 package com.psi.Bijuli_Workspace.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,10 +12,12 @@ import org.springframework.stereotype.Service;
 
 import com.psi.Bijuli_Workspace.dto.CustomerRequest;
 import com.psi.Bijuli_Workspace.model.Customer;
-import com.psi.Bijuli_Workspace.repository.CustomerRepository;
-import com.psi.Bijuli_Workspace.utils.NumberGenerator;
-import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
+import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
+import com.psi.Bijuli_Workspace.repository.CustomerRepository;
+import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
+import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
+import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 
 @Service
 public class CustomerService {
@@ -30,6 +33,9 @@ public class CustomerService {
     
     @Autowired
     private NumberGenerator numberGenerator;
+
+    @Autowired
+    private MeterReadingChargeRepository meterReadingChargeRepository;
 
     public Customer registerCustomer(CustomerRequest request) {
         Customer customer = new Customer();
@@ -76,6 +82,23 @@ public class CustomerService {
             LocalDate.parse(request.getDob()) : null);
 
         customer = customerRepository.save(customer);
+
+        MeterReadingCharge initialCharge = new MeterReadingCharge();
+        initialCharge.setCustomer(customer);
+        initialCharge.setDescription("Initial Meter Reading ");
+        initialCharge.setYear(0);
+        initialCharge.setMonth(0);
+        initialCharge.setPreviousReading(BigDecimal.ZERO);
+        initialCharge.setCurrentReading(request.getMeterInitialReading());
+        initialCharge.setConsumptionUnits(BigDecimal.ZERO);
+        initialCharge.setUploadDate(LocalDate.now().atStartOfDay());
+        initialCharge.setVerifiedDate(LocalDate.now().atStartOfDay());
+        initialCharge.setAmount(BigDecimal.ZERO); 
+        initialCharge.setPaid(true);
+        initialCharge.setPaidDate(LocalDate.now().atStartOfDay());
+
+        meterReadingChargeRepository.save(initialCharge);
+        
         return customer;
     }
 

@@ -13,7 +13,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
     List<LedgerEntry> findByCustomerIdOrderByDateDesc(Long customerId);
     Optional<LedgerEntry> findByReceiptNumber(String receiptNumber);
 
-    @Query("SELECT l.receiptNumber FROM LedgerEntry l WHERE l.receiptNumber LIKE :prefix% ORDER BY l.receiptNumber DESC")
+    @Query("SELECT MAX(l.receiptNumber) FROM LedgerEntry l WHERE l.receiptNumber LIKE :prefix%")
     String findLatestReceiptNumberByPrefix(@Param("prefix") String prefix);
 
 }
