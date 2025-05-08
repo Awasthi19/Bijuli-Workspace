@@ -1,0 +1,80 @@
+package com.psi.Bijuli_Workspace.dto.reportdto;
+
+import java.math.BigDecimal;
+
+public class DailyChargeReportDTO {
+    private String transaction_date;
+    private BigDecimal tariff;
+    private BigDecimal administrative_charge;
+    private BigDecimal penalty_charge;
+    private BigDecimal total_charges;
+    private BigDecimal prev_advance_payment;
+    private BigDecimal total_charges_with_prev_advance;
+    private BigDecimal total_credits;
+
+    // Getters and setters
+    public String getTransaction_date() {
+        return transaction_date;
+    }
+
+    public void setTransaction_date(String transaction_date) {
+        this.transaction_date = transaction_date;
+    }
+
+    public BigDecimal getTariff() {
+        return tariff;
+    }
+
+    public void setTariff(BigDecimal tariff) {
+        this.tariff = tariff;
+    }
+
+    public BigDecimal getAdministrative_charge() {
+        return administrative_charge;
+    }
+
+    public void setAdministrative_charge(BigDecimal administrative_charge) {
+        this.administrative_charge = administrative_charge;
+    }
+
+    public BigDecimal getPenalty_charge() {
+        return penalty_charge;
+    }
+
+    public void setPenalty_charge(BigDecimal penalty_charge) {
+        this.penalty_charge = penalty_charge;
+    }
+
+    public BigDecimal getTotal_charges() {
+        return total_charges;
+    }
+
+    public void setTotal_charges(BigDecimal total_charges) {
+        this.total_charges = total_charges;
+    }
+
+    public BigDecimal getPrev_advance_payment() {
+        return prev_advance_payment;
+    }
+
+    public void setPrev_advance_payment(BigDecimal prev_advance_payment) {
+        this.prev_advance_payment = prev_advance_payment;
+    }
+
+    public BigDecimal getTotal_charges_with_prev_advance() {
+        return total_charges_with_prev_advance;
+    }
+
+    public void setTotal_charges_with_prev_advance(BigDecimal total_charges_with_prev_advance) {
+        this.total_charges_with_prev_advance = total_charges_with_prev_advance;
+    }
+
+    public BigDecimal getTotal_credits() {
+        return total_credits;
+    }
+
+    public void setTotal_credits(BigDecimal total_credits) {
+        this.total_credits = total_credits;
+    }
+}
+

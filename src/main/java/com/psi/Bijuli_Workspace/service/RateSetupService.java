@@ -1,0 +1,307 @@
+package com.psi.Bijuli_Workspace.service;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.AmpereRatingDTO;
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.BillingSettingsDTO;
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.CustomerTypeDTO;
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupChargeDTO;
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupSubchargeDTO;
+import com.psi.Bijuli_Workspace.model.AmpereRating;
+import com.psi.Bijuli_Workspace.model.CustomerType;
+import com.psi.Bijuli_Workspace.model.Rate;
+import com.psi.Bijuli_Workspace.model.RateType;
+import com.psi.Bijuli_Workspace.model.SetupCharge;
+import com.psi.Bijuli_Workspace.model.SetupSubcharge;
+import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
+import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
+import com.psi.Bijuli_Workspace.repository.RateRepository;
+import com.psi.Bijuli_Workspace.repository.SetupChargeRepository;
+import com.psi.Bijuli_Workspace.repository.SetupSubchargeRepository;
+
+@Service
+public class RateSetupService {
+
+    @Autowired
+    private AmpereRatingRepository ampereRatingRepository;
+
+    @Autowired
+    private CustomerTypeRepository customerTypeRepository;
+
+    @Autowired
+    private SetupChargeRepository setupChargeRepository;
+
+    @Autowired
+    private SetupSubchargeRepository setupSubchargeRepository;
+
+    @Autowired
+    private RateRepository rateRepository;
+
+    // Get all billing settings
+    @Transactional(readOnly = true)
+    public BillingSettingsDTO getBillingSettings() {
+        BillingSettingsDTO settings = new BillingSettingsDTO();
+        settings.setAmpereRatings(ampereRatingRepository.findAll().stream()
+                .map(this::toAmpereRatingDTO)
+                .collect(Collectors.toList()));
+        settings.setCustomerTypes(customerTypeRepository.findAll().stream()
+                .map(this::toCustomerTypeDTO)
+                .collect(Collectors.toList()));
+        settings.setSetupCharges(setupChargeRepository.findAll().stream()
+                .map(this::toSetupChargeDTO)
+                .collect(Collectors.toList()));
+        settings.setSetupSubcharges(setupSubchargeRepository.findAll().stream()
+                .map(this::toSetupSubchargeDTO)
+                .collect(Collectors.toList()));
+        settings.setConsumptionRates(rateRepository.findByRateType(RateType.UNIT_CONSUMPTION).stream()
+                .map(this::toRateDTO)
+                .collect(Collectors.toList()));
+        settings.setPenaltyRates(rateRepository.findByRateType(RateType.PENALTY).stream()
+                .map(this::toRateDTO)
+                .collect(Collectors.toList()));
+        return settings;
+    }
+
+        // Dedicated method for Ampere Ratings
+        @Transactional(readOnly = true)
+        public List<AmpereRatingDTO> getAmpereRatings() {
+            return ampereRatingRepository.findAll().stream()
+                    .map(this::toAmpereRatingDTO)
+                    .collect(Collectors.toList());
+        }
+    
+        // Dedicated method for Customer Types
+        @Transactional(readOnly = true)
+        public List<CustomerTypeDTO> getCustomerTypes() {
+            return customerTypeRepository.findAll().stream()
+                    .map(this::toCustomerTypeDTO)
+                    .collect(Collectors.toList());
+        }
+    
+        // Dedicated method for Setup Charges
+        @Transactional(readOnly = true)
+        public List<SetupChargeDTO> getSetupCharges() {
+            return setupChargeRepository.findAll().stream()
+                    .map(this::toSetupChargeDTO)
+                    .collect(Collectors.toList());
+        }
+    
+        // Dedicated method for Setup Subcharges
+        @Transactional(readOnly = true)
+        public List<SetupSubchargeDTO> getSetupSubcharges() {
+            return setupSubchargeRepository.findAll().stream()
+                    .map(this::toSetupSubchargeDTO)
+                    .collect(Collectors.toList());
+        }
+    
+        // Dedicated method for Consumption Rates
+        @Transactional(readOnly = true)
+        public List<RateDTO> getConsumptionRates() {
+            return rateRepository.findByRateType(RateType.UNIT_CONSUMPTION).stream()
+                    .map(this::toRateDTO)
+                    .collect(Collectors.toList());
+        }
+    
+        // Dedicated method for Penalty Rates
+        @Transactional(readOnly = true)
+        public List<RateDTO> getPenaltyRates() {
+            return rateRepository.findByRateType(RateType.PENALTY).stream()
+                    .map(this::toRateDTO)
+                    .collect(Collectors.toList());
+        }
+
+    // Ampere Rating Operations
+    @Transactional
+    public AmpereRatingDTO addAmpereRating(String ampereRating) {
+        AmpereRating entity = new AmpereRating();
+        entity.setAmpereRating(ampereRating);
+        return toAmpereRatingDTO(ampereRatingRepository.save(entity));
+    }
+
+    @Transactional
+    public AmpereRatingDTO updateAmpereRating(Long id, String ampereRating) {
+        AmpereRating entity = ampereRatingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Ampere Rating not found"));
+        entity.setAmpereRating(ampereRating);
+        return toAmpereRatingDTO(ampereRatingRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteAmpereRating(Long id) {
+        ampereRatingRepository.deleteById(id);
+    }
+
+    // Customer Type Operations
+    @Transactional
+    public CustomerTypeDTO addCustomerType(String customerTypeName) {
+        CustomerType entity = new CustomerType();
+        entity.setCustomerTypeName(customerTypeName);
+        return toCustomerTypeDTO(customerTypeRepository.save(entity));
+    }
+
+    @Transactional
+    public CustomerTypeDTO updateCustomerType(Long id, String customerTypeName) {
+        CustomerType entity = customerTypeRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Customer Type not found"));
+        entity.setCustomerTypeName(customerTypeName);
+        return toCustomerTypeDTO(customerTypeRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteCustomerType(Long id) {
+        customerTypeRepository.deleteById(id);
+    }
+
+    // Setup Charge Operations
+    @Transactional
+    public SetupChargeDTO addSetupCharge(String name) {
+        SetupCharge entity = new SetupCharge();
+        entity.setName(name);
+        return toSetupChargeDTO(setupChargeRepository.save(entity));
+    }
+
+    @Transactional
+    public SetupChargeDTO updateSetupCharge(Long id, String name) {
+        SetupCharge entity = setupChargeRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Setup Charge not found"));
+        entity.setName(name);
+        return toSetupChargeDTO(setupChargeRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteSetupCharge(Long id) {
+        setupChargeRepository.deleteById(id);
+    }
+
+    // Setup Subcharge Operations
+    @Transactional
+    public SetupSubchargeDTO addSetupSubcharge(SetupSubchargeDTO dto) {
+        SetupSubcharge entity = new SetupSubcharge();
+        entity.setName(dto.getName());
+        entity.setAmount(dto.getAmount());
+        entity.setSetupCharge(setupChargeRepository.findById(dto.getSetupChargeId())
+                .orElseThrow(() -> new RuntimeException("Setup Charge not found")));
+        return toSetupSubchargeDTO(setupSubchargeRepository.save(entity));
+    }
+
+    @Transactional
+    public SetupSubchargeDTO updateSetupSubcharge(Long id, SetupSubchargeDTO dto) {
+        SetupSubcharge entity = setupSubchargeRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Setup Subcharge not found"));
+        entity.setName(dto.getName());
+        entity.setAmount(dto.getAmount());
+        entity.setSetupCharge(setupChargeRepository.findById(dto.getSetupChargeId())
+                .orElseThrow(() -> new RuntimeException("Setup Charge not found")));
+        return toSetupSubchargeDTO(setupSubchargeRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteSetupSubcharge(Long id) {
+        setupSubchargeRepository.deleteById(id);
+    }
+
+    // Rate Operations
+    @Transactional
+    public RateDTO addRate(RateDTO dto) {
+        Rate entity = new Rate();
+        entity.setRateType(dto.getRateType());
+        entity.setValue(dto.getValue());
+        if (dto.getMinThreshold() != null) {
+            entity.setMinThreshold(dto.getMinThreshold());
+        }
+        if (dto.getMaxThreshold() != null) {
+            entity.setMaxThreshold(dto.getMaxThreshold());
+        }
+        
+        System.out.println("Customer Type ID: " + dto.getCustomerType());
+        if (dto.getCustomerType() != null) {
+            entity.setCustomerType(customerTypeRepository.findById(dto.getCustomerType())
+                .orElseThrow(() -> new RuntimeException("Customer Type not found")));
+        } else {
+            entity.setCustomerType(null); // <= this line is important
+        }
+        
+        return toRateDTO(rateRepository.save(entity));
+    }
+
+    @Transactional
+    public RateDTO updateRate(Long id, RateDTO dto) {
+        Rate entity = rateRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Rate not found"));
+        entity.setRateType(dto.getRateType());
+        entity.setValue(dto.getValue());
+        if (dto.getMinThreshold() != null) {
+            entity.setMinThreshold(dto.getMinThreshold());
+        }
+        if (dto.getMaxThreshold() != null) {
+            entity.setMaxThreshold(dto.getMaxThreshold());
+        }
+        if (dto.getCustomerType() != null) {
+            entity.setCustomerType(customerTypeRepository.findById(dto.getCustomerType())
+                .orElseThrow(() -> new RuntimeException("Customer Type not found")));
+        } else {
+            entity.setCustomerType(null); // <= this line is important
+        }
+        return toRateDTO(rateRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteRate(Long id) {
+        rateRepository.deleteById(id);
+    }
+
+    // DTO Conversion Methods
+    private AmpereRatingDTO toAmpereRatingDTO(AmpereRating entity) {
+        AmpereRatingDTO dto = new AmpereRatingDTO();
+        dto.setId(entity.getId());
+        dto.setAmpereRating(entity.getAmpereRating());
+        return dto;
+    }
+
+    private CustomerTypeDTO toCustomerTypeDTO(CustomerType entity) {
+        CustomerTypeDTO dto = new CustomerTypeDTO();
+        dto.setId(entity.getId());
+        dto.setCustomerTypeName(entity.getCustomerTypeName());
+        return dto;
+    }
+
+    private SetupChargeDTO toSetupChargeDTO(SetupCharge entity) {
+        SetupChargeDTO dto = new SetupChargeDTO();
+        dto.setId(entity.getId());
+        dto.setName(entity.getName());
+        return dto;
+    }
+
+    private SetupSubchargeDTO toSetupSubchargeDTO(SetupSubcharge entity) {
+        SetupSubchargeDTO dto = new SetupSubchargeDTO();
+        dto.setId(entity.getId());
+        dto.setName(entity.getName());
+        dto.setAmount(entity.getAmount());
+        dto.setSetupChargeId(entity.getSetupCharge().getId());
+        return dto;
+    }
+
+    private RateDTO toRateDTO(Rate entity) {
+        RateDTO dto = new RateDTO();
+        dto.setId(entity.getId());
+        dto.setRateType(entity.getRateType());
+        dto.setValue(entity.getValue());
+        dto.setMinThreshold(entity.getMinThreshold());
+        dto.setMaxThreshold(entity.getMaxThreshold());
+    
+        if (entity.getCustomerType() != null) {
+            dto.setCustomerType(entity.getCustomerType().getId());
+        } else {
+            dto.setCustomerType(null);
+        }
+    
+        return dto;
+    }
+    
+}

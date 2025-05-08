@@ -1,5 +1,6 @@
 package com.psi.Bijuli_Workspace.controller;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -7,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,9 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.psi.Bijuli_Workspace.dto.CustomerRequest;
 import com.psi.Bijuli_Workspace.dto.MessageResponse;
-import com.psi.Bijuli_Workspace.dto.SearchResponse;
+import com.psi.Bijuli_Workspace.dto.MeterInfo;
+import com.psi.Bijuli_Workspace.dto.MeterInfoDTO;
+import com.psi.Bijuli_Workspace.dto.SearchResponseCustomerDetailDTO;
 import com.psi.Bijuli_Workspace.model.Customer;
+import com.psi.Bijuli_Workspace.service.ChargeCreationService;
 import com.psi.Bijuli_Workspace.service.CustomerService;
+import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
 @RestController
 @RequestMapping("/api")
@@ -31,36 +38,116 @@ public class CustomerController {
     @Autowired
     private CustomerService customerService;
 
+    @Autowired
+    private ChargeCreationService chargeCreationService;
+
     @PostMapping("/register")
     public ResponseEntity<Customer> registerCustomer(@RequestBody CustomerRequest request) {
-        return ResponseEntity.ok(customerService.registerCustomer(request));
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        Customer x = customerService.registerCustomer(request);
+
+        String username = authentication.getName();
+        ActivityLogger.log(
+                username,
+                x.getId(),
+                "Customer registered: ",
+                "");
+        return ResponseEntity.ok(x);
     }
 
+    @GetMapping("/search/")
+    public ResponseEntity<Customer> getCustomerSearchResult(
+            @RequestParam(required = false) String cno) {
+        try {
+            Customer customers = customerService.searchByCustomerNumberDirectly(cno);
+            return ResponseEntity.ok(customers);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+        }
+    }
 
-    @GetMapping("/search")
-    public ResponseEntity<SearchResponse> searchCustomers(
-            @RequestParam(required = false) String cno,
+    @GetMapping("/search/by-number")
+    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByNumber(
+            @RequestParam(required = false) String cno) {
+        try {
+            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByID(cno);
+            return ResponseEntity.ok(customers);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
+        }
+    }
+
+    @GetMapping("/search/by-name")
+    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByName(
             @RequestParam(required = false) String cname) {
         try {
-            List<Customer> customers = customerService.searchCustomers(cno, cname);
-            
-            if (customers.isEmpty()) {
-                logger.info("No customers found for search criteria: cno={}, cname={}", cno, cname);
-                return ResponseEntity.ok(new SearchResponse("No customers found matching the search criteria", null));
-            }
-            
-            logger.info("Found {} customers for search criteria: cno={}, cname={}", customers.size(), cno, cname);
-            return ResponseEntity.ok(new SearchResponse(null, customers));
+            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByName(cname);
+
+            return ResponseEntity.ok(customers);
         } catch (Exception e) {
-            logger.error("Error during customer search: {}", e.getMessage(), e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(new SearchResponse("Error during customer search: " + e.getMessage(), null));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
+        }
+    }
+
+    @GetMapping("/search/any/by-number")
+    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByNumberWithAnyStatus(
+            @RequestParam(required = false) String cno) {
+        try {
+            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByIDWithAnyStatus(cno);
+            return ResponseEntity.ok(customers);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
+        }
+    }
+
+    @GetMapping("/search/any/by-name")
+    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByNameFullData(
+            @RequestParam(required = false) String cname) {
+        try {
+            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByIDWithAnyStatus(cname);
+
+            return ResponseEntity.ok(customers);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
+        }
+    }
+
+    @GetMapping("/search/full-data/by-number")
+    public ResponseEntity<List<Customer>> searchCustomersByNumberFullData(
+            @RequestParam(required = false) String cno) {
+        try {
+            List<Customer> customers = customerService.searchByIDWithFullData(cno);
+            return ResponseEntity.ok(customers);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
+        }
+    }
+
+    @GetMapping("/search/full-data/by-name")
+    public ResponseEntity<List<Customer>> searchCustomersByNameWithAnyStatus(
+            @RequestParam(required = false) String cname) {
+        try {
+            List<Customer> customers = customerService.searchByNameFullData(cname);
+
+            return ResponseEntity.ok(customers);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
         }
     }
 
     @PatchMapping("/edit")
     public ResponseEntity<Customer> editCustomer(@RequestBody CustomerRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         try {
             Customer updatedCustomer = customerService.updateCustomer(request);
+
+            String username = authentication.getName();
+            ActivityLogger.log(
+                    username,
+                    updatedCustomer.getId(),
+                    "Customer updated: " + updatedCustomer.getCustomerNo(),
+                    "");
             return ResponseEntity.ok(updatedCustomer);
         } catch (RuntimeException e) {
             if (e.getMessage().equals("Customer not found")) {
@@ -73,11 +160,39 @@ public class CustomerController {
         }
     }
 
-    @PatchMapping("/deactivate/{customerNo}")
-    public ResponseEntity<MessageResponse> deactivateCustomer(@PathVariable String customerNo) {
+    // get status of customer
+    @GetMapping("/status/{customerNo}")
+    public ResponseEntity<String> getCustomerStatus(@PathVariable String customerNo) {
         try {
-            customerService.deactivateCustomer(customerNo);
+            String status = customerService.getCustomerStatus(customerNo);
+            return ResponseEntity.ok(status);
+        } catch (RuntimeException e) {
+            if (e.getMessage().equals("Customer not found")) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Customer not found");
+            }
+            logger.error("Error retrieving customer status: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error retrieving customer status: " + e.getMessage());
+        }
+    }
+
+    @PatchMapping("/update-status/{customerNo}/{status}")
+    public ResponseEntity<MessageResponse> deactivateCustomer(@PathVariable String customerNo,
+            @PathVariable Boolean status) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+
+        try {
+            customerService.UpdateStatus(customerNo, status);
             logger.info("Customer deactivated successfully: {}", customerNo);
+
+            
+            ActivityLogger.log(
+                    username,
+                    null,
+                    "Customer deactivated successfully: " + customerNo,
+                    "");
             return ResponseEntity.ok(new MessageResponse("Customer deactivated successfully"));
         } catch (RuntimeException e) {
             if (e.getMessage().equals("Customer not found")) {
@@ -90,20 +205,49 @@ public class CustomerController {
         }
     }
 
-    @PatchMapping("/reactivate/{customerNo}")
-    public ResponseEntity<MessageResponse> reactivateCustomer(@PathVariable String customerNo) {
+    @GetMapping("/meter-info")
+    public ResponseEntity<MeterInfo> getMeterInfo(@RequestParam String customerNo) {
         try {
-            customerService.reactivateCustomer(customerNo);
-            logger.info("Customer reactivated successfully: {}", customerNo);
-            return ResponseEntity.ok(new MessageResponse("Customer reactivated successfully"));
+
+            MeterInfo meterInfo = customerService.getMeterInfo(customerNo);
+            return ResponseEntity.ok(meterInfo);
         } catch (RuntimeException e) {
-            if (e.getMessage().equals("Customer not found")) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(new MessageResponse("Customer not found"));
-            }
-            logger.error("Error reactivating customer: {}", e.getMessage());
+            logger.error("Error retrieving meter info: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new MessageResponse("Error reactivating customer: " + e.getMessage()));
+                    .body(null);
         }
     }
+
+    @PostMapping("/update-meter-info")
+    public ResponseEntity<String> updateMeterInfo(@RequestBody MeterInfoDTO meterInfoDTO) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        try {
+            String updatedMeterInfo = chargeCreationService.updateMeterInfo(meterInfoDTO);
+
+            ActivityLogger.log(
+                    username,
+                    null,
+                    "Meter info updated successfully: " + meterInfoDTO.getCustomerNumber(),
+                    "New Meter Serial: " + meterInfoDTO.getNewMeterSerial());
+            return ResponseEntity.ok(updatedMeterInfo);
+        } catch (RuntimeException e) {
+            logger.error("Error updating meter info for DTO: {}", meterInfoDTO, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Failed to update meter info: " + e.getMessage());
+        }
+    }
+
+    @GetMapping("/customer-total")
+    public ResponseEntity<Long> getTotalCustomers() {
+        try {
+            Long totalCustomers = customerService.getTotalCustomers();
+            return ResponseEntity.ok(totalCustomers);
+        } catch (RuntimeException e) {
+            logger.error("Error retrieving total customers: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(null);
+        }
+    }
+
 }

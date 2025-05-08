@@ -21,4 +21,12 @@ public class CustomerType {
     public String getCustomerTypeName() { return customerTypeName; }
     public void setCustomerTypeName(String customerTypeName) { this.customerTypeName = customerTypeName; }
 
+    // constructor
+    public CustomerType() { }
+    public CustomerType(Long id, String customerTypeName) {
+        this.id = id;
+        this.customerTypeName = customerTypeName;
+    }
+    
+
 }

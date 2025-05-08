@@ -1,13 +1,87 @@
 package com.psi.Bijuli_Workspace.repository;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 
+@Repository
 public interface MeterReadingChargeRepository extends JpaRepository<MeterReadingCharge, Long> {
     Optional<MeterReadingCharge> findTopByCustomerIdOrderByYearDescMonthDesc(Long customerId);
-    MeterReadingCharge findTopByCustomerOrderByIdDesc(Customer customer);
+
+    MeterReadingCharge findTopByCustomerAndCancelledFalseOrderByIdDesc(Customer customer);
+
+    // Find the most recent uncancelled charges for a set of customer IDs
+    @Query("SELECT m FROM MeterReadingCharge m WHERE m.customer.id IN :customerIds AND m.cancelled = false " +
+            "AND m.id = (SELECT MAX(m2.id) FROM MeterReadingCharge m2 WHERE m2.customer.id = m.customer.id AND m2.cancelled = false)")
+    List<MeterReadingCharge> findTopByCustomerIdInAndCancelledFalseOrderByIdDesc(Set<Long> customerIds);
+
+    @Query("SELECT c.customer.id, c FROM MeterReadingCharge c WHERE c.id IN (" +
+            "SELECT MAX(c2.id) FROM MeterReadingCharge c2 WHERE c2.customer.id IN :customerIds GROUP BY c2.customer.id)")
+    List<Object[]> findLastChargesForCustomers(@Param("customerIds") Set<Long> customerIds);
+
+    @Query(value = "SELECT * FROM charge c " +
+            "JOIN meter_reading_charge mrc ON c.id = mrc.id " +
+            "WHERE c.customer_id = :customerId " +
+            "AND mrc.year = :year " +
+            "ORDER BY mrc.upload_date DESC " +
+            "LIMIT 12", nativeQuery = true)
+    List<MeterReadingCharge> getMeterReadingOfTheYear(@Param("customerId") Long customerId,
+            @Param("year") int year);
+
+    @Query(value = "SELECT * FROM charge c " +
+            "JOIN meter_reading_charge mrc ON c.id = mrc.id " +
+            "WHERE c.customer_id = :customerId " +
+            "AND c.cancelled = false " +
+            "ORDER BY mrc.upload_date DESC " +
+            "LIMIT 12", nativeQuery = true)
+    List<MeterReadingCharge> getTop12MeterReadings(@Param("customerId") Long customerId);
+
+    @Query(value = """
+            WITH latest_readings AS (
+                SELECT
+                    ch.customer_id,
+                    mrc.year,
+                    mrc.month,
+                    mrc.reading,
+                    mrc.upload_date,
+                    ch.cancelled
+                FROM meter_reading_charge mrc
+                INNER JOIN charge ch ON mrc.id = ch.id
+                WHERE mrc.upload_date = (
+                    SELECT MAX(mrc2.upload_date)
+                    FROM meter_reading_charge mrc2
+                    INNER JOIN charge ch2 ON mrc2.id = ch2.id
+                    WHERE ch2.customer_id = ch.customer_id
+                    AND ch2.cancelled = false
+                )
+            )
+            SELECT DISTINCT
+                c.id AS customerId,
+                COALESCE((
+                    SELECT lr.reading
+                    FROM latest_readings lr
+                    WHERE lr.customer_id = c.id
+                ), 0) AS previousReading
+            FROM customer c
+            WHERE c.active = true
+            AND EXISTS (
+                SELECT 1
+                FROM latest_readings lr
+                WHERE lr.customer_id = c.id
+                AND (
+                    NOT (lr.year = :year AND lr.month = :month)
+                )
+            )
+            """, nativeQuery = true)
+    List<Object[]> findCustomersWithoutReadingForMonth(@Param("year") int year, @Param("month") int month);
+
+
 }

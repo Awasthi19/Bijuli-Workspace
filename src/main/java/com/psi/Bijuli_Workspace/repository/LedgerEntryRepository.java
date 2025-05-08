@@ -1,19 +1,117 @@
 package com.psi.Bijuli_Workspace.repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
+import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
+import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 
+@Repository
 public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> {
     List<LedgerEntry> findByCustomerIdOrderByDateDesc(Long customerId);
-    Optional<LedgerEntry> findByReceiptNumber(String receiptNumber);
 
-    @Query("SELECT MAX(l.receiptNumber) FROM LedgerEntry l WHERE l.receiptNumber LIKE :prefix%")
-    String findLatestReceiptNumberByPrefix(@Param("prefix") String prefix);
+    // Find customers who made payments (have receipt numbers) in or after the
+    // specified month
+    @Query("SELECT DISTINCT l.customer.id FROM LedgerEntry l WHERE l.receiptNumber IS NOT NULL AND MONTH(l.date) >= :month AND YEAR(l.date) = YEAR(CURRENT_DATE)")
+    List<Long> findCustomerIdsWithPaymentsInOrAfterMonth(@Param("month") Integer month);
+
+    // Find the last payment (with receipt number) for a customer
+    @Query("SELECT l FROM LedgerEntry l WHERE l.customer.id = :customerId AND l.receiptNumber IS NOT NULL ORDER BY l.date DESC LIMIT 1")
+    LedgerEntry findLastPaymentByCustomerId(@Param("customerId") Long customerId);
+
+    Optional<LedgerEntry> findByReceiptNumber(ReceiptNumber receiptNumber);
+
+    @Query("SELECT le FROM LedgerEntry le WHERE le.receiptNumber = :receiptNumber AND le.credit > 0")
+    Optional<LedgerEntry> findPaymentByReceiptNumber(@Param("receiptNumber") ReceiptNumber receiptNumber);
+
+    @Query(value = """
+                SELECT * FROM ledger_entry l
+                WHERE l.customer_id = :customerId
+                ORDER BY l.date DESC
+                LIMIT 3
+            """, nativeQuery = true)
+    List<LedgerEntry> getTop3Transaction(@Param("customerId") Long customerId);
+
+    @Query(value = "SELECT * FROM ledger_entry le " +
+            "WHERE le.customer_id = :customerId " +
+            "AND EXTRACT(YEAR FROM le.date) = :year " +
+            "ORDER BY le.date DESC " +
+            "LIMIT 12", nativeQuery = true)
+    List<LedgerEntry> getLedgerEntriesOfTheYear(@Param("customerId") Long customerId, @Param("year") int year);
+
+    @Query(value = "SELECT * FROM ledger_entry le " +
+            "WHERE le.customer_id = :customerId " +
+            "ORDER BY le.date DESC " +
+            "LIMIT 12", nativeQuery = true)
+    List<LedgerEntry> getTop12LedgerEntries(@Param("customerId") Long customerId);
+
+    @Query(value = """
+            SELECT
+                SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END) AS positive_balance,
+                SUM(CASE WHEN balance < 0 THEN balance ELSE 0 END) AS negative_balance
+            FROM (
+                SELECT DISTINCT ON (customer_id) balance
+                FROM ledger_entry
+                ORDER BY customer_id, date DESC
+            ) le
+            """, nativeQuery = true)
+    BalanceSummary getSumOfPositiveAndNegativeBalance();
+
+    List<LedgerEntry> findByCreditGreaterThanAndDateBetween(BigDecimal creditThreshold, LocalDateTime start,
+            LocalDateTime end);
+
+    @Query(value = "SELECT * FROM ledger_entry WHERE charge_id = :chargeId", nativeQuery = true)
+    List<LedgerEntry> findByChargeId(@Param("chargeId") Long chargeId);
+
+    @Query(value = """
+            SELECT
+                entry_by,
+                SUM(credit) AS total_amount
+            FROM
+                ledger_entry
+            WHERE
+                date BETWEEN :startDate AND :endDate
+                AND credit > 0
+                AND receipt_number_id IS NOT NULL
+            GROUP BY
+                entry_by
+            """, nativeQuery = true)
+    List<Object[]> findPaymentsByAdministrativeChargeAndDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    // Find all ledger entries's credit sum with receipt_number_id filtered by
+    // isCancelled = false within a date range
+    @Query(value = """
+            SELECT
+                DATE(le.date) AS transaction_date,
+                SUM(le.credit) AS total_amount
+            FROM
+                ledger_entry le
+            JOIN
+                receipt_number rn ON le.receipt_number_id = rn.id
+            WHERE
+                le.date BETWEEN :startDate AND :endDate
+                AND le.receipt_number_id IS NOT NULL
+                AND rn.cancelled = false
+            GROUP BY
+                DATE(le.date)
+            ORDER BY
+                transaction_date
+            """, nativeQuery = true)
+    List<Object[]> getDailyCreditSumGroupedByDateInRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    Optional<LedgerEntry> findByReceiptNumberAndCreditGreaterThan(ReceiptNumber receiptNumber, BigDecimal value);
 
 }

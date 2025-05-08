@@ -4,8 +4,12 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,10 +17,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
-import com.psi.Bijuli_Workspace.dto.BillDTO;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
+import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
+import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.UnpaidList;
 import com.psi.Bijuli_Workspace.service.ChargeService;
-
+import com.psi.Bijuli_Workspace.service.PaymentService;
+import com.psi.Bijuli_Workspace.tenant.TenantContext;
+import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
 @RestController
 @RequestMapping("/api/charges")
@@ -25,58 +33,143 @@ public class ChargeController {
     @Autowired
     private ChargeService chargeService;
 
+    @Autowired
+    private PaymentService paymentService;
+
     @PostMapping("/administrative")
     public ResponseEntity<String> createAdministrativeCharge(@RequestBody AdministrativeChargeDTO dto) {
-        chargeService.createAdministrativeCharge(dto);
-        return ResponseEntity.ok("Administrative charge created and ledger updated");
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+
+        System.out.println("Authenticated user: " + username);
+        try {
+            chargeService.createAdministrativeCharge(dto, username);
+            ActivityLogger.log(
+                    username,
+                    dto.getCustomerId(),
+                    dto.getDescription(),
+                    dto.getAmount().toString());
+            return ResponseEntity.ok("Administrative charge created and ledger updated");
+        } catch (Exception e) {
+            ActivityLogger.log(
+                    username,
+                    dto.getCustomerId(),
+                    "Failed to create charge: " + e.getMessage(),
+                    dto.getAmount().toString());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Failed to create administrative charge: " + e.getMessage());
+        }
     }
 
     @PostMapping("/administrative/batch")
     public ResponseEntity<String> createBatchAdministrativeCharges(
             @RequestParam Long customerId,
             @RequestBody List<AdministrativeChargeDTO> charges) {
-        List<Long> createdIds = chargeService.createBatchAdministrativeCharges(customerId, charges);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+
+        List<Long> createdIds = chargeService.createBatchAdministrativeCharges(customerId, charges, username);
+        ActivityLogger.log(
+                username,
+                customerId,
+                "BATCH_ADMINISTRATIVE_CHARGES_CREATED",
+                createdIds.toString());
         return ResponseEntity.ok("Created " + createdIds.size() + " administrative charges and updated ledger");
     }
 
     @PostMapping("/meter-reading")
     public ResponseEntity<String> createMeterReadingCharge(@RequestBody MeterReadingChargeDTO dto) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+
+        System.out.println("Received MeterReadingChargeDTO: " + dto);
         chargeService.createMeterReadingCharge(dto);
+        ActivityLogger.log(
+                username,
+                dto.getCustomerId(),
+                "Reading ",
+                String.valueOf(dto.getReading()));
         return ResponseEntity.ok("Meter reading charge created and ledger updated");
     }
 
+    @PostMapping("/meter-reading/batch/{tenantId}")
+    public ResponseEntity<String> createBatchMeterReadingCharges(
+            @RequestBody List<MeterReadingChargeDTO> charges,
+            @PathVariable String tenantId) {
+        try {
+            TenantContext.setTenant(tenantId); // Set the tenant here
+            String res = chargeService.createBatchMeterReadingCharges(charges);
+            ActivityLogger.log(
+                    null,
+                    null,
+                    "POS meter reading upload",
+                    String.valueOf(charges.size()));
+            return ResponseEntity.ok(res);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
+        } finally {
+            TenantContext.clear(); // Clear it in finally
+        }
+    }
+
+    @GetMapping("/topay")
+    public ResponseEntity<PaymentDetailDTO> getChargesToPay(@RequestParam Long customerId) {
+        PaymentDetailDTO paymentDetail = paymentService.getPaymentDetails(customerId);
+        return ResponseEntity.ok(paymentDetail);
+    }
+
     @PostMapping("/pay")
-    public ResponseEntity<String> processPayment(
+    public ResponseEntity<PaidBillDTO> processPayment(
             @RequestParam Long customerId,
             @RequestParam BigDecimal amount,
-            @RequestParam String paidBy) {
-        chargeService.processPayment(customerId, amount, paidBy);
-        return ResponseEntity.ok("Payment processed and allocated to charges");
+            @RequestParam String paymentMethod) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String paidBy = authentication.getName();
+
+        PaidBillDTO bill = paymentService.processPayment(customerId, amount, paidBy, paymentMethod);
+        ActivityLogger.log(
+                paidBy,
+                customerId,
+                "Payment Received ",
+                amount.toString());
+        return ResponseEntity.ok(bill);
     }
 
     @GetMapping("/bill")
-    public ResponseEntity<BillDTO> getBillByReceiptNumber(@RequestParam String receiptNumber) {
-        BillDTO bill = chargeService.getBillByReceiptNumber(receiptNumber);
+    public ResponseEntity<PaidBillDTO> getBillByReceiptNumber(
+            @RequestParam Long customerId,
+            @RequestParam Long receiptId) {
+        PaidBillDTO bill = paymentService.getPaidBillByReceiptId(receiptId, customerId);
         return ResponseEntity.ok(bill);
     }
 
     @PostMapping("/cancel")
-    public ResponseEntity<String> cancelCharge(@RequestParam Long chargeId, @RequestParam String cancelledBy) {
+    public ResponseEntity<String> cancelCharge(@RequestParam Long chargeId) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String cancelledBy = authentication.getName();
+
         chargeService.cancelCharge(chargeId, cancelledBy);
+        ActivityLogger.log(
+                cancelledBy,
+                null,
+                "Cancelled by: " + cancelledBy,
+                chargeId.toString());
         return ResponseEntity.ok("Charge cancelled and ledger updated");
     }
 
-    @PostMapping("/refund")
-    public ResponseEntity<String> refundCharge(@RequestParam Long customerId, @RequestParam BigDecimal refundAmount, @RequestParam String refundedBy) {
-        chargeService.refundCharge(customerId, refundAmount, refundedBy);
-        return ResponseEntity.ok("Charge refunded and ledger updated");
-    }
-
     @PostMapping("/cancel-payment")
-    public ResponseEntity<String> cancelPayment(@RequestParam String receiptNumber, @RequestParam String cancelledBy) {
+    public ResponseEntity<String> cancelPayment(
+            @RequestParam String receiptNumber) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String cancelledBy = authentication.getName();
+
         chargeService.cancelPayment(receiptNumber, cancelledBy);
+        ActivityLogger.log(
+                cancelledBy,
+                null,
+                "Cancelled by: " + cancelledBy,
+                receiptNumber);
         return ResponseEntity.ok("Payment cancelled and ledger updated");
     }
-    
-    
+
 }

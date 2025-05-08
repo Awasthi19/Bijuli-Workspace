@@ -34,12 +34,12 @@ public class Rate {
     @Column(name = "max_threshold")
     private Integer maxThreshold;
 
-    @ManyToOne
-    @JoinColumn(name = "customer_type")
+    @ManyToOne(optional = true)
+    @JoinColumn(nullable = true,name = "customer_type")
     private CustomerType customerType;
 
-    @ManyToOne
-    @JoinColumn(name = "ampere_rating_id")
+    @ManyToOne(optional = true)
+    @JoinColumn(nullable = true,name = "ampere_rating_id")
     private AmpereRating ampereRating;
 
     // Getters and Setters

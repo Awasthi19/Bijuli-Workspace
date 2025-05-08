@@ -1,9 +1,11 @@
 package com.psi.Bijuli_Workspace.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
 @Entity
@@ -14,6 +16,15 @@ public class User {
     private Long id;
     private String username;
     private String password;
+    private String branchId;
+
+    // additional fields
+    private String title; 
+    private String email;
+    private String mobile;
+    // photo
+    @Column(length = 255)
+    private String photo;
 
     // Getters and Setters
     public Long getId() { return id; }
@@ -22,4 +33,21 @@ public class User {
     public void setUsername(String username) { this.username = username; }
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
+    public String getBranchId() {
+        return branchId;
+    }
+    
+    public void setBranchId(String branchId) {
+        this.branchId = branchId;
+    }
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+    public String getMobile() { return mobile; }
+    public void setMobile(String mobile) { this.mobile = mobile; }
+    public String getPhoto() { return photo; }
+    public void setPhoto(String photo) { this.photo = photo; }
+
+    
 }

@@ -20,5 +20,13 @@ public class AmpereRating {
     public void setId(Long id) { this.id = id; }
     public String getAmpereRating() { return ampereRating; }
     public void setAmpereRating(String ampereRating) { this.ampereRating = ampereRating;   }
+
+    // constructor
+    public AmpereRating() { }
+    public AmpereRating(Long id, String ampereRating) {
+        this.id = id;
+        this.ampereRating = ampereRating;
+    }
+    
     
 }

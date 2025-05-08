@@ -24,11 +24,37 @@ public class SetupChargeController {
     private SetupChargeService setupChargeService;
 
     @GetMapping("/setup-charges/registration")
-    public ResponseEntity<List<SetupChargeDTO>> getSetupCharges(
-            @RequestParam(required = false) Long customerTypeId,
-            @RequestParam(required = false) Long ampereRatingId) {
+    public ResponseEntity<List<SetupChargeDTO>> getSetupCharges() {
         try {
-            List<SetupChargeDTO> setupCharges = setupChargeService.getRegistrationSetupCharge(customerTypeId, ampereRatingId);
+            List<SetupChargeDTO> setupCharges = setupChargeService.getRegistrationSetupCharge();
+            if (setupCharges.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
+            }
+            return ResponseEntity.ok(setupCharges);
+        } catch (Exception e) {
+            logger.error("Error fetching setup charges: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+        }
+    }
+
+    @GetMapping("/setup-charges/meter-change")
+    public ResponseEntity<List<SetupChargeDTO>> getMeterChangeSetupCharges() {
+        try {
+            List<SetupChargeDTO> setupCharges = setupChargeService.getMeterChangeSetupCharge();
+            if (setupCharges.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
+            }
+            return ResponseEntity.ok(setupCharges);
+        } catch (Exception e) {
+            logger.error("Error fetching setup charges: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+        }
+    }
+
+    @GetMapping("/setup-charges/edit-page")
+    public ResponseEntity<List<SetupChargeDTO>> getEditPageCharges() {
+        try {
+            List<SetupChargeDTO> setupCharges = setupChargeService.getEditPageCharge();
             if (setupCharges.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
             }

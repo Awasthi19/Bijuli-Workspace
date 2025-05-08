@@ -80,5 +80,7 @@ public class RateService {
         return rateRepository.findByRateTypeOrderByMinThresholdAsc(RateType.PENALTY);
     }
 
+    
+
 
 }

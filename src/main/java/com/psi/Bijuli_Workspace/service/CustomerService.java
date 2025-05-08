@@ -2,7 +2,7 @@ package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -11,6 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.psi.Bijuli_Workspace.dto.CustomerRequest;
+import com.psi.Bijuli_Workspace.dto.MeterInfo;
+import com.psi.Bijuli_Workspace.dto.SearchResponseCustomerDetailDTO;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
@@ -22,232 +24,335 @@ import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 @Service
 public class CustomerService {
 
-    @Autowired
-    private CustomerRepository customerRepository;
+        @Autowired
+        private CustomerRepository customerRepository;
 
-    @Autowired
-    private CustomerTypeRepository customerTypeRepository;
+        @Autowired
+        private CustomerTypeRepository customerTypeRepository;
 
-    @Autowired
-    private AmpereRatingRepository ampereRatingRepository;
-    
-    @Autowired
-    private NumberGenerator numberGenerator;
+        @Autowired
+        private AmpereRatingRepository ampereRatingRepository;
 
-    @Autowired
-    private MeterReadingChargeRepository meterReadingChargeRepository;
+        @Autowired
+        private NumberGenerator numberGenerator;
 
-    public Customer registerCustomer(CustomerRequest request) {
-        Customer customer = new Customer();
+        @Autowired
+        private MeterReadingChargeRepository meterReadingChargeRepository;
 
-        // Always generate customer number and Nibedan Darta number
-        String customerNumber = numberGenerator.generateCustomerNumber();
-        String nibedanDartaNumber = numberGenerator.generateNibedanDartaNumber();
-        
-        customer.setCustomerNo(customerNumber);
-        customer.setNibedanDartaNumber(nibedanDartaNumber);
-        
-        customer.setRegistrationDate(request.getRegistrationDate() != null ? 
-            LocalDate.parse(request.getRegistrationDate()) : null);
-        customer.setCustomersNameEnglish(request.getCustomerNameEnglish());
-        customer.setCustomersNameNepali(request.getCustomerNameNepali());
-        customer.setCitizenshipNo(request.getCitizenshipNumber());
-        customer.setCitizenshipIssueDate(request.getCitizenshipIssueDate() != null ? 
-            LocalDate.parse(request.getCitizenshipIssueDate()) : null);
-        customer.setCitizenshipIssueDistrict(request.getCitizenshipIssueDistrict());
-        customer.setAddressEnglish(request.getAddressEnglish());
-        customer.setAddressNepali(request.getAddressNepali());
-        customer.setMarga(request.getMarga());
-        customer.setMobileNumber(request.getMobileNumber());
-        
-        // Set CustomerType and AmpereRating using IDs directly
-        if (request.getCustomerTypeId() != null) {
-            customerTypeRepository.findById(request.getCustomerTypeId())
-                .ifPresent(customer::setCustomerType);
-        }
-        if (request.getAmpereRatingId() != null) {
-            ampereRatingRepository.findById(request.getAmpereRatingId())
-                .ifPresent(customer::setAmpereRating);
-        }
-        
-        customer.setMeterSerial(request.getMeterSerial());
-        customer.setMeterInitialReading(request.getMeterInitialReading());
-        
-        customer.setNumberOfConsumers(request.getNumberOfConsumers());
-        customer.setGender(request.getGender());
-        customer.setSpouseName(request.getSpouseName());
-        customer.setFatherName(request.getFatherName());
-        customer.setGrandFatherName(request.getGrandFatherName());
-        customer.setDob(request.getDob() != null ? 
-            LocalDate.parse(request.getDob()) : null);
+        public Customer registerCustomer(CustomerRequest request) {
+                Customer customer = new Customer();
 
-        customer = customerRepository.save(customer);
+                // Always generate customer number and Nibedan Darta number
+                String customerNumber = numberGenerator.generateCustomerNumber();
+                String nibedanDartaNumber = numberGenerator.generateNibedanDartaNumber();
 
-        MeterReadingCharge initialCharge = new MeterReadingCharge();
-        initialCharge.setCustomer(customer);
-        initialCharge.setDescription("Initial Meter Reading ");
-        initialCharge.setYear(0);
-        initialCharge.setMonth(0);
-        initialCharge.setPreviousReading(BigDecimal.ZERO);
-        initialCharge.setCurrentReading(request.getMeterInitialReading());
-        initialCharge.setConsumptionUnits(BigDecimal.ZERO);
-        initialCharge.setUploadDate(LocalDate.now().atStartOfDay());
-        initialCharge.setVerifiedDate(LocalDate.now().atStartOfDay());
-        initialCharge.setAmount(BigDecimal.ZERO); 
-        initialCharge.setPaid(true);
-        initialCharge.setPaidDate(LocalDate.now().atStartOfDay());
+                customer.setCustomerNo(customerNumber);
+                customer.setNibedanDartaNumber(nibedanDartaNumber);
 
-        meterReadingChargeRepository.save(initialCharge);
-        
-        return customer;
-    }
+                // Required fields
+                customer.setRegistrationDate(
+                                request.getRegistrationDate() != null ? LocalDate.parse(request.getRegistrationDate())
+                                                : null);
+                customer.setCustomersNameEnglish(request.getCustomerNameEnglish());
+                customer.setCustomersNameNepali(request.getCustomerNameNepali());
+                customer.setMeterSerial(request.getMeterSerial());
+                BigDecimal meterInitialReading = request.getMeterInitialReading() != null
+                                && !request.getMeterInitialReading().isEmpty()
+                                                ? new BigDecimal(request.getMeterInitialReading())
+                                                : BigDecimal.ZERO; // Default to 0 if not provided
+                customer.setMeterInitialReading(meterInitialReading);
 
-    public List<Customer> searchCustomers(String customerIdQuery, String customerNameQuery) {
-        if (customerIdQuery != null && !customerIdQuery.isEmpty() && 
-            customerNameQuery != null && !customerNameQuery.isEmpty()) {
-            
-            List<Customer> idResults = new ArrayList<>();
-            try {
-                customerRepository.findById(Long.valueOf(customerIdQuery)).ifPresent(idResults::add);
-            } catch (NumberFormatException e) {
-                idResults = customerRepository.findByCustomerNoContainingIgnoreCase(customerIdQuery);
-            }
-            
-            List<Customer> nameResults = customerRepository.findByCustomersNameContainingIgnoreCase(customerNameQuery);
-            return idResults.stream()
-                    .filter(nameResults::contains)
-                    .collect(Collectors.toList());
-        }
-        else if (customerIdQuery != null && !customerIdQuery.isEmpty()) {
-            try {
-                Optional<Customer> byId = customerRepository.findById(Long.valueOf(customerIdQuery));
-                if (byId.isPresent()) {
-                    return List.of(byId.get());
+                // Set CustomerType and AmpereRating using IDs directly
+                if (request.getCustomerTypeId() != null) {
+                        customerTypeRepository.findById(request.getCustomerTypeId())
+                                        .ifPresent(customer::setCustomerType);
                 }
-            } catch (NumberFormatException e) {
-                // Not a numeric ID
-            }
-            
-            Optional<Customer> exactMatch = customerRepository.findByCustomerNo(customerIdQuery);
-            if (exactMatch.isPresent()) {
-                return List.of(exactMatch.get());
-            }
-            
-            return customerRepository.findByCustomerNoContainingIgnoreCase(customerIdQuery);
-        } 
-        else if (customerNameQuery != null && !customerNameQuery.isEmpty()) {
-            return customerRepository.findByCustomersNameContainingIgnoreCase(customerNameQuery);
-        } 
-        else {
-            return customerRepository.findAll();
-        }
-    }
+                if (request.getAmpereRatingId() != null) {
+                        ampereRatingRepository.findById(request.getAmpereRatingId())
+                                        .ifPresent(customer::setAmpereRating);
+                }
 
-    public Customer updateCustomer(CustomerRequest request) {
-        if (request.getCustomerNumber() == null || request.getCustomerNumber().trim().isEmpty()) {
-            throw new IllegalArgumentException("Customer number is required");
+                // Optional fields: only set if provided
+                if (request.getCitizenshipNumber() != null && !request.getCitizenshipNumber().isEmpty()) {
+                        customer.setCitizenshipNo(request.getCitizenshipNumber());
+                }
+                if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isEmpty()) {
+                        customer.setCitizenshipIssueDate(LocalDate.parse(request.getCitizenshipIssueDate()));
+                }
+                if (request.getCitizenshipIssueDistrict() != null && !request.getCitizenshipIssueDistrict().isEmpty()) {
+                        customer.setCitizenshipIssueDistrict(request.getCitizenshipIssueDistrict());
+                }
+                if (request.getAddressEnglish() != null && !request.getAddressEnglish().isEmpty()) {
+                        customer.setAddressEnglish(request.getAddressEnglish());
+                }
+                if (request.getAddressNepali() != null && !request.getAddressNepali().isEmpty()) {
+                        customer.setAddressNepali(request.getAddressNepali());
+                }
+                if (request.getMarga() != null && !request.getMarga().isEmpty()) {
+                        customer.setMarga(request.getMarga());
+                }
+                if (request.getMobileNumber() != null && !request.getMobileNumber().isEmpty()) {
+                        customer.setMobileNumber(request.getMobileNumber());
+                }
+                if (request.getNumberOfConsumers() != null && !request.getNumberOfConsumers().isEmpty()) {
+                        customer.setNumberOfConsumers(request.getNumberOfConsumers());
+                }
+                if (request.getGender() != null && !request.getGender().isEmpty()) {
+                        customer.setGender(request.getGender());
+                }
+                if (request.getSpouseName() != null && !request.getSpouseName().isEmpty()) {
+                        customer.setSpouseName(request.getSpouseName());
+                }
+                if (request.getFatherName() != null && !request.getFatherName().isEmpty()) {
+                        customer.setFatherName(request.getFatherName());
+                }
+                if (request.getGrandFatherName() != null && !request.getGrandFatherName().isEmpty()) {
+                        customer.setGrandFatherName(request.getGrandFatherName());
+                }
+                if (request.getDob() != null && !request.getDob().isEmpty()) {
+                        customer.setDob(LocalDate.parse(request.getDob()));
+                }
+
+                customer = customerRepository.save(customer);
+
+                MeterReadingCharge initialCharge = new MeterReadingCharge();
+                initialCharge.setCustomer(customer);
+                initialCharge.setYear(0);
+                initialCharge.setMonth(0);
+                initialCharge.setReading(0);
+                initialCharge.setConsumptionUnits(0);
+                initialCharge.setUploadDate(LocalDate.now().atStartOfDay());
+                initialCharge.setVerifiedDate(LocalDate.now().atStartOfDay());
+                initialCharge.setAmount(BigDecimal.ZERO);
+                initialCharge.setPaid(true);
+                initialCharge.setPaidDate(LocalDate.now().atStartOfDay());
+
+                meterReadingChargeRepository.save(initialCharge);
+
+                return customer;
         }
-        
-        Customer customer = customerRepository.findByCustomerNo(request.getCustomerNumber())
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
-    
-        updateCustomerFields(customer, request);
-        return customerRepository.save(customer);
-    }
-    
-    private void updateCustomerFields(Customer customer, CustomerRequest request) {
-        Optional.ofNullable(request.getRegistrationDate())
-                .map(LocalDate::parse)
-                .ifPresent(customer::setRegistrationDate);
-                
-        Optional.ofNullable(request.getCustomerNameEnglish())
-                .ifPresent(customer::setCustomersNameEnglish);
-                
-        Optional.ofNullable(request.getCustomerNameNepali())
-                .ifPresent(customer::setCustomersNameNepali);
-                
-        Optional.ofNullable(request.getCitizenshipNumber())
-                .ifPresent(customer::setCitizenshipNo);
-                
-        Optional.ofNullable(request.getCitizenshipIssueDate())
-                .map(LocalDate::parse)
-                .ifPresent(customer::setCitizenshipIssueDate);
-                
-        Optional.ofNullable(request.getCitizenshipIssueDistrict())
-                .ifPresent(customer::setCitizenshipIssueDistrict);
-                
-        Optional.ofNullable(request.getAddressEnglish())
-                .ifPresent(customer::setAddressEnglish);
-                
-        Optional.ofNullable(request.getAddressNepali())
-                .ifPresent(customer::setAddressNepali);
-                
-        Optional.ofNullable(request.getMarga())
-                .ifPresent(customer::setMarga);
-                
-        Optional.ofNullable(request.getMobileNumber())
-                .ifPresent(customer::setMobileNumber);
-        
-        // Update CustomerType and AmpereRating using IDs directly
-        if (request.getCustomerTypeId() != null) {
-            customerTypeRepository.findById(request.getCustomerTypeId())
-                .ifPresent(customer::setCustomerType);
+
+        public Customer searchByCustomerNumberDirectly(String cno) {
+                if (cno != null && !cno.isEmpty()) {
+                        Customer result = customerRepository.findByCustomerNo(cno)
+                                        .orElseThrow(() -> new RuntimeException("Customer not found"));
+                        return result;
+                }
+                return null;
         }
-        if (request.getAmpereRatingId() != null) {
-            ampereRatingRepository.findById(request.getAmpereRatingId())
-                .ifPresent(customer::setAmpereRating);
+
+        public List<SearchResponseCustomerDetailDTO> searchByID(String customerNoQuery) {
+                if (customerNoQuery != null && !customerNoQuery.isEmpty()) {
+                        List<Object[]> results = customerRepository.findCustomersByCustomerNo(customerNoQuery);
+                        return results.stream()
+                                        .map(row -> new SearchResponseCustomerDetailDTO(
+                                                        ((Number) row[0]).longValue(),
+                                                        (String) row[1],
+                                                        (String) row[2],
+                                                        (String) row[3],
+                                                        (String) row[4],
+                                                        ((Number) row[5]).longValue(),
+                                                        (String) row[6],
+                                                        ((Number) row[7]).longValue(),
+                                                        (String) row[8]))
+                                        .collect(Collectors.toList());
+                }
+                return Collections.emptyList();
         }
-                
-        Optional.ofNullable(request.getMeterSerial())
-                .ifPresent(customer::setMeterSerial);
-                
-        Optional.ofNullable(request.getMeterInitialReading())
-                .ifPresent(customer::setMeterInitialReading);
-                
-        Optional.ofNullable(request.getNumberOfConsumers())
-                .ifPresent(customer::setNumberOfConsumers);
-                
-        Optional.ofNullable(request.getGender())
-                .ifPresent(customer::setGender);
-                
-        Optional.ofNullable(request.getSpouseName())
-                .ifPresent(customer::setSpouseName);
-                
-        Optional.ofNullable(request.getFatherName())
-                .ifPresent(customer::setFatherName);
-                
-        Optional.ofNullable(request.getGrandFatherName())
-                .ifPresent(customer::setGrandFatherName);
-                
-        Optional.ofNullable(request.getNibedanDartaNumber())
-                .ifPresent(customer::setNibedanDartaNumber);
-                
-        Optional.ofNullable(request.getDob())
-                .map(LocalDate::parse)
-                .ifPresent(customer::setDob);
-    }
-    
-    public void deactivateCustomer(String customerNo) {
-        Customer customer = customerRepository.findByCustomerNoAnyStatus(customerNo)
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
-        
-        if (!customer.isActive()) {
-            throw new IllegalStateException("Customer " + customerNo + " is already inactive");
+
+        public List<SearchResponseCustomerDetailDTO> searchByName(String customerNameQuery) {
+                if (customerNameQuery != null && !customerNameQuery.isEmpty()) {
+                        List<Object[]> results = customerRepository.findCustomersByCustomerName(customerNameQuery);
+                        return results.stream()
+                                        .map(row -> new SearchResponseCustomerDetailDTO(
+                                                        ((Number) row[0]).longValue(),
+                                                        (String) row[1],
+                                                        (String) row[2],
+                                                        (String) row[3],
+                                                        (String) row[4],
+                                                        ((Number) row[5]).longValue(),
+                                                        (String) row[6],
+                                                        ((Number) row[7]).longValue(),
+                                                        (String) row[8]))
+                                        .collect(Collectors.toList());
+                }
+                return Collections.emptyList();
         }
-        
-        customer.setActive(false);
-        customerRepository.save(customer);
-    }
-    
-    public void reactivateCustomer(String customerNo) {
-        Customer customer = customerRepository.findByCustomerNoAnyStatus(customerNo)
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
-        
-        if (customer.isActive()) {
-            throw new IllegalStateException("Customer " + customerNo + " is already active");
+
+        public List<SearchResponseCustomerDetailDTO> searchByIDWithAnyStatus(String customerNoQuery) {
+                if (customerNoQuery != null && !customerNoQuery.isEmpty()) {
+                        List<Object[]> results = customerRepository
+                                        .findCustomersByCustomerNoWithAnyStatus(customerNoQuery);
+                        return results.stream()
+                                        .map(row -> new SearchResponseCustomerDetailDTO(
+                                                        ((Number) row[0]).longValue(),
+                                                        (String) row[1],
+                                                        (String) row[2],
+                                                        (String) row[3],
+                                                        (String) row[4],
+                                                        ((Number) row[5]).longValue(),
+                                                        (String) row[6],
+                                                        ((Number) row[7]).longValue(),
+                                                        (String) row[8]))
+                                        .collect(Collectors.toList());
+                }
+                return Collections.emptyList();
         }
-        
-        customer.setActive(true);
-        customerRepository.save(customer);
-    }
+
+        public List<SearchResponseCustomerDetailDTO> searchByNameWithAnyStatus(String customerNameQuery) {
+                if (customerNameQuery != null && !customerNameQuery.isEmpty()) {
+                        List<Object[]> results = customerRepository
+                                        .findCustomersByCustomerNameWithAnyStatus(customerNameQuery);
+                        return results.stream()
+                                        .map(row -> new SearchResponseCustomerDetailDTO(
+                                                        ((Number) row[0]).longValue(),
+                                                        (String) row[1],
+                                                        (String) row[2],
+                                                        (String) row[3],
+                                                        (String) row[4],
+                                                        ((Number) row[5]).longValue(),
+                                                        (String) row[6],
+                                                        ((Number) row[7]).longValue(),
+                                                        (String) row[8]))
+                                        .collect(Collectors.toList());
+                }
+                return Collections.emptyList();
+        }
+
+        public List<Customer> searchByIDWithFullData(String customerNoQuery) {
+                if (customerNoQuery != null && !customerNoQuery.isEmpty()) {
+                        List<Customer> results = customerRepository.findCustomerByCustomerNoFullData(customerNoQuery);
+                        return results;
+                }
+                return Collections.emptyList();
+        }
+
+        public List<Customer> searchByNameFullData(String customerNameQuery) {
+                if (customerNameQuery != null && !customerNameQuery.isEmpty()) {
+                        List<Customer> results = customerRepository
+                                        .findCustomerByCustomerNameFullData(customerNameQuery);
+                        return results;
+                }
+                return Collections.emptyList();
+        }
+
+        public Customer updateCustomer(CustomerRequest request) {
+                if (request.getCustomerNumber() == null || request.getCustomerNumber().trim().isEmpty()) {
+                        throw new IllegalArgumentException("Customer number is required");
+                }
+
+                Customer customer = customerRepository.findByCustomerNo(request.getCustomerNumber())
+                                .orElseThrow(() -> new RuntimeException("Customer not found"));
+
+                updateCustomerFields(customer, request);
+                return customerRepository.save(customer);
+        }
+
+        private void updateCustomerFields(Customer customer, CustomerRequest request) {
+                Optional.ofNullable(request.getRegistrationDate())
+                                .map(LocalDate::parse)
+                                .ifPresent(customer::setRegistrationDate);
+
+                Optional.ofNullable(request.getCustomerNameEnglish())
+                                .ifPresent(customer::setCustomersNameEnglish);
+
+                Optional.ofNullable(request.getCustomerNameNepali())
+                                .ifPresent(customer::setCustomersNameNepali);
+
+                Optional.ofNullable(request.getCitizenshipNumber())
+                                .ifPresent(customer::setCitizenshipNo);
+
+                Optional.ofNullable(request.getCitizenshipIssueDate())
+                                .map(LocalDate::parse)
+                                .ifPresent(customer::setCitizenshipIssueDate);
+
+                Optional.ofNullable(request.getCitizenshipIssueDistrict())
+                                .ifPresent(customer::setCitizenshipIssueDistrict);
+
+                Optional.ofNullable(request.getAddressEnglish())
+                                .ifPresent(customer::setAddressEnglish);
+
+                Optional.ofNullable(request.getAddressNepali())
+                                .ifPresent(customer::setAddressNepali);
+
+                Optional.ofNullable(request.getMarga())
+                                .ifPresent(customer::setMarga);
+
+                Optional.ofNullable(request.getMobileNumber())
+                                .ifPresent(customer::setMobileNumber);
+
+                // Update CustomerType and AmpereRating using IDs directly
+                if (request.getCustomerTypeId() != null) {
+                        customerTypeRepository.findById(request.getCustomerTypeId())
+                                        .ifPresent(customer::setCustomerType);
+                }
+                if (request.getAmpereRatingId() != null) {
+                        ampereRatingRepository.findById(request.getAmpereRatingId())
+                                        .ifPresent(customer::setAmpereRating);
+                }
+
+                Optional.ofNullable(request.getMeterSerial())
+                                .ifPresent(customer::setMeterSerial);
+
+                Optional.ofNullable(new BigDecimal(request.getMeterInitialReading()))
+                                .ifPresent(customer::setMeterInitialReading);
+
+                Optional.ofNullable(request.getNumberOfConsumers())
+                                .ifPresent(customer::setNumberOfConsumers);
+
+                Optional.ofNullable(request.getGender())
+                                .ifPresent(customer::setGender);
+
+                Optional.ofNullable(request.getSpouseName())
+                                .ifPresent(customer::setSpouseName);
+
+                Optional.ofNullable(request.getFatherName())
+                                .ifPresent(customer::setFatherName);
+
+                Optional.ofNullable(request.getGrandFatherName())
+                                .ifPresent(customer::setGrandFatherName);
+
+                Optional.ofNullable(request.getNibedanDartaNumber())
+                                .ifPresent(customer::setNibedanDartaNumber);
+
+                Optional.ofNullable(request.getDob())
+                                .map(LocalDate::parse)
+                                .ifPresent(customer::setDob);
+        }
+
+        public String getCustomerStatus(String customerNo) {
+                Customer customer = customerRepository.findByCustomerNoAnyStatus(customerNo)
+                                .orElseThrow(() -> new RuntimeException("Customer not found"));
+                return customer.isActive() ? "Active" : "Inactive";
+        }
+
+        public void UpdateStatus(String customerNo, Boolean status) {
+                Customer customer = customerRepository.findByCustomerNoAnyStatus(customerNo)
+                                .orElseThrow(() -> new RuntimeException("Customer not found"));
+                // check if already activated or deactivated
+                if (customer.isActive() == status) {
+                        throw new IllegalStateException("Customer " + customerNo + " is already "
+                                        + (status ? "active" : "inactive"));
+                }
+                // update status of customer
+                customer.setActive(status);
+                customerRepository.save(customer);
+        }
+
+        public MeterInfo getMeterInfo(String customerNo) {
+                Customer customer = customerRepository.findByCustomerNo(customerNo)
+                                .orElseThrow(() -> new RuntimeException("Customer not found"));
+                String meterSerial = customer.getMeterSerial();
+                MeterReadingCharge lastCharge = meterReadingChargeRepository
+                                .findTopByCustomerAndCancelledFalseOrderByIdDesc(customer);
+                int previousReading = lastCharge.getReading();
+                String lastReadingUnit = String.valueOf(previousReading);
+                return new MeterInfo(meterSerial, lastReadingUnit);
+        }
+
+        // find total number of customers
+        public Long getTotalCustomers() {
+                return customerRepository.count();
+        }
+
 }

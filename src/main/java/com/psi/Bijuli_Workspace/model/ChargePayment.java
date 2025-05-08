@@ -29,8 +29,12 @@ public class ChargePayment {
     @Column(nullable = false)
     private LocalDateTime paidDate;
 
-    @Column(nullable = true)
-    private String receiptNumber;
+    @ManyToOne
+    @JoinColumn(name = "receipt_number_id")
+    private ReceiptNumber receiptNumber;
+
+    @Column(nullable = false)
+    private boolean cancelled = false;
 
     // Getters and Setters
     public Long getId() { return id; }
@@ -41,6 +45,13 @@ public class ChargePayment {
     public void setAmount(BigDecimal amount) { this.amount = amount; }
     public LocalDateTime getPaidDate() { return paidDate; }
     public void setPaidDate(LocalDateTime paidDate) { this.paidDate = paidDate; }
-    public String getReceiptNumber() { return receiptNumber; }
-    public void setReceiptNumber(String receiptNumber) { this.receiptNumber = receiptNumber; }
+    public ReceiptNumber getReceiptNumber() { return receiptNumber; }
+    public void setReceiptNumber(ReceiptNumber receiptNumber) { this.receiptNumber = receiptNumber; }
+
+    public boolean isCancelled() {
+        return cancelled;
+    }
+    public void setCancelled(boolean cancelled) {
+        this.cancelled = cancelled;
+    }
 }

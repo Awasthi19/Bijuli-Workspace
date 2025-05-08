@@ -9,6 +9,7 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
 import jakarta.persistence.DiscriminatorType;
+import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -23,7 +24,8 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "charge")
 @Inheritance(strategy = InheritanceType.JOINED)
-@DiscriminatorColumn(name = "charge_type", discriminatorType = DiscriminatorType.STRING)
+@DiscriminatorColumn(name = "charge_type", discriminatorType = DiscriminatorType.CHAR, length = 1)
+@DiscriminatorValue("C")
 public abstract class Charge {
     
     @Id
@@ -33,9 +35,6 @@ public abstract class Charge {
     @ManyToOne
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
-    
-    @Column(nullable = false)
-    private String description;
     
     @Column(nullable = false)
     private BigDecimal amount;
@@ -49,13 +48,18 @@ public abstract class Charge {
     @OneToMany(mappedBy = "charge", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ChargePayment> payments = new ArrayList<>();
 
+    @Column(nullable = false)
+    private boolean cancelled = false;
+
+    @Column(name = "cancelled_date")
+    private LocalDateTime cancelledDate;
+
+
     // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Customer getCustomer() { return customer; }
     public void setCustomer(Customer customer) { this.customer = customer; }
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
     public boolean isPaid() { return paid; }
@@ -79,4 +83,25 @@ public abstract class Charge {
     public boolean isFullyPaid() {
         return getTotalPaid().compareTo(amount) >= 0;
     }
+
+    public Boolean getCancelled() {
+        return cancelled;
+    }
+    public void setCancelled(Boolean cancelled) {
+        this.cancelled = cancelled;
+    }
+
+    public boolean isCancelled() {
+        return cancelled;
+    }
+    public void setCancelled(boolean cancelled) {
+        this.cancelled = cancelled;
+    }
+    public LocalDateTime getCancelledDate() {
+        return cancelledDate;
+    }
+    public void setCancelledDate(LocalDateTime cancelledDate) {
+        this.cancelledDate = cancelledDate;
+    }
+
 }

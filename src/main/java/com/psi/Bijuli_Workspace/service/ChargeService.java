@@ -30,16 +30,20 @@ public class ChargeService {
         chargeCreationService.createMeterReadingCharge(dto);
     }
 
-    public Long createAdministrativeCharge(AdministrativeChargeDTO dto) {
-        return chargeCreationService.createAdministrativeCharge(dto);
+    public Long createAdministrativeCharge(AdministrativeChargeDTO dto, String entryBy) {
+        return chargeCreationService.createAdministrativeCharge(dto, entryBy);
     }
 
-    public List<Long> createBatchAdministrativeCharges(Long customerId, List<AdministrativeChargeDTO> charges) {
-        return chargeCreationService.createBatchAdministrativeCharges(customerId, charges);
+    public List<Long> createBatchAdministrativeCharges(Long customerId, List<AdministrativeChargeDTO> charges, String entryBy) {
+        return chargeCreationService.createBatchAdministrativeCharges(customerId, charges, entryBy);
     }
 
-    public void processPayment(Long customerId, BigDecimal paymentAmount, String paidBy) {
-        paymentService.processPayment(customerId, paymentAmount, paidBy);
+    public String createBatchMeterReadingCharges(List<MeterReadingChargeDTO> charges) {
+        return chargeCreationService.createMeterReadingChargeBatch(charges);
+    }
+
+    public void processPayment(Long customerId, BigDecimal paymentAmount, String paidBy, String paymentMethod) {
+        paymentService.processPayment(customerId, paymentAmount, paidBy,paymentMethod);
     }
 
     public BillDTO getBillByReceiptNumber(String receiptNumber) {
@@ -49,11 +53,7 @@ public class ChargeService {
     public void cancelCharge(Long chargeId, String cancelledBy) {
         cancellationService.cancelCharge(chargeId, cancelledBy);
     }
-
-    public void refundCharge(Long customerId, BigDecimal refundAmount, String refundedBy) {
-        cancellationService.refundCharge(customerId, refundAmount, refundedBy);
-    }
-
+    
     public void cancelPayment(String receiptNumber, String cancelledBy) {
         cancellationService.cancelPayment(receiptNumber, cancelledBy);
     }

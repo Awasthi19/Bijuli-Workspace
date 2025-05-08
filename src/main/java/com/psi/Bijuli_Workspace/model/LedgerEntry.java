@@ -26,9 +26,6 @@ public class LedgerEntry {
     @Column(nullable = false)
     private LocalDateTime date;
     
-    @Column(nullable = false)
-    private String description;
-    
     @Column(name = "entry_by")
     private String entryBy;
     
@@ -39,10 +36,13 @@ public class LedgerEntry {
     @Column(nullable = false)
     private BigDecimal balance;
     
-    private String remarks;
+    @ManyToOne
+    @JoinColumn(name = "charge_id")
+    private Charge charge;
 
-    @Column(name = "receipt_number")
-    private String receiptNumber;
+    @ManyToOne
+    @JoinColumn(name = "receipt_number_id")
+    private ReceiptNumber receiptNumber;
 
     // Getters and Setters
     public Long getId() { return id; }
@@ -51,8 +51,6 @@ public class LedgerEntry {
     public void setCustomer(Customer customer) { this.customer = customer; }
     public LocalDateTime getDate() { return date; }
     public void setDate(LocalDateTime date) { this.date = date; }
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
     public String getEntryBy() { return entryBy; }
     public void setEntryBy(String entryBy) { this.entryBy = entryBy; }
     public BigDecimal getDebit() { return debit; }
@@ -61,8 +59,8 @@ public class LedgerEntry {
     public void setCredit(BigDecimal credit) { this.credit = credit; }
     public BigDecimal getBalance() { return balance; }
     public void setBalance(BigDecimal balance) { this.balance = balance; }
-    public String getRemarks() { return remarks; }
-    public void setRemarks(String remarks) { this.remarks = remarks; }
-    public String getReceiptNumber() { return receiptNumber; }
-    public void setReceiptNumber(String receiptNumber) { this.receiptNumber = receiptNumber; }
+    public Charge getCharge() { return charge; }
+    public void setCharge(Charge charge) { this.charge = charge; }
+    public ReceiptNumber getReceiptNumber() { return receiptNumber; }
+    public void setReceiptNumber(ReceiptNumber receiptNumber) { this.receiptNumber = receiptNumber; }
 }

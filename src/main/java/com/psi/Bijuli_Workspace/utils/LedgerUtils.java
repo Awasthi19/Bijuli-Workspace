@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.utils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -42,7 +43,7 @@ public class LedgerUtils {
     @Autowired
     private CustomerTypeRepository customerTypeRepository;
 
-    public void addChargeToLedger(Charge charge) {
+    public void addChargeToLedger(Charge charge, String entryBy) {
         BigDecimal currentBalance = calculateCustomerBalance(charge.getCustomer());
         BigDecimal chargeAmount = charge.getAmount();
         BigDecimal debitAmount = chargeAmount;
@@ -74,18 +75,12 @@ public class LedgerUtils {
         LedgerEntry ledgerEntry = new LedgerEntry();
         ledgerEntry.setCustomer(charge.getCustomer());
         ledgerEntry.setDate(LocalDateTime.now());
-        ledgerEntry.setDescription(charge.getDescription());
         ledgerEntry.setDebit(debitAmount);
         ledgerEntry.setCredit(creditAmount);
-        ledgerEntry.setBalance(currentBalance.compareTo(BigDecimal.ZERO) < 0 ?
-                currentBalance.add(debitAmount) :
-                currentBalance.add(debitAmount).subtract(creditAmount));
-        ledgerEntry.setEntryBy("SYSTEM");
-
-        if (creditAmount.compareTo(BigDecimal.ZERO) > 0) {
-            ledgerEntry.setRemarks("Adjusted with advance payment of " + creditAmount);
-        }
-
+        ledgerEntry.setBalance(currentBalance.compareTo(BigDecimal.ZERO) < 0 ? currentBalance.add(debitAmount)
+                : currentBalance.add(debitAmount).subtract(creditAmount));
+        ledgerEntry.setEntryBy(entryBy);
+        ledgerEntry.setCharge(charge);
         ledgerEntryRepository.save(ledgerEntry);
     }
 
@@ -96,52 +91,114 @@ public class LedgerUtils {
 
     public BigDecimal determinePenalty(Charge charge) {
         // If charge is not a MeterReadingCharge, no penalty applies
-        if (!(charge instanceof MeterReadingCharge)) return BigDecimal.ZERO;
-        
+        if (!(charge instanceof MeterReadingCharge))
+            return BigDecimal.ZERO;
+
         MeterReadingCharge meterCharge = (MeterReadingCharge) charge;
         LocalDateTime currentDate = LocalDateTime.now();
-        
+
         // Find the last payment date or default to upload date
-        LocalDateTime uploadDate = meterCharge.getUploadDate();
+        LocalDateTime uploadDate = meterCharge.getVerifiedDate();
 
         logger.info("Upload date: " + uploadDate);
         System.out.println("Upload date: " + uploadDate);
         System.out.println("Current date: " + currentDate);
-        
+
         // Calculate how many minutes late the payment is
-        long minutesLate = ChronoUnit.MINUTES.between(uploadDate, currentDate); 
-        
+        long minutesLate = ChronoUnit.DAYS.between(uploadDate, currentDate);
+
         logger.info("Minutes late: " + minutesLate);
         System.out.println("Minutes late: " + minutesLate);
-        
+
         // Calculate unpaid amount
         BigDecimal totalPaid = charge.getTotalPaid() != null ? charge.getTotalPaid() : BigDecimal.ZERO;
         BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
-        
+
         // If nothing unpaid, no penalty
-        if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0) return BigDecimal.ZERO;
+        if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
+            return BigDecimal.ZERO;
 
         Customer customer = charge.getCustomer();
-        CustomerType customerType = customerTypeRepository.findById(customer.getCustomerType().getId())
-                .orElseThrow(() -> new RuntimeException("Customer type not found"));
-        
-        // Fetch ampereRating from the Customer model (always present)
-        AmpereRating ampereRating = customer.getAmpereRating();
-        if (ampereRating == null) {
-            throw new RuntimeException("Ampere rating is required for customer: " + customer.getId());
-        }
-        
-        // Fetch penalty rates using the AmpereRating instance
-        List<Rate> penaltyRates = rateRepository.findByRateTypeAndCustomerTypeAndAmpereRatingOrderByMinThresholdAsc(
-                RateType.PENALTY, customerType, ampereRating);
-        
-        // Find the applicable penalty rate based on thresholds
+
+        // Initialize penalty rate
         BigDecimal penaltyRate = BigDecimal.ZERO;
-        
+        List<Rate> penaltyRates = null;
+
+        // Try to get customer type
+        CustomerType customerType = null;
+        if (customer.getCustomerType() != null) {
+            customerType = customerTypeRepository.findById(customer.getCustomerType().getId())
+                    .orElse(null);
+        }
+
+        penaltyRates = rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType.PENALTY,
+                customerType);
+        if (penaltyRates.isEmpty()) {
+            penaltyRates = rateRepository.getByRateTypeOnlyWithoutCustomerTypeAndAmpereRating(RateType.PENALTY);
+        }
+
         for (Rate rate : penaltyRates) {
             boolean meetsMinThreshold = rate.getMinThreshold() == null || minutesLate >= rate.getMinThreshold();
             boolean meetsMaxThreshold = rate.getMaxThreshold() == null || minutesLate <= rate.getMaxThreshold();
-            
+
+            if (meetsMinThreshold && meetsMaxThreshold) {
+                penaltyRate = rate.getValue();
+                break;
+            }
+        }
+
+        // Calculate penalty amount (penalty rate is assumed to be a percentage)
+        return unpaidAmount.multiply(penaltyRate.divide(BigDecimal.valueOf(100))).setScale(0, RoundingMode.HALF_UP);
+    }
+
+    public BigDecimal determinePenaltyOnAmount(Charge charge, BigDecimal amountToPayNow) {
+        // If charge is not a MeterReadingCharge, no penalty applies
+        if (!(charge instanceof MeterReadingCharge))
+            return BigDecimal.ZERO;
+    
+        MeterReadingCharge meterCharge = (MeterReadingCharge) charge;
+        LocalDateTime currentDate = LocalDateTime.now();
+        LocalDateTime uploadDate = meterCharge.getVerifiedDate();
+    
+        logger.info("Upload date: " + uploadDate);
+        System.out.println("Upload date: " + uploadDate);
+        System.out.println("Current date: " + currentDate);
+    
+        // Calculate how many minutes late the payment is
+        long minutesLate = ChronoUnit.DAYS.between(uploadDate, currentDate);
+    
+        logger.info("Minutes late: " + minutesLate);
+        System.out.println("Minutes late: " + minutesLate);
+    
+        // If nothing to pay, no penalty
+        if (amountToPayNow.compareTo(BigDecimal.ZERO) <= 0)
+            return BigDecimal.ZERO;
+    
+        Customer customer = charge.getCustomer();
+    
+        // Initialize penalty rate
+        BigDecimal penaltyRate = BigDecimal.ZERO;
+        List<Rate> penaltyRates = null;
+    
+        // Try to get customer type
+        CustomerType customerType = null;
+        if (customer.getCustomerType() != null) {
+            customerType = customerTypeRepository.findById(customer.getCustomerType().getId())
+                    .orElse(null);
+        }
+    
+        // Fetch penalty rates based on customer type
+        penaltyRates = rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(RateType.PENALTY, customerType);
+        if (penaltyRates.isEmpty()) {
+            // Fallback to rates without customer type and ampere rating
+            penaltyRates = rateRepository.getByRateTypeOnlyWithoutCustomerTypeAndAmpereRating(RateType.PENALTY);
+        }
+    
+        // Determine applicable penalty rate
+        for (Rate rate : penaltyRates) {
+            boolean meetsMinThreshold = rate.getMinThreshold() == null || minutesLate >= rate.getMinThreshold();
+            boolean meetsMaxThreshold = rate.getMaxThreshold() == null || minutesLate <= rate.getMaxThreshold();
+    
             if (meetsMinThreshold && meetsMaxThreshold) {
                 penaltyRate = rate.getValue();
                 break;
@@ -149,61 +206,63 @@ public class LedgerUtils {
         }
     
         // Calculate penalty amount (penalty rate is assumed to be a percentage)
-        return unpaidAmount.multiply(penaltyRate.divide(BigDecimal.valueOf(100)));
+        return amountToPayNow.multiply(penaltyRate.divide(BigDecimal.valueOf(100))).setScale(0, RoundingMode.HALF_UP);
     }
-
-    public BigDecimal calculateTieredAmount(BigDecimal consumptionUnits, CustomerType customerType, AmpereRating ampereRating) {
-        if (ampereRating == null) {
-            throw new RuntimeException("Ampere rating is required for tiered amount calculation");
-        }
-
-        List<Rate> rates = rateRepository.findByRateTypeAndCustomerTypeAndAmpereRatingOrderByMinThresholdAsc(
-                RateType.UNIT_CONSUMPTION, customerType, ampereRating);
     
+    public BigDecimal calculateTieredAmount(BigDecimal consumptionUnits, CustomerType customerType) {
+        List<Rate> rates;
+
+        // Try customer-specific rate first (ignore ampereRating)
+        rates = rateRepository.findByRateTypeAndCustomerTypeAndAmpereRatingIsNullOrderByMinThresholdAsc(
+                RateType.UNIT_CONSUMPTION, customerType);
+
+        // Fallback to general rate
         if (rates.isEmpty()) {
-            throw new RuntimeException("No rates defined for customer type: " + customerType + 
-                    " and ampere rating: " + ampereRating.getId());
+            rates = rateRepository.findByRateTypeAndCustomerTypeIsNullAndAmpereRatingIsNullOrderByMinThresholdAsc(
+                    RateType.UNIT_CONSUMPTION);
         }
-    
-        // Special case: single rate with no thresholds (flat rate)
+
+        if (rates.isEmpty()) {
+            throw new RuntimeException("No rates defined for customerType: " + customerType + " or general fallback.");
+        }
+
+        // Flat rate case
         if (rates.size() == 1 && rates.get(0).getMinThreshold() == null && rates.get(0).getMaxThreshold() == null) {
             return consumptionUnits.multiply(rates.get(0).getValue());
         }
-    
+
         BigDecimal totalAmount = BigDecimal.ZERO;
         BigDecimal unitsRemaining = consumptionUnits;
-        
+
         for (Rate rate : rates) {
-            if (unitsRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+            if (unitsRemaining.compareTo(BigDecimal.ZERO) <= 0)
                 break;
-            }
-    
+
             BigDecimal tierUnits;
-            Integer minThreshold = rate.getMinThreshold() != null ? rate.getMinThreshold() : 0;
+            int minThreshold = rate.getMinThreshold() != null ? rate.getMinThreshold() : 0;
             Integer maxThreshold = rate.getMaxThreshold();
-    
+
             if (maxThreshold == null) {
                 tierUnits = unitsRemaining;
             } else {
-                BigDecimal tierMax = BigDecimal.valueOf(maxThreshold);
                 BigDecimal tierMin = BigDecimal.valueOf(minThreshold);
-                BigDecimal tierRange = tierMax.subtract(tierMin);
-                
-                if (consumptionUnits.compareTo(tierMin) <= 0) {
+                BigDecimal tierMax = BigDecimal.valueOf(maxThreshold);
+
+                if (consumptionUnits.compareTo(tierMin) <= 0)
                     continue;
-                }
-                
+
                 tierUnits = consumptionUnits.min(tierMax).subtract(tierMin);
                 if (tierUnits.compareTo(BigDecimal.ZERO) < 0) {
                     tierUnits = BigDecimal.ZERO;
                 }
             }
-    
+
             BigDecimal tierAmount = tierUnits.multiply(rate.getValue());
             totalAmount = totalAmount.add(tierAmount);
             unitsRemaining = unitsRemaining.subtract(tierUnits);
         }
-    
+
         return totalAmount;
     }
+
 }

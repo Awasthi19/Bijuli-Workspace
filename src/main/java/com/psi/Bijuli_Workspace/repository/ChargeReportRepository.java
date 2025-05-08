@@ -1,0 +1,278 @@
+package com.psi.Bijuli_Workspace.repository;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
+import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
+import com.psi.Bijuli_Workspace.model.Charge;
+
+@Repository
+public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
+
+    /**
+     * Optimized query to get charge summary with advance payments calculation
+     * 
+     * @param startDate starting date for report range
+     * @param endDate   ending date for report range
+     * @return List of DailyChargeReport containing charge breakdowns and advance
+     *         payments including previous advance payments
+     */
+    @Query(value = """
+            WITH date_range AS (
+                SELECT DISTINCT DATE(transaction_date) AS date
+                FROM (
+                    SELECT cp.paid_date AS transaction_date
+                    FROM charge_payment cp
+                    WHERE cp.paid_date >= :startDate AND cp.paid_date <= DATE(:endDate) + INTERVAL '1 day'
+                    UNION
+                    SELECT le.date AS transaction_date
+                    FROM ledger_entry le
+                    WHERE le.date >= :startDate AND le.date <= DATE(:endDate) + INTERVAL '1 day'
+                ) all_dates
+            ),
+
+            charge_data AS (
+                SELECT
+                    DATE(cp.paid_date) AS date,
+                    SUM(CASE WHEN cp.receipt_number_id IS NULL AND cp.cancelled = false
+                         THEN cp.amount ELSE 0 END) AS prev_advance_payment,
+                    SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false AND c.charge_type = 'M'
+                         THEN cp.amount ELSE 0 END) AS tariff,
+                    SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false AND c.charge_type = 'A'
+                         THEN cp.amount ELSE 0 END) AS administrative,
+                    SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false AND c.charge_type = 'P'
+                         THEN cp.amount ELSE 0 END) AS penalty
+                FROM charge_payment cp
+                LEFT JOIN charge c ON cp.charge_id = c.id
+                WHERE cp.paid_date >= :startDate AND cp.paid_date <= DATE(:endDate) + INTERVAL '1 day'
+                GROUP BY DATE(cp.paid_date)
+            ),
+
+            credit_data AS (
+                SELECT
+                    DATE(le.date) AS date,
+                    SUM(le.credit) AS total_credits
+                FROM ledger_entry le
+                JOIN receipt_number rn ON le.receipt_number_id = rn.id
+                WHERE le.date >= :startDate AND le.date <= DATE(:endDate) + INTERVAL '1 day'
+                  AND le.receipt_number_id IS NOT NULL
+                  AND rn.cancelled = false
+                GROUP BY DATE(le.date)
+            )
+
+            SELECT
+                dr.date AS transaction_date,
+                COALESCE(SUM(cd.tariff), 0) AS tariff,
+                COALESCE(SUM(cd.administrative), 0) AS administrative_charge,
+                COALESCE(SUM(cd.penalty), 0) AS penalty_charge,
+                COALESCE(SUM(cd.tariff), 0) + COALESCE(SUM(cd.administrative), 0) + COALESCE(SUM(cd.penalty), 0) AS total_charges,
+                COALESCE(SUM(cd.prev_advance_payment), 0) AS prev_advance_payment,
+                COALESCE(SUM(cd.tariff), 0) + COALESCE(SUM(cd.administrative), 0) + COALESCE(SUM(cd.penalty), 0) +
+                    COALESCE(SUM(cd.prev_advance_payment), 0) AS total_charges_with_prev_advance,
+                COALESCE(cr.total_credits, 0) AS total_credits
+            FROM date_range dr
+            LEFT JOIN charge_data cd ON dr.date = cd.date
+            LEFT JOIN credit_data cr ON dr.date = cr.date
+            GROUP BY dr.date, cr.total_credits
+            ORDER BY dr.date
+            """, nativeQuery = true)
+    List<DailyChargeReport> getDailySummaryWithAdvancePayments(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * Find all charges that were either cancelled or paid within the given date
+     * range
+     * 
+     * @param startDate starting date for the range
+     * @param endDate   ending date for the range
+     * @return List of CancelledChargeDTO
+     */
+    @Query(value = """
+            SELECT
+                c.id AS charge_id,
+                c.charge_type AS charge_type,
+                c.amount AS charge_amount,
+                cust.id AS customer_id,
+                cust.customers_name_english AS customer_name,
+                c.paid_date AS paid_date,
+                c.cancelled_date AS cancelled_date,
+                CASE
+                    WHEN c.charge_type = 'M' THEN 'Tariff'
+                    WHEN c.charge_type = 'A' THEN 'Administrative'
+                    WHEN c.charge_type = 'P' THEN 'Penalty'
+                    ELSE 'Other'
+                END AS charge_type_description
+            FROM charge c
+            JOIN customer cust ON c.customer_id = cust.id
+            WHERE
+                c.cancelled = true
+                AND (
+                    (c.cancelled_date >= :startDate AND c.cancelled_date <= DATE(:endDate) + INTERVAL '1 day')
+                    OR (c.paid_date >= :startDate AND c.paid_date <= DATE(:endDate) + INTERVAL '1 day')
+                )
+            ORDER BY
+                COALESCE(c.cancelled_date, c.paid_date)
+            """, nativeQuery = true)
+    List<CancelledChargeDTO> findChargesInDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * Find all receipts that were cancelled within the given date range
+     * 
+     * @param startDate starting date for the range
+     * @param endDate   ending date for the range
+     * @return List of CancelledReceiptDTO
+     */
+    @Query(value = """
+            SELECT
+                rn.id AS receipt_id,
+                rn.name AS receipt_name,
+                rn.cancelled_date AS cancelled_date,
+                cust.id AS customer_id,
+                cust.customers_name_english AS customer_name,
+                SUM(le.credit) AS total_credited_amount
+            FROM
+                receipt_number rn
+            LEFT JOIN
+                ledger_entry le ON rn.id = le.receipt_number_id
+            LEFT JOIN
+                customer cust ON le.customer_id = cust.id
+            WHERE
+                rn.cancelled = true
+                AND rn.cancelled_date >= :startDate
+                AND rn.cancelled_date <= DATE(:endDate) + INTERVAL '1 day'
+            GROUP BY
+                rn.id, rn.name, rn.cancelled_date, cust.id, cust.customers_name_english
+            ORDER BY
+                rn.cancelled_date
+            """, nativeQuery = true)
+    List<CancelledReceiptDTO> findCancelledReceipts(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * Find collector payment method summary for the given date range
+     * 
+     * @param startDate starting date for the range
+     * @param endDate   ending date for the range
+     * @return List of CollectorPaymentMethodReportDTO
+     */
+    @Query(value = """
+            SELECT
+                le.entry_by AS collector,
+                SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'C' THEN le.credit ELSE 0 END) AS cash_amount,
+                MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'C' THEN rn.name ELSE NULL END) AS cash_min_receipt,
+                MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'C' THEN rn.name ELSE NULL END) AS cash_max_receipt,
+                SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'F' THEN le.credit ELSE 0 END) AS fone_pay_amount,
+                MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'F' THEN rn.name ELSE NULL END) AS fone_pay_min_receipt,
+                MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'F' THEN rn.name ELSE NULL END) AS fone_pay_max_receipt,
+                SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'W' THEN le.credit ELSE 0 END) AS wallet_amount,
+                MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'W' THEN rn.name ELSE NULL END) AS wallet_min_receipt,
+                MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'W' THEN rn.name ELSE NULL END) AS wallet_max_receipt,
+                SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'B' THEN le.credit ELSE 0 END) AS bank_amount,
+                MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'B' THEN rn.name ELSE NULL END) AS bank_min_receipt,
+                MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'B' THEN rn.name ELSE NULL END) AS bank_max_receipt,
+                SUM(le.credit) AS total_amount
+            FROM
+                ledger_entry le
+            JOIN
+                receipt_number rn ON le.receipt_number_id = rn.id
+            WHERE
+                le.date >= :startDate
+                AND le.date <= DATE(:endDate) + INTERVAL '1 day'
+                AND le.receipt_number_id IS NOT NULL
+                AND rn.cancelled = false
+            GROUP BY
+                le.entry_by
+            ORDER BY
+                le.entry_by
+            """, nativeQuery = true)
+    List<CollectorPaymentMethodReportDTO> getCollectorPaymentMethodSummary(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * Find individual administrative charges within the given date range
+     * 
+     * @param startDate starting date for the range
+     * @param endDate   ending date for the range
+     * @return List of IndividualAdminChargesDTO
+     */
+    @Query(value = """
+            SELECT
+                SUM(cp.amount) AS amount,
+                ac.description AS description
+            FROM
+                charge_payment cp
+            JOIN
+                charge c ON cp.charge_id = c.id
+            JOIN
+                administrative_charge ac ON c.id = ac.id
+            WHERE
+                c.charge_type = 'A'
+                AND cp.paid_date >= :startDate
+                AND cp.paid_date <= DATE(:endDate) + INTERVAL '1 day'
+                AND cp.cancelled = false
+            GROUP BY
+                ac.description
+            ORDER BY
+                ac.description
+            """, nativeQuery = true)
+    List<IndividualAdminChargesDTO> findIndividualAdministrativeCharges(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * Simplified query to get basic receipt information for a specific date
+     * 
+     * @param reportDate the date for which to retrieve receipt information
+     * @return List of simplified receipt details for the specified date
+     */
+    /**
+     * Simplified query to get basic receipt information for a specific date
+     *
+     * @param reportDate the date for which to retrieve receipt information
+     * @return List of simplified receipt details for the specified date
+     */
+    @Query(value = """
+            SELECT
+                rn.name AS receipt_number,
+                TO_CHAR(le.date, 'YYYY-MM-DD HH24:MI:SS') AS receipt_date,
+                COALESCE(le.credit, 0) AS credit_amount,
+                le.entry_by AS entry_by,
+                c.customer_no AS customer_no,
+                c.customers_name_english AS customer_name_english
+
+            FROM receipt_number rn
+            JOIN ledger_entry le ON rn.id = le.receipt_number_id
+            JOIN customer c ON le.customer_id = c.id
+
+            WHERE
+                le.date >= :reportDate
+                AND le.date <= DATE(:reportDate) + INTERVAL '1 day'
+                AND rn.cancelled = false
+
+            ORDER BY le.date ASC
+            """, nativeQuery = true)
+    List<DailyReceiptDetailDTO> getDailyReceiptDetails(@Param("reportDate") LocalDate reportDate);
+
+    // Native query for summing the amount
+    @Query(value = "SELECT COALESCE(SUM(d.amount), 0) FROM discount d " +
+            "WHERE d.date >= :startDate AND d.date <= DATE(:endDate) + INTERVAL '1 day'", nativeQuery = true)
+    BigDecimal getDiscountSumAmountByDateBetween(@Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+}

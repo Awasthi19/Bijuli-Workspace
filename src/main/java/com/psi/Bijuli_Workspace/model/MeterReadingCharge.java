@@ -1,6 +1,5 @@
 package com.psi.Bijuli_Workspace.model;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -8,7 +7,7 @@ import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 
 @Entity
-@DiscriminatorValue("METER_READING")
+@DiscriminatorValue("M")
 public class MeterReadingCharge extends Charge {
     
     @Column(nullable = false)
@@ -17,14 +16,11 @@ public class MeterReadingCharge extends Charge {
     @Column(nullable = false)
     private int month;
     
-    @Column(name = "previous_reading")
-    private BigDecimal previousReading;
-    
-    @Column(name = "current_reading")
-    private BigDecimal currentReading;
+    @Column(name = "reading")
+    private int Reading;
     
     @Column(name = "consumption_units")
-    private BigDecimal consumptionUnits;
+    private int consumptionUnits;
     
     @Column(name = "upload_date")
     private LocalDateTime uploadDate;
@@ -38,12 +34,10 @@ public class MeterReadingCharge extends Charge {
     public void setYear(int year) { this.year = year; }
     public int getMonth() { return month; }
     public void setMonth(int month) { this.month = month; }
-    public BigDecimal getPreviousReading() { return previousReading; }
-    public void setPreviousReading(BigDecimal previousReading) { this.previousReading = previousReading; }
-    public BigDecimal getCurrentReading() { return currentReading; }
-    public void setCurrentReading(BigDecimal currentReading) { this.currentReading = currentReading; }
-    public BigDecimal getConsumptionUnits() { return consumptionUnits; }
-    public void setConsumptionUnits(BigDecimal consumptionUnits) { this.consumptionUnits = consumptionUnits; }
+    public int getReading() { return Reading; }
+    public void setReading(int Reading) { this.Reading = Reading; }
+    public int getConsumptionUnits() { return consumptionUnits; }
+    public void setConsumptionUnits(int consumptionUnits) { this.consumptionUnits = consumptionUnits; }
     public LocalDateTime getUploadDate() { return uploadDate; }
     public void setUploadDate(LocalDateTime uploadDate) { this.uploadDate = uploadDate; }
     public LocalDateTime getVerifiedDate() { return verifiedDate; }
