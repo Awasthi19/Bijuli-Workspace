@@ -27,21 +27,21 @@ import jakarta.persistence.Table;
 @DiscriminatorColumn(name = "charge_type", discriminatorType = DiscriminatorType.CHAR, length = 1)
 @DiscriminatorValue("C")
 public abstract class Charge {
-    
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    
+
     @ManyToOne
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
-    
+
     @Column(nullable = false)
     private BigDecimal amount;
-    
+
     @Column(nullable = false)
     private boolean paid = false;
-    
+
     @Column(name = "paid_date")
     private LocalDateTime paidDate;
 
@@ -54,19 +54,50 @@ public abstract class Charge {
     @Column(name = "cancelled_date")
     private LocalDateTime cancelledDate;
 
-
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public Customer getCustomer() { return customer; }
-    public void setCustomer(Customer customer) { this.customer = customer; }
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
-    public boolean isPaid() { return paid; }
-    public void setPaid(boolean paid) { this.paid = paid; }
-    public LocalDateTime getPaidDate() { return paidDate; }
-    public void setPaidDate(LocalDateTime paidDate) { this.paidDate = paidDate; }
-    public List<ChargePayment> getPayments() { return payments; }
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public void setAmount(BigDecimal amount) {
+        this.amount = amount;
+    }
+
+    public boolean isPaid() {
+        return paid;
+    }
+
+    public void setPaid(boolean paid) {
+        this.paid = paid;
+    }
+
+    public LocalDateTime getPaidDate() {
+        return paidDate;
+    }
+
+    public void setPaidDate(LocalDateTime paidDate) {
+        this.paidDate = paidDate;
+    }
+
+    public List<ChargePayment> getPayments() {
+        return payments;
+    }
 
     // Helper Methods
     public void addPayment(ChargePayment payment) {
@@ -76,17 +107,24 @@ public abstract class Charge {
 
     public BigDecimal getTotalPaid() {
         return payments.stream()
+                .filter(p -> !p.isCancelled()) // Exclude cancelled payments
                 .map(ChargePayment::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public boolean isFullyPaid() {
-        return getTotalPaid().compareTo(amount) >= 0;
+        BigDecimal totalValidPayments = payments.stream()
+                .filter(p -> !p.isCancelled()) // Exclude cancelled payments
+                .map(ChargePayment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return totalValidPayments.compareTo(amount) >= 0;
     }
 
     public Boolean getCancelled() {
         return cancelled;
     }
+
     public void setCancelled(Boolean cancelled) {
         this.cancelled = cancelled;
     }
@@ -94,12 +132,15 @@ public abstract class Charge {
     public boolean isCancelled() {
         return cancelled;
     }
+
     public void setCancelled(boolean cancelled) {
         this.cancelled = cancelled;
     }
+
     public LocalDateTime getCancelledDate() {
         return cancelledDate;
     }
+
     public void setCancelledDate(LocalDateTime cancelledDate) {
         this.cancelledDate = cancelledDate;
     }

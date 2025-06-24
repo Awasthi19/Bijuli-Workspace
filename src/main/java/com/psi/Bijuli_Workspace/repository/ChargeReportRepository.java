@@ -9,12 +9,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
-import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 import com.psi.Bijuli_Workspace.model.Charge;
 
 @Repository
@@ -176,9 +176,9 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                 SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'C' THEN le.credit ELSE 0 END) AS cash_amount,
                 MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'C' THEN rn.name ELSE NULL END) AS cash_min_receipt,
                 MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'C' THEN rn.name ELSE NULL END) AS cash_max_receipt,
-                SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'F' THEN le.credit ELSE 0 END) AS fone_pay_amount,
-                MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'F' THEN rn.name ELSE NULL END) AS fone_pay_min_receipt,
-                MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'F' THEN rn.name ELSE NULL END) AS fone_pay_max_receipt,
+                SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'N' THEN le.credit ELSE 0 END) AS nepal_pay_amount,
+                MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'N' THEN rn.name ELSE NULL END) AS nepal_pay_min_receipt,
+                MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'N' THEN rn.name ELSE NULL END) AS nepal_pay_max_receipt,
                 SUM(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'W' THEN le.credit ELSE 0 END) AS wallet_amount,
                 MIN(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'W' THEN rn.name ELSE NULL END) AS wallet_min_receipt,
                 MAX(CASE WHEN SUBSTRING(rn.name, 2, 1) = 'W' THEN rn.name ELSE NULL END) AS wallet_max_receipt,

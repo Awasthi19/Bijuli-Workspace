@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,10 +15,13 @@ import com.psi.Bijuli_Workspace.dto.posdto.posDownloadDataDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.posDownloadDataMiniDto;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.model.AmpereRating;
+import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.CustomerType;
+import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
+import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
@@ -38,7 +42,7 @@ public class posService {
     private CustomerRepository customerRepository;
 
     @Autowired
-    private ChargeCreationService chargeCreationService;
+    private ChargeRepository chargeRepository;
 
     @Autowired
     private RateRepository rateRepository;
@@ -69,7 +73,8 @@ public class posService {
                     rateDTO.setMinThreshold(rate.getMinThreshold());
                     rateDTO.setMaxThreshold(rate.getMaxThreshold());
                     rateDTO.setCustomerType(
-                            rate.getCustomerType() != null ? rate.getCustomerType().getId() : null);
+                            rate.getCustomerType() != null ? rate.getCustomerType().getId()
+                                    : null);
                     return rateDTO;
                 })
                 .collect(Collectors.toList());
@@ -80,10 +85,12 @@ public class posService {
         System.out.println("Reading Month: " + newMonth);
         System.out.println("Date: " + bsDateString);
         System.out.println("Unit Consumption Rates: " + rateDTOs);
-        System.out.println("Customer Data: " + meterReadingChargeRepository.findCustomersWithoutReadingForMonth(newYear,
-                newMonth));
-        System.out.println("Customer Data Size: " + meterReadingChargeRepository.findCustomersWithoutReadingForMonth(newYear,
-                newMonth).size());
+        System.out.println("Customer Data: "
+                + meterReadingChargeRepository.findCustomersWithoutReadingForMonth(newYear,
+                        newMonth));
+        System.out.println("Customer Data Size: "
+                + meterReadingChargeRepository.findCustomersWithoutReadingForMonth(newYear,
+                        newMonth).size());
 
         // Get customer IDs and previous readings in one query
         List<Object[]> customerData = meterReadingChargeRepository.findCustomersWithoutReadingForMonth(newYear,
@@ -95,7 +102,8 @@ public class posService {
             int previousReading = ((Number) data[1]).intValue();
 
             Customer customer = customerRepository.findById(customerId)
-                    .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
+                    .orElseThrow(() -> new RuntimeException(
+                            "Customer not found with ID: " + customerId));
 
             posDownloadDataMiniDto posDownloadDataMiniDto = new posDownloadDataMiniDto();
             AmpereRating ampereRating = customer.getAmpereRating();
@@ -106,13 +114,18 @@ public class posService {
             posDownloadDataMiniDto.setCustomerNo(customer.getCustomerNo());
             posDownloadDataMiniDto.setMeterSerial(customer.getMeterSerial());
             posDownloadDataMiniDto
-                    .setAmpereRating(new AmpereRatingDTO(ampereRating.getId(), ampereRating.getAmpereRating()));
+                    .setAmpereRating(new AmpereRatingDTO(ampereRating.getId(),
+                            ampereRating.getAmpereRating()));
             posDownloadDataMiniDto
-                    .setCustomerType(new CustomerTypeDTO(customerType.getId(), customerType.getCustomerTypeName()));
+                    .setCustomerType(new CustomerTypeDTO(customerType.getId(),
+                            customerType.getCustomerTypeName()));
             posDownloadDataMiniDto.setMobileNumber(customer.getMobileNumber());
             posDownloadDataMiniDto.setPreviousReading(previousReading);
 
-            BigDecimal balance = ledgerUtils.calculateCustomerBalance(customer);
+            BigDecimal dueAmount = ledgerUtils.calculateCustomerBalance(customer);
+            BigDecimal penaltyAmount = calculatePenaltyAmount(customerId);
+            BigDecimal balance = dueAmount.add(penaltyAmount).setScale(0, RoundingMode.HALF_UP);
+            
             if (balance.compareTo(BigDecimal.ZERO) > 0) {
                 posDownloadDataMiniDto.setDueAmount(balance);
                 posDownloadDataMiniDto.setAdvanceAmount(BigDecimal.ZERO);
@@ -128,6 +141,22 @@ public class posService {
         return result;
     }
 
-    // function uploadPOS (List of (customerId and current reading))
+    private BigDecimal calculatePenaltyAmount(Long customerId) {
+        BigDecimal penaltyAmount = BigDecimal.ZERO;
+        List<Charge> unpaidCharges = chargeRepository
+                .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
+
+        for (Charge charge : unpaidCharges) {
+            if (charge instanceof MeterReadingCharge) {
+                BigDecimal penalty = ledgerUtils.determinePenalty(charge);
+                if (penalty.compareTo(BigDecimal.ZERO) > 0) {
+                    penaltyAmount = penaltyAmount.add(penalty);
+                    System.out.println("Penalty amount for charge #" + charge.getId() + ": "
+                            + penalty);
+                }
+            }
+        }
+        return penaltyAmount;
+    }
 
 }

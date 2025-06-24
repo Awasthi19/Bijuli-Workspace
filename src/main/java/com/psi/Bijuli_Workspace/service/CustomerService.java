@@ -249,10 +249,8 @@ public class CustomerService {
         }
 
         private void updateCustomerFields(Customer customer, CustomerRequest request) {
-                Optional.ofNullable(request.getRegistrationDate())
-                                .map(LocalDate::parse)
-                                .ifPresent(customer::setRegistrationDate);
 
+                // Customer names - these are already handled correctly with Optional
                 Optional.ofNullable(request.getCustomerNameEnglish())
                                 .ifPresent(customer::setCustomersNameEnglish);
 
@@ -262,9 +260,10 @@ public class CustomerService {
                 Optional.ofNullable(request.getCitizenshipNumber())
                                 .ifPresent(customer::setCitizenshipNo);
 
-                Optional.ofNullable(request.getCitizenshipIssueDate())
-                                .map(LocalDate::parse)
-                                .ifPresent(customer::setCitizenshipIssueDate);
+                // Citizenship Issue Date - check if not null and not empty before parsing
+                if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isEmpty()) {
+                        customer.setCitizenshipIssueDate(LocalDate.parse(request.getCitizenshipIssueDate()));
+                }
 
                 Optional.ofNullable(request.getCitizenshipIssueDistrict())
                                 .ifPresent(customer::setCitizenshipIssueDistrict);
@@ -294,8 +293,10 @@ public class CustomerService {
                 Optional.ofNullable(request.getMeterSerial())
                                 .ifPresent(customer::setMeterSerial);
 
-                Optional.ofNullable(new BigDecimal(request.getMeterInitialReading()))
-                                .ifPresent(customer::setMeterInitialReading);
+                // Meter Initial Reading - check if not null and not empty before parsing
+                if (request.getMeterInitialReading() != null && !request.getMeterInitialReading().isEmpty()) {
+                        customer.setMeterInitialReading(new BigDecimal(request.getMeterInitialReading()));
+                }
 
                 Optional.ofNullable(request.getNumberOfConsumers())
                                 .ifPresent(customer::setNumberOfConsumers);
@@ -315,9 +316,10 @@ public class CustomerService {
                 Optional.ofNullable(request.getNibedanDartaNumber())
                                 .ifPresent(customer::setNibedanDartaNumber);
 
-                Optional.ofNullable(request.getDob())
-                                .map(LocalDate::parse)
-                                .ifPresent(customer::setDob);
+                // Date of Birth - check if not null and not empty before parsing
+                if (request.getDob() != null && !request.getDob().isEmpty()) {
+                        customer.setDob(LocalDate.parse(request.getDob()));
+                }
         }
 
         public String getCustomerStatus(String customerNo) {

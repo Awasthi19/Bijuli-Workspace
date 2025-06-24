@@ -20,7 +20,7 @@ import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.UnpaidList;
+import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
 import com.psi.Bijuli_Workspace.service.ChargeService;
 import com.psi.Bijuli_Workspace.service.PaymentService;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
@@ -116,6 +116,27 @@ public class ChargeController {
     public ResponseEntity<PaymentDetailDTO> getChargesToPay(@RequestParam Long customerId) {
         PaymentDetailDTO paymentDetail = paymentService.getPaymentDetails(customerId);
         return ResponseEntity.ok(paymentDetail);
+    }
+
+    @GetMapping("/topay-online")
+    public ResponseEntity<PaymentDetailsForOnlinePayment> getOnlinePaymentDetails(@RequestParam Long customerId,
+            @RequestParam String tenant) {
+        // check if customerId and tenant is null or empty
+        if (customerId == null || tenant == null || tenant.isEmpty()) {
+            return ResponseEntity.badRequest().body(null);
+        }
+
+        try {
+            // Set the tenant context
+            TenantContext.setTenant(tenant);
+
+            PaymentDetailsForOnlinePayment paymentDetail = paymentService.getPaymentDetailsForOnlinePayment(customerId);
+            return ResponseEntity.ok(paymentDetail);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+        } finally {
+            TenantContext.clear(); // Clear it in finally
+        }
     }
 
     @PostMapping("/pay")

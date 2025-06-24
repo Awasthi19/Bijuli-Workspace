@@ -23,19 +23,19 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     // Find by customerName (containing, ignore case), only active customers,
     // limited to top 10 results
-    @Query(value = "SELECT c.id AS customerId, c.customer_no AS customerNo, c.customers_name_english AS customersNameEnglish, " +
-    "c.address_english AS addressEnglish, c.mobile_number AS mobileNumber, " +
-    "ct.id AS customerTypeId, ct.customer_type_name AS customerTypeName, " +
-    "ar.id AS ampereRatingId, ar.ampere_rating AS ampereRating " +
-    "FROM customer c " +
-    "JOIN customer_type ct ON c.customer_type_id = ct.id " +
-    "JOIN ampere_rating ar ON c.ampere_rating_id = ar.id " +
-    "WHERE (LOWER(c.customers_name_english) LIKE LOWER(CONCAT('%', :customerName, '%')) " +
-    "OR LOWER(c.customers_name_nepali) LIKE LOWER(CONCAT('%', :customerName, '%'))) " +
-    "AND c.active = true " +
-    "LIMIT 10", nativeQuery = true)
-List<Object[]> findCustomersByCustomerName(@Param("customerName") String customerName);
-
+    @Query(value = "SELECT c.id AS customerId, c.customer_no AS customerNo, c.customers_name_english AS customersNameEnglish, "
+            +
+            "c.address_english AS addressEnglish, c.mobile_number AS mobileNumber, " +
+            "ct.id AS customerTypeId, ct.customer_type_name AS customerTypeName, " +
+            "ar.id AS ampereRatingId, ar.ampere_rating AS ampereRating " +
+            "FROM customer c " +
+            "JOIN customer_type ct ON c.customer_type_id = ct.id " +
+            "JOIN ampere_rating ar ON c.ampere_rating_id = ar.id " +
+            "WHERE (LOWER(c.customers_name_english) LIKE LOWER(CONCAT('%', :customerName, '%')) " +
+            "OR LOWER(c.customers_name_nepali) LIKE LOWER(CONCAT('%', :customerName, '%'))) " +
+            "AND c.active = true " +
+            "LIMIT 10", nativeQuery = true)
+    List<Object[]> findCustomersByCustomerName(@Param("customerName") String customerName);
 
     @Query(value = "SELECT c.id AS customerId, c.customer_no AS customerNo, c.customers_name_english AS customersNameEnglish, "
             +
@@ -50,20 +50,20 @@ List<Object[]> findCustomersByCustomerName(@Param("customerName") String custome
             "LIMIT 10", nativeQuery = true)
     List<Object[]> findCustomersByCustomerNo(@Param("customerNo") String customerNo);
 
-        // Find by customerName (containing, ignore case), only active customers,
+    // Find by customerName (containing, ignore case), only active customers,
     // limited to top 10 results
-    @Query(value = "SELECT c.id AS customerId, c.customer_no AS customerNo, c.customers_name_english AS customersNameEnglish, " +
-    "c.address_english AS addressEnglish, c.mobile_number AS mobileNumber, " +
-    "ct.id AS customerTypeId, ct.customer_type_name AS customerTypeName, " +
-    "ar.id AS ampereRatingId, ar.ampere_rating AS ampereRating " +
-    "FROM customer c " +
-    "JOIN customer_type ct ON c.customer_type_id = ct.id " +
-    "JOIN ampere_rating ar ON c.ampere_rating_id = ar.id " +
-    "WHERE (LOWER(c.customers_name_english) LIKE LOWER(CONCAT('%', :customerName, '%')) " +
-    "OR LOWER(c.customers_name_nepali) LIKE LOWER(CONCAT('%', :customerName, '%'))) " +
-    "LIMIT 10", nativeQuery = true)
-List<Object[]> findCustomersByCustomerNameWithAnyStatus(@Param("customerName") String customerName);
-
+    @Query(value = "SELECT c.id AS customerId, c.customer_no AS customerNo, c.customers_name_english AS customersNameEnglish, "
+            +
+            "c.address_english AS addressEnglish, c.mobile_number AS mobileNumber, " +
+            "ct.id AS customerTypeId, ct.customer_type_name AS customerTypeName, " +
+            "ar.id AS ampereRatingId, ar.ampere_rating AS ampereRating " +
+            "FROM customer c " +
+            "JOIN customer_type ct ON c.customer_type_id = ct.id " +
+            "JOIN ampere_rating ar ON c.ampere_rating_id = ar.id " +
+            "WHERE (LOWER(c.customers_name_english) LIKE LOWER(CONCAT('%', :customerName, '%')) " +
+            "OR LOWER(c.customers_name_nepali) LIKE LOWER(CONCAT('%', :customerName, '%'))) " +
+            "LIMIT 10", nativeQuery = true)
+    List<Object[]> findCustomersByCustomerNameWithAnyStatus(@Param("customerName") String customerName);
 
     @Query(value = "SELECT c.id AS customerId, c.customer_no AS customerNo, c.customers_name_english AS customersNameEnglish, "
             +
@@ -78,7 +78,8 @@ List<Object[]> findCustomersByCustomerNameWithAnyStatus(@Param("customerName") S
     List<Object[]> findCustomersByCustomerNoWithAnyStatus(@Param("customerNo") String customerNo);
 
     // findCustomerByCustomerNameFullData that return Customer model
-    @Query("SELECT c FROM Customer c WHERE (LOWER(c.customersNameEnglish) LIKE LOWER(CONCAT('%', :customerName, '%')) " +
+    @Query("SELECT c FROM Customer c WHERE (LOWER(c.customersNameEnglish) LIKE LOWER(CONCAT('%', :customerName, '%')) "
+            +
             "OR LOWER(c.customersNameNepali) LIKE LOWER(CONCAT('%', :customerName, '%'))) " +
             "AND c.active = true")
     List<Customer> findCustomerByCustomerNameFullData(@Param("customerName") String customerName);
@@ -87,7 +88,6 @@ List<Object[]> findCustomersByCustomerNameWithAnyStatus(@Param("customerName") S
     @Query("SELECT c FROM Customer c WHERE c.customerNo LIKE CONCAT('C-', '%', :customerNo, '%') " +
             "AND c.active = true")
     List<Customer> findCustomerByCustomerNoFullData(@Param("customerNo") String customerNo);
-
 
     // Keep these as they are since they already filter by active/inactive
     @Query("SELECT c FROM Customer c WHERE c.active = true")

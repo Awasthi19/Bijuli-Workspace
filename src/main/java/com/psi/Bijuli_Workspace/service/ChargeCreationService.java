@@ -242,11 +242,11 @@ public class ChargeCreationService {
         initialCharge.setMonth(prevMonth);
         initialCharge.setReading(meterInfoDTO.getNewMeterInitialReading());
         initialCharge.setConsumptionUnits(0);
-        initialCharge.setUploadDate(LocalDate.now().atStartOfDay());
+        initialCharge.setUploadDate(LocalDateTime.now().plusSeconds(5));
         initialCharge.setVerifiedDate(null);
         initialCharge.setAmount(BigDecimal.ZERO);
         initialCharge.setPaid(true);
-        initialCharge.setPaidDate(LocalDate.now().atStartOfDay());
+        initialCharge.setPaidDate(LocalDateTime.now().plusSeconds(5));
 
         // save
         meterReadingChargeRepository.save(initialCharge);

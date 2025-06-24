@@ -26,7 +26,6 @@ import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 
-
 @Service
 public class CancellationService {
 
@@ -54,22 +53,20 @@ public class CancellationService {
     @Autowired
     private MeterReadingChargeRepository meterReadingChargeRepository;
 
-
-
     @Transactional
     public void cancelCharge(Long chargeId, String cancelledBy) {
         Charge charge = chargeRepository.findById(chargeId)
                 .orElseThrow(() -> new RuntimeException("Charge not found with ID: " + chargeId));
-    
+
         Customer customer = charge.getCustomer();
         BigDecimal chargeAmount = charge.getAmount();
         BigDecimal totalPenaltyAmount = BigDecimal.ZERO;
-    
+
         // Handle penalty charges first if this is a meter reading charge
         if (charge instanceof MeterReadingCharge) {
             MeterReadingCharge mrc = (MeterReadingCharge) charge;
             List<PenaltyCharge> penalties = penaltyChargeRepository.findByMeterReadingCharge(mrc);
-            
+
             for (PenaltyCharge penalty : penalties) {
                 totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount());
 
@@ -80,11 +77,11 @@ public class CancellationService {
                     payment.setCancelled(true);
                     chargePaymentRepository.save(payment);
                 }
-                
+
                 // set the penalty charge to cancelled
                 penalty.setCancelled(true);
                 penaltyChargeRepository.save(penalty);
-                
+
             }
         }
 
@@ -98,22 +95,22 @@ public class CancellationService {
         charge.setCancelled(true);
         charge.setCancelledDate(LocalDateTime.now());
         chargeRepository.save(charge);
-    
+
         // Create a reversal entry to maintain correct balance
         LedgerEntry reversalEntry = new LedgerEntry();
         reversalEntry.setCustomer(customer);
         reversalEntry.setDate(LocalDateTime.now());
         reversalEntry.setEntryBy(cancelledBy);
         reversalEntry.setDebit(BigDecimal.ZERO);
-        
+
         BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(customer);
         BigDecimal totalAmount = chargeAmount.add(totalPenaltyAmount);
         reversalEntry.setBalance(currentBalance.subtract(totalAmount));
         reversalEntry.setCredit(totalAmount);
-        
+
         // Save the reversal entry
         ledgerEntryRepository.save(reversalEntry);
-    
+
         System.out.println("Charge #" + chargeId + " cancelled and deleted by " + cancelledBy +
                 ". Amount: " + chargeAmount + ", Penalty: " + totalPenaltyAmount);
     }
@@ -150,19 +147,17 @@ public class CancellationService {
             // Remove the payment from the charge using cancelled = true
             cp.setCancelled(true);
             chargePaymentRepository.save(cp);
-            if (!charge.isFullyPaid()) {
-                charge.setPaid(false);
-                charge.setPaidDate(null);
-            }
+            charge.setPaid(false);
+            charge.setPaidDate(null);
+            chargeRepository.save(charge); 
         }
 
-        
         BigDecimal totalPenaltyAmount = BigDecimal.ZERO;
         List<PenaltyCharge> penaltiesToDelete = new ArrayList<>();
 
         for (MeterReadingCharge mrc : affectedMeterReadingCharges) {
             List<PenaltyCharge> penalties = penaltyChargeRepository
-                .findByReceiptNumberAndMeterReadingCharge(receiptNumberObj, mrc);
+                    .findByReceiptNumberAndMeterReadingCharge(receiptNumberObj, mrc);
             for (PenaltyCharge penalty : penalties) {
                 totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount()); // Assuming getAmount() exists
                 penaltiesToDelete.add(penalty);
@@ -191,6 +186,5 @@ public class CancellationService {
 
         ledgerEntryRepository.save(reversalEntry);
     }
-
 
 }

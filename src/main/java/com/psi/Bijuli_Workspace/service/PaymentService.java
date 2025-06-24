@@ -16,6 +16,7 @@ import com.psi.Bijuli_Workspace.dto.BillDTO;
 import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
+import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
 import com.psi.Bijuli_Workspace.dto.TransactionDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Charge;
@@ -72,31 +73,35 @@ public class PaymentService {
         paymentEntry.setCustomer(customer);
         paymentEntry.setDebit(BigDecimal.ZERO);
         paymentEntry.setCredit(paymentAmount);
-        paymentEntry.setBalance(currentBalance.subtract(paymentAmount));
         paymentEntry.setEntryBy(paidBy);
         paymentEntry.setReceiptNumber(receiptNumber);
+
         StringBuilder paymentRemarks = new StringBuilder();
 
         List<Charge> unpaidCharges = chargeRepository
                 .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
+
         BigDecimal remainingPayment = paymentAmount;
+        BigDecimal totalPenalty = BigDecimal.ZERO;
         List<Charge> newlyCreatedPenalties = new ArrayList<>();
 
+        // Process unpaid charges
         for (Charge charge : unpaidCharges) {
             if (remainingPayment.compareTo(BigDecimal.ZERO) <= 0)
                 break;
+
             BigDecimal unpaidAmount = charge.getAmount().subtract(charge.getTotalPaid());
             if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
                 continue;
+
             BigDecimal amountToPay = unpaidAmount.min(remainingPayment);
 
-            if (charge instanceof MeterReadingCharge) {
-                BigDecimal penalty = ledgerUtils.determinePenaltyOnAmount(charge, amountToPay);
+            if (charge instanceof MeterReadingCharge mrc) {
+                BigDecimal penalty = ledgerUtils.determinePenaltyOnAmount(mrc, amountToPay);
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-                    PenaltyCharge penaltyCharge = createPenaltyCharge(customerId, penalty, (MeterReadingCharge) charge,
-                            receiptNumber);
+                    PenaltyCharge penaltyCharge = createPenaltyCharge(customerId, penalty, mrc, receiptNumber);
                     newlyCreatedPenalties.add(penaltyCharge);
-                    paymentEntry.setBalance(currentBalance.subtract(paymentAmount).add(penalty));
+                    totalPenalty = totalPenalty.add(penalty);
                 }
             }
 
@@ -117,12 +122,14 @@ public class PaymentService {
                     .append("), ");
         }
 
+        // Process penalty charges
         for (Charge penaltyCharge : newlyCreatedPenalties) {
             if (remainingPayment.compareTo(BigDecimal.ZERO) <= 0)
                 break;
 
             BigDecimal unpaidAmount = penaltyCharge.getAmount().subtract(penaltyCharge.getTotalPaid());
             BigDecimal amountToPay = unpaidAmount.min(remainingPayment);
+
             ChargePayment cp = new ChargePayment();
             cp.setCharge(penaltyCharge);
             cp.setAmount(amountToPay);
@@ -140,6 +147,8 @@ public class PaymentService {
                     .append(amountToPay).append("), ");
         }
 
+        // Set final balance just once with full penalty accounted
+        paymentEntry.setBalance(currentBalance.subtract(paymentAmount).add(totalPenalty));
         paymentEntry.setDate(LocalDateTime.now().plusSeconds(2));
 
         ledgerEntryRepository.save(paymentEntry);
@@ -149,6 +158,7 @@ public class PaymentService {
         if (remainingPayment.compareTo(BigDecimal.ZERO) > 0) {
             System.out.println("Remaining amount " + remainingPayment + " recorded as advance payment");
         }
+
         return getPaidBillByReceiptId(receiptNumber.getId(), customerId);
     }
 
@@ -163,34 +173,55 @@ public class PaymentService {
      */
     public PaymentDetailDTO getPaymentDetails(Long customerId) {
         // Verify customer exists
-        Customer customer = customerRepository.findById(customerId)
-                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
+        Customer customer = getCustomer(customerId);
 
         // Get current balance (due amount)
         BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(customer);
 
-        // Calculate total penalty amount (dynamically) like in above processPayment
-        // method
         // Calculate total penalty amount dynamically
+        BigDecimal penaltyAmount = calculatePenaltyAmount(customerId);
+
+        // Get the latest transactions for the customer
+        List<TransactionDTO> recentTransactions = getRecentTransactions(customerId);
+
+        // Create and return the DTO
+        PaymentDetailDTO paymentDetail = new PaymentDetailDTO();
+        BigDecimal dueAmount = currentBalance.add(penaltyAmount).setScale(0, RoundingMode.HALF_UP);
+        paymentDetail.setDueAmount(dueAmount);
+        paymentDetail.setPenaltyAmount(penaltyAmount);
+        paymentDetail.setRecentTransactions(recentTransactions);
+
+        return paymentDetail;
+    }
+
+    private Customer getCustomer(Long customerId) {
+        return customerRepository.findById(customerId)
+                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
+    }
+
+    private BigDecimal calculatePenaltyAmount(Long customerId) {
         BigDecimal penaltyAmount = BigDecimal.ZERO;
         List<Charge> unpaidCharges = chargeRepository
                 .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
 
         for (Charge charge : unpaidCharges) {
             if (charge instanceof MeterReadingCharge) {
-
                 BigDecimal penalty = ledgerUtils.determinePenalty(charge);
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                     penaltyAmount = penaltyAmount.add(penalty);
+                    System.out.println("Penalty amount for charge #" + charge.getId() + ": " + penalty);
                 }
             }
         }
+        return penaltyAmount;
+    }
 
-        // Get the latest transactions for the customer
-        List<TransactionDTO> recentTransactions = ledgerEntryRepository.getTop3Transaction(customerId)
+    private List<TransactionDTO> getRecentTransactions(Long customerId) {
+        return ledgerEntryRepository.getTop3Transaction(customerId)
                 .stream()
                 .map(entry -> {
                     TransactionDTO transaction = new TransactionDTO();
+
                     // Convert transaction date to BSDate
                     BSDate bsDate = BSDateConverter.convertToBS(
                             entry.getDate().getYear(),
@@ -211,43 +242,44 @@ public class PaymentService {
                         ReceiptNumber receipt = entry.getReceiptNumber();
                         description = "Customer Payment";
                         reference = receipt.getName();
-                    
+
                         if (receipt.isCancelled()) {
                             description += " (Cancelled)";
-                            // Optionally add: reference += " [" + DateFormatterUtil.formatToBSWithTime(receipt.getCancelledDate()) + "]";
+                            // Optional: append cancelled date
+                            // reference += " [" +
+                            // DateFormatterUtil.formatToBSWithTime(receipt.getCancelledDate()) + "]";
                         }
-                    
+
                     } else if (entry.getCharge() != null) {
                         Object charge = entry.getCharge();
-                    
+
                         if (charge instanceof MeterReadingCharge meterCharge) {
                             description = "Electricity Charge : " + meterCharge.getMonth() + "/" + meterCharge.getYear()
                                     + " [" + meterCharge.getConsumptionUnits() + " units]";
                             reference = String.valueOf(meterCharge.getConsumptionUnits());
-                    
+
                             if (meterCharge.isCancelled()) {
                                 description += " (Cancelled)";
                             }
-                    
+
                         } else if (charge instanceof AdministrativeCharge adminCharge) {
                             description = "Administrative Charge: " + adminCharge.getDescription();
-                    
+
                             if (adminCharge.isCancelled()) {
                                 description += " (Cancelled)";
                             }
-                    
+
                         } else if (charge instanceof PenaltyCharge pc) {
                             description = "Penalty Charge : " + pc.getMeterReadingCharge().getMonth() + "/"
                                     + pc.getMeterReadingCharge().getYear() + " ["
                                     + pc.getMeterReadingCharge().getConsumptionUnits() + " units]";
                             reference = pc.getReceiptNumber().getName();
-                    
+
                             if (pc.isCancelled()) {
                                 description += " (Cancelled)";
                             }
                         }
                     }
-                    
 
                     transaction.setDescription(description);
                     transaction.setReference(reference);
@@ -255,15 +287,72 @@ public class PaymentService {
                     return transaction;
                 })
                 .collect(Collectors.toList());
+    }
 
-        // Create and return the DTO
-        PaymentDetailDTO paymentDetail = new PaymentDetailDTO();
-        BigDecimal dueAmount = currentBalance.add(penaltyAmount).setScale(0, RoundingMode.HALF_UP);
-        paymentDetail.setDueAmount(dueAmount);
-        paymentDetail.setPenaltyAmount(penaltyAmount);
-        paymentDetail.setRecentTransactions(recentTransactions);
+    /**
+     * Fetch a list of unpaid charges with unpaid amount and dynamic penalty amounts
+     * for a customer.
+     */
+    public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long customerId) {
+        System.out.println("Customer ID being sent:" + customerId);
 
-        return paymentDetail;
+        Customer customer = getCustomer(customerId);
+
+        List<Charge> unpaidCharges = chargeRepository
+                .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
+
+        List<PaymentDetailsForOnlinePayment.ChargeDetail> chargeDetails = new ArrayList<>();
+        BigDecimal totalAmount = BigDecimal.ZERO;
+
+        for (Charge charge : unpaidCharges) {
+            BigDecimal unpaidAmount = charge.getAmount().subtract(charge.getTotalPaid());
+            if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
+                continue;
+
+            String description = "Charge #" + charge.getId();
+            BigDecimal amount = unpaidAmount;
+
+            if (charge instanceof MeterReadingCharge) {
+                MeterReadingCharge mrc = (MeterReadingCharge) charge;
+                description = "Electricity Charge " + mrc.getMonth() + "/" + mrc.getYear() +
+                        " [" + mrc.getConsumptionUnits() + " units]";
+
+                BigDecimal dynamicPenalty = ledgerUtils.determinePenalty(charge);
+                if (dynamicPenalty.compareTo(BigDecimal.ZERO) > 0) {
+                    // Add penalty as a separate line
+                    PaymentDetailsForOnlinePayment.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePayment.ChargeDetail();
+                    penaltyDetail.setId("Penalty-" + charge.getId());
+                    penaltyDetail.setDescription("Penalty for " + mrc.getMonth() + "/" + mrc.getYear());
+                    penaltyDetail.setAmount(dynamicPenalty.setScale(2, RoundingMode.HALF_UP).doubleValue());
+                    chargeDetails.add(penaltyDetail);
+                    totalAmount = totalAmount.add(dynamicPenalty);
+                }
+            } else if (charge instanceof AdministrativeCharge adminCharge) {
+                description = "Administrative Charge: " + adminCharge.getDescription();
+            } else if (charge instanceof PenaltyCharge pc) {
+                PenaltyCharge penaltyCharge = (PenaltyCharge) charge;
+                description = "Penalty Charge for " + penaltyCharge.getMeterReadingCharge().getMonth() + "/"
+                        + penaltyCharge.getMeterReadingCharge().getYear();
+            }
+
+            PaymentDetailsForOnlinePayment.ChargeDetail detail = new PaymentDetailsForOnlinePayment.ChargeDetail();
+            detail.setId(String.valueOf(charge.getId()));
+            detail.setDescription(description);
+            detail.setAmount(amount.setScale(2, RoundingMode.HALF_UP).doubleValue());
+            chargeDetails.add(detail);
+
+            totalAmount = totalAmount.add(amount);
+        }
+
+        PaymentDetailsForOnlinePayment result = new PaymentDetailsForOnlinePayment();
+        result.setCustomerName(customer.getCustomersNameEnglish());
+        result.setAddress(customer.getAddressEnglish());
+        result.setMeterSerialNumber(customer.getMeterSerial());
+        result.setCustomerType(customer.getCustomerType().getCustomerTypeName());
+        result.setBillAmount(totalAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
+        result.setCharges(chargeDetails);
+
+        return result;
     }
 
     public BillDTO getBillByReceiptNumber(String receiptNumber) {
@@ -321,9 +410,11 @@ public class PaymentService {
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
 
         // Fetch ledger entry with customer validation
-        LedgerEntry paymentEntry = ledgerEntryRepository.findByReceiptNumberAndCreditGreaterThan(receiptNumberObj, BigDecimal.ZERO)
-        .orElseThrow(() -> new RuntimeException("Original payment entry not found for receipt ID: " + receiptId +
-                " and customer ID: " + customerId));
+        LedgerEntry paymentEntry = ledgerEntryRepository
+                .findByReceiptNumberAndCreditGreaterThan(receiptNumberObj, BigDecimal.ZERO)
+                .orElseThrow(
+                        () -> new RuntimeException("Original payment entry not found for receipt ID: " + receiptId +
+                                " and customer ID: " + customerId));
 
         // Fetch charge payments in bulk
         List<ChargePayment> chargePayments = chargePaymentRepository.findByReceiptNumber(receiptNumberObj);

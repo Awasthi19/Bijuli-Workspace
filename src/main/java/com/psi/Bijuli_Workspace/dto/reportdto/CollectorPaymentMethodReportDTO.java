@@ -7,9 +7,9 @@ public interface CollectorPaymentMethodReportDTO {
     BigDecimal getCashAmount();
     String getCashMinReceipt();
     String getCashMaxReceipt();
-    BigDecimal getFonePayAmount();
-    String getFonePayMinReceipt();
-    String getFonePayMaxReceipt();
+    BigDecimal getNepalPayAmount();
+    String getNepalPayMinReceipt();
+    String getNepalPayMaxReceipt();
     BigDecimal getWalletAmount();
     String getWalletMinReceipt();
     String getWalletMaxReceipt();
