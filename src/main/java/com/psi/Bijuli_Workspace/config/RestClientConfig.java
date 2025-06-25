@@ -11,8 +11,8 @@ public class RestClientConfig {
     @Bean
     public RestClient restClient(RestClient.Builder builder) {
         return builder
-                .baseUrl("https://devopennpi.connectips.com")
-                .defaultHeader("Authorization", "Basic cGxhem1hdDpBYmNkQDEyMw==")
+                .baseUrl("https://opennpi.connectips.com")
+                .defaultHeader("Authorization", "Basic c2hyZWViYWppbmF0aDpTaHIzM2JAaiFuYXRIMjAyNQ==")
                 .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
                 .build();
     }
