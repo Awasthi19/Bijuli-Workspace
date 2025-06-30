@@ -1,163 +1,413 @@
-2025-06-25 11:06:42 [main] INFO  c.p.B.BijuliWorkspaceApplication - Starting BijuliWorkspaceApplication using Java 24.0.1 with PID 12012 (D:\Bijuli-Workspace\target\classes started by HP in D:\Bijuli-Workspace)
-2025-06-25 11:06:42 [main] DEBUG c.p.B.BijuliWorkspaceApplication - Running with Spring Boot v3.4.3, Spring v6.2.3
-2025-06-25 11:06:42 [main] INFO  c.p.B.BijuliWorkspaceApplication - No active profile set, falling back to 1 default profile: "default"
-2025-06-25 11:06:43 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2025-06-25 11:06:43 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 141 ms. Found 19 JPA repository interfaces.
-2025-06-25 11:06:44 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
-2025-06-25 11:06:44 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
-2025-06-25 11:06:44 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.36]
-2025-06-25 11:06:44 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
-2025-06-25 11:06:44 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1994 ms
-2025-06-25 11:06:44 [main] DEBUG c.p.B.config.JwtAuthenticationFilter - Filter 'jwtAuthenticationFilter' configured for use
-2025-06-25 11:06:44 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
-2025-06-25 11:06:44 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
-2025-06-25 11:06:44 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
-2025-06-25 11:06:45 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
-2025-06-25 11:06:45 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2025-06-25 11:06:45 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
-	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@4dac121d']
+2025-06-26 00:12:14 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2025-06-26 00:12:14 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
+2025-06-26 00:12:14 [SpringApplicationShutdownHook] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 00:12:23 [main] INFO  c.p.B.BijuliWorkspaceApplication - Starting BijuliWorkspaceApplication using Java 24.0.1 with PID 22816 (D:\Bijuli-Workspace\target\classes started by HP in D:\Bijuli-Workspace)
+2025-06-26 00:12:23 [main] DEBUG c.p.B.BijuliWorkspaceApplication - Running with Spring Boot v3.4.3, Spring v6.2.3
+2025-06-26 00:12:23 [main] INFO  c.p.B.BijuliWorkspaceApplication - No active profile set, falling back to 1 default profile: "default"
+2025-06-26 00:12:25 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2025-06-26 00:12:25 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 212 ms. Found 19 JPA repository interfaces.
+2025-06-26 00:12:26 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
+2025-06-26 00:12:26 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2025-06-26 00:12:26 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.36]
+2025-06-26 00:12:26 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
+2025-06-26 00:12:26 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 2505 ms
+2025-06-26 00:12:26 [main] DEBUG c.p.B.config.JwtAuthenticationFilter - Filter 'jwtAuthenticationFilter' configured for use
+2025-06-26 00:12:26 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-06-26 00:12:26 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
+2025-06-26 00:12:26 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2025-06-26 00:12:27 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2025-06-26 00:12:27 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-06-26 00:12:27 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@55f4887d']
 	Database driver: undefined/unknown
 	Database version: 16.2
 	Autocommit mode: undefined/unknown
 	Isolation level: undefined/unknown
 	Minimum pool size: undefined/unknown
 	Maximum pool size: undefined/unknown
-2025-06-25 11:06:47 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2025-06-25 11:06:48 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
-2025-06-25 11:06:49 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
-2025-06-25 11:06:53 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2025-06-25 11:06:53 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
+2025-06-26 00:12:29 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-06-26 00:12:30 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 00:12:30 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
+2025-06-26 00:12:34 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2025-06-26 00:12:34 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
 
-Using generated security password: 8f16b431-80e5-4570-9702-6037b11b210e
+Using generated security password: d4128989-cdbc-417c-b792-42b3ad8ecb26
 
 This generated password is for development use only. Your security configuration must be updated before running your application in production.
 
-2025-06-25 11:06:53 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
-2025-06-25 11:06:53 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
-2025-06-25 11:06:53 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
-2025-06-25 11:06:53 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/'
-2025-06-25 11:06:53 [main] INFO  c.p.B.BijuliWorkspaceApplication - Started BijuliWorkspaceApplication in 12.062 seconds (process running for 12.522)
-2025-06-25 11:07:23 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
-2025-06-25 11:07:23 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
-2025-06-25 11:07:23 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 7 ms
-2025-06-25 11:07:23 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=19&tenant=tenant1
-2025-06-25 11:07:23 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
-2025-06-25 11:07:23 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=19&tenant=tenant1
-2025-06-25 11:07:26 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:07:26 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:07:26 [http-nio-8081-exec-9] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
-2025-06-25 11:07:26 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:07:26 [http-nio-8081-exec-9] INFO  c.p.B.controller.NepalPayController - Generating new QR for customerId: 19, transactionAmount: 9336
-2025-06-25 11:16:49 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
-2025-06-25 11:16:49 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
-2025-06-25 11:16:49 [SpringApplicationShutdownHook] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
-2025-06-25 11:17:03 [main] INFO  c.p.B.BijuliWorkspaceApplication - Starting BijuliWorkspaceApplication using Java 24.0.1 with PID 9724 (D:\Bijuli-Workspace\target\classes started by HP in D:\Bijuli-Workspace)
-2025-06-25 11:17:03 [main] DEBUG c.p.B.BijuliWorkspaceApplication - Running with Spring Boot v3.4.3, Spring v6.2.3
-2025-06-25 11:17:03 [main] INFO  c.p.B.BijuliWorkspaceApplication - No active profile set, falling back to 1 default profile: "default"
-2025-06-25 11:17:04 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2025-06-25 11:17:04 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 167 ms. Found 19 JPA repository interfaces.
-2025-06-25 11:17:05 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
-2025-06-25 11:17:05 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
-2025-06-25 11:17:05 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.36]
-2025-06-25 11:17:05 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
-2025-06-25 11:17:05 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 2126 ms
-2025-06-25 11:17:05 [main] DEBUG c.p.B.config.JwtAuthenticationFilter - Filter 'jwtAuthenticationFilter' configured for use
-2025-06-25 11:17:05 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
-2025-06-25 11:17:05 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
-2025-06-25 11:17:05 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
-2025-06-25 11:17:06 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
-2025-06-25 11:17:06 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2025-06-25 11:17:06 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
-	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@388d14e']
+2025-06-26 00:12:34 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2025-06-26 00:12:35 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
+2025-06-26 00:12:35 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
+2025-06-26 00:12:35 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/'
+2025-06-26 00:12:35 [main] INFO  c.p.B.BijuliWorkspaceApplication - Started BijuliWorkspaceApplication in 12.381 seconds (process running for 12.839)
+2025-06-26 00:28:43 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-06-26 00:28:43 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2025-06-26 00:28:43 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 0 ms
+2025-06-26 00:28:43 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=178&tenant=tenant1
+2025-06-26 00:28:43 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:28:43 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=178&tenant=tenant1
+2025-06-26 00:28:45 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=303&customerId=178&tenant=tenant1
+2025-06-26 00:28:45 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=303&customerId=178&tenant=tenant1
+2025-06-26 00:28:45 [http-nio-8081-exec-10] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:28:45 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=303&customerId=178&tenant=tenant1
+2025-06-26 00:28:45 [http-nio-8081-exec-10] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 178, amount: 303
+2025-06-26 00:28:45 [http-nio-8081-exec-10] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 178, transactionAmount: 303
+2025-06-26 00:28:47 [http-nio-8081-exec-10] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 178
+2025-06-26 00:28:47 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484489LOD&tenant=tenant1
+2025-06-26 00:28:47 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484489LOD&tenant=tenant1
+2025-06-26 00:28:47 [http-nio-8081-exec-2] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:28:47 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484489LOD&tenant=tenant1
+2025-06-26 00:30:52 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2025-06-26 00:30:52 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
+2025-06-26 00:30:52 [SpringApplicationShutdownHook] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 00:31:00 [main] INFO  c.p.B.BijuliWorkspaceApplication - Starting BijuliWorkspaceApplication using Java 24.0.1 with PID 488 (D:\Bijuli-Workspace\target\classes started by HP in D:\Bijuli-Workspace)
+2025-06-26 00:31:00 [main] DEBUG c.p.B.BijuliWorkspaceApplication - Running with Spring Boot v3.4.3, Spring v6.2.3
+2025-06-26 00:31:00 [main] INFO  c.p.B.BijuliWorkspaceApplication - No active profile set, falling back to 1 default profile: "default"
+2025-06-26 00:31:01 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2025-06-26 00:31:01 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 121 ms. Found 19 JPA repository interfaces.
+2025-06-26 00:31:02 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
+2025-06-26 00:31:02 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2025-06-26 00:31:02 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.36]
+2025-06-26 00:31:02 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
+2025-06-26 00:31:02 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1728 ms
+2025-06-26 00:31:02 [main] DEBUG c.p.B.config.JwtAuthenticationFilter - Filter 'jwtAuthenticationFilter' configured for use
+2025-06-26 00:31:02 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-06-26 00:31:02 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
+2025-06-26 00:31:02 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2025-06-26 00:31:03 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2025-06-26 00:31:03 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-06-26 00:31:03 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@2dbc408c']
 	Database driver: undefined/unknown
 	Database version: 16.2
 	Autocommit mode: undefined/unknown
 	Isolation level: undefined/unknown
 	Minimum pool size: undefined/unknown
 	Maximum pool size: undefined/unknown
-2025-06-25 11:17:08 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2025-06-25 11:17:09 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
-2025-06-25 11:17:09 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
-2025-06-25 11:17:13 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2025-06-25 11:17:13 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
+2025-06-26 00:31:04 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-06-26 00:31:06 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 00:31:06 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
+2025-06-26 00:31:10 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2025-06-26 00:31:10 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
 
-Using generated security password: 1f8ac998-8d4c-4b1c-b3c0-e7de84cf98d3
+Using generated security password: a45b2ae3-2679-4e85-9c74-86a3d30755f8
 
 This generated password is for development use only. Your security configuration must be updated before running your application in production.
 
-2025-06-25 11:17:13 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
-2025-06-25 11:17:13 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
-2025-06-25 11:17:13 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
-2025-06-25 11:17:14 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/'
-2025-06-25 11:17:14 [main] INFO  c.p.B.BijuliWorkspaceApplication - Started BijuliWorkspaceApplication in 11.637 seconds (process running for 12.102)
-2025-06-25 11:17:29 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
-2025-06-25 11:17:29 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
-2025-06-25 11:17:29 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 3 ms
-2025-06-25 11:17:29 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=19&tenant=tenant1
-2025-06-25 11:17:29 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
-2025-06-25 11:17:29 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=19&tenant=tenant1
-2025-06-25 11:17:31 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:17:31 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:17:31 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
-2025-06-25 11:17:31 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:17:31 [http-nio-8081-exec-3] INFO  c.p.B.controller.NepalPayController - Generating new QR for customerId: 19, transactionAmount: 9336
-2025-06-25 11:17:31 [http-nio-8081-exec-3] DEBUG c.p.B.controller.NepalPayController - Generated token: 0bBeJaFuNXmePONMhbVg99KHth5mV31gCYpUB2FzmieGTROSndBDORJSWJRNnfi6ip80nIvgpVMMtivLPdq8bzpaBJNEINX58D1QcgbHr3KJ/4JdYiIVjoGnKbQQ7TBY5RDY2QwMtqMT+ltTEOPNGcW0MH3k7JYlauUop5CLCkCNj9gnrb1aXxqtGcsbwLNRRebFKYmG2YHR2ydRq/F0TRGHpBbmQNviIWl2qk3/N43WKANjMxBpeeh3G/lGIXijWcPjR3eClyGKixy7q8E1Y1bqngjFQsYxAw23SJJEqpeaPNhK2VclBoZGoH6VQuOmcMTxcNWy60rgWJE7aum1ZQ==
-2025-06-25 11:17:31 [http-nio-8081-exec-3] DEBUG c.p.B.controller.NepalPayController - Sending JSON: {"transactionCurrency":524,"merchantCity":"Kanchanpur","referenceLabel":null,"valueOfConvenienceFeeFixed":"0.00","mobileNo":null,"additionalConsumerDataRequest":null,"merchantLanguage":"en","storeLabel":"Store1","merchantName":"SHREE BAIJNATH GRAMIN","purposeOfTransaction":"Bill payment","token":"0bBeJaFuNXmePONMhbVg99KHth5mV31gCYpUB2FzmieGTROSndBDORJSWJRNnfi6ip80nIvgpVMMtivLPdq8bzpaBJNEINX58D1QcgbHr3KJ/4JdYiIVjoGnKbQQ7TBY5RDY2QwMtqMT+ltTEOPNGcW0MH3k7JYlauUop5CLCkCNj9gnrb1aXxqtGcsbwLNRRebFKYmG2YHR2ydRq/F0TRGHpBbmQNviIWl2qk3/N43WKANjMxBpeeh3G/lGIXijWcPjR3eClyGKixy7q8E1Y1bqngjFQsYxAw23SJJEqpeaPNhK2VclBoZGoH6VQuOmcMTxcNWy60rgWJE7aum1ZQ==","terminalLabel":"Terminal1","merchantId":"5401IN6A82G","pointOfInitialization":12,"merchantCategoryCode":4900,"merchantPostalCode":"10400","transactionAmount":"9336.00","merchantCountry":"NP","acquirerId":"00005401","billNumber":"0","loyaltyNumber":null}
-2025-06-25 11:17:33 [http-nio-8081-exec-3] INFO  c.p.B.controller.NepalPayController - Successfully saved QR for customer: 19
-2025-06-25 11:27:37 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
-2025-06-25 11:27:37 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
-2025-06-25 11:27:37 [SpringApplicationShutdownHook] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
-2025-06-25 11:27:51 [main] INFO  c.p.B.BijuliWorkspaceApplication - Starting BijuliWorkspaceApplication using Java 24.0.1 with PID 21880 (D:\Bijuli-Workspace\target\classes started by HP in D:\Bijuli-Workspace)
-2025-06-25 11:27:51 [main] DEBUG c.p.B.BijuliWorkspaceApplication - Running with Spring Boot v3.4.3, Spring v6.2.3
-2025-06-25 11:27:51 [main] INFO  c.p.B.BijuliWorkspaceApplication - No active profile set, falling back to 1 default profile: "default"
-2025-06-25 11:27:52 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
-2025-06-25 11:27:53 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 244 ms. Found 19 JPA repository interfaces.
-2025-06-25 11:27:54 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
-2025-06-25 11:27:54 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
-2025-06-25 11:27:54 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.36]
-2025-06-25 11:27:54 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
-2025-06-25 11:27:54 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 2553 ms
-2025-06-25 11:27:54 [main] DEBUG c.p.B.config.JwtAuthenticationFilter - Filter 'jwtAuthenticationFilter' configured for use
-2025-06-25 11:27:54 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
-2025-06-25 11:27:54 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
-2025-06-25 11:27:54 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
-2025-06-25 11:27:54 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
-2025-06-25 11:27:55 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
-2025-06-25 11:27:55 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
-	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@59939293']
+2025-06-26 00:31:10 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2025-06-26 00:31:10 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
+2025-06-26 00:31:10 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
+2025-06-26 00:31:10 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/'
+2025-06-26 00:31:10 [main] INFO  c.p.B.BijuliWorkspaceApplication - Started BijuliWorkspaceApplication in 10.452 seconds (process running for 10.86)
+2025-06-26 00:31:28 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-06-26 00:31:28 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2025-06-26 00:31:28 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 14 ms
+2025-06-26 00:31:28 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=178&tenant=tenant1
+2025-06-26 00:31:28 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:31:28 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=178&tenant=tenant1
+2025-06-26 00:31:30 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=303&customerId=178&tenant=tenant1
+2025-06-26 00:31:30 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=303&customerId=178&tenant=tenant1
+2025-06-26 00:31:30 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:31:30 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=303&customerId=178&tenant=tenant1
+2025-06-26 00:31:30 [http-nio-8081-exec-3] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 178, amount: 303
+2025-06-26 00:31:30 [http-nio-8081-exec-3] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 178, transactionAmount: 303
+2025-06-26 00:31:32 [http-nio-8081-exec-3] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 178
+2025-06-26 00:31:32 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484501WXT&tenant=tenant1
+2025-06-26 00:31:32 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484501WXT&tenant=tenant1
+2025-06-26 00:31:32 [http-nio-8081-exec-9] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:31:32 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484501WXT&tenant=tenant1
+2025-06-26 00:32:36 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:32:36 [http-nio-8081-exec-8] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:32:36 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:32:41 [http-nio-8081-exec-7] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:32:41 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:32:41 [http-nio-8081-exec-5] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:32:41 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:32:41 [http-nio-8081-exec-5] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 15, amount: 10
+2025-06-26 00:32:41 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 15, transactionAmount: 10
+2025-06-26 00:32:42 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 15
+2025-06-26 00:32:42 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484504ZQU&tenant=tenant1
+2025-06-26 00:32:42 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484504ZQU&tenant=tenant1
+2025-06-26 00:32:42 [http-nio-8081-exec-10] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:32:42 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484504ZQU&tenant=tenant1
+2025-06-26 00:37:13 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:37:13 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:37:13 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:39:38 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2025-06-26 00:39:38 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
+2025-06-26 00:39:38 [SpringApplicationShutdownHook] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 00:39:44 [main] INFO  c.p.B.BijuliWorkspaceApplication - Starting BijuliWorkspaceApplication using Java 24.0.1 with PID 21660 (D:\Bijuli-Workspace\target\classes started by HP in D:\Bijuli-Workspace)
+2025-06-26 00:39:44 [main] DEBUG c.p.B.BijuliWorkspaceApplication - Running with Spring Boot v3.4.3, Spring v6.2.3
+2025-06-26 00:39:44 [main] INFO  c.p.B.BijuliWorkspaceApplication - No active profile set, falling back to 1 default profile: "default"
+2025-06-26 00:39:44 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2025-06-26 00:39:44 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 73 ms. Found 19 JPA repository interfaces.
+2025-06-26 00:39:45 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
+2025-06-26 00:39:45 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2025-06-26 00:39:45 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.36]
+2025-06-26 00:39:45 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
+2025-06-26 00:39:45 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 983 ms
+2025-06-26 00:39:45 [main] DEBUG c.p.B.config.JwtAuthenticationFilter - Filter 'jwtAuthenticationFilter' configured for use
+2025-06-26 00:39:45 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-06-26 00:39:45 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
+2025-06-26 00:39:45 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2025-06-26 00:39:45 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2025-06-26 00:39:45 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-06-26 00:39:45 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@55f4887d']
 	Database driver: undefined/unknown
 	Database version: 16.2
 	Autocommit mode: undefined/unknown
 	Isolation level: undefined/unknown
 	Minimum pool size: undefined/unknown
 	Maximum pool size: undefined/unknown
-2025-06-25 11:27:56 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
-2025-06-25 11:27:58 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
-2025-06-25 11:27:58 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
-2025-06-25 11:28:01 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
-2025-06-25 11:28:01 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
+2025-06-26 00:39:46 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-06-26 00:39:47 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 00:39:47 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
+2025-06-26 00:39:49 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2025-06-26 00:39:49 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
 
-Using generated security password: cde098ac-95d0-4427-be93-46dfce435e7a
+Using generated security password: e850d000-c7d1-4916-9fec-b1040eaefad6
 
 This generated password is for development use only. Your security configuration must be updated before running your application in production.
 
-2025-06-25 11:28:01 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
-2025-06-25 11:28:02 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
-2025-06-25 11:28:02 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
-2025-06-25 11:28:02 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/'
-2025-06-25 11:28:02 [main] INFO  c.p.B.BijuliWorkspaceApplication - Started BijuliWorkspaceApplication in 11.228 seconds (process running for 11.686)
-2025-06-25 11:28:05 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
-2025-06-25 11:28:05 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
-2025-06-25 11:28:05 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 1 ms
-2025-06-25 11:28:05 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=19&tenant=tenant1
-2025-06-25 11:28:05 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
-2025-06-25 11:28:05 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=19&tenant=tenant1
-2025-06-25 11:28:06 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:28:06 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:28:06 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
-2025-06-25 11:28:06 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=9336&customerId=19&tenant=tenant1
-2025-06-25 11:28:06 [http-nio-8081-exec-3] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 19, amount: 9336
-2025-06-25 11:28:06 [http-nio-8081-exec-3] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 19, transactionAmount: 9336
-2025-06-25 11:28:06 [http-nio-8081-exec-3] DEBUG c.p.B.service.NepalPayService - Generated token: 0bBeJaFuNXmePONMhbVg99KHth5mV31gCYpUB2FzmieGTROSndBDORJSWJRNnfi6ip80nIvgpVMMtivLPdq8bzpaBJNEINX58D1QcgbHr3KJ/4JdYiIVjoGnKbQQ7TBY5RDY2QwMtqMT+ltTEOPNGcW0MH3k7JYlauUop5CLCkCNj9gnrb1aXxqtGcsbwLNRRebFKYmG2YHR2ydRq/F0TRGHpBbmQNviIWl2qk3/N43WKANjMxBpeeh3G/lGIXijWcPjR3eClyGKixy7q8E1Y1bqngjFQsYxAw23SJJEqpeaPNhK2VclBoZGoH6VQuOmcMTxcNWy60rgWJE7aum1ZQ==
-2025-06-25 11:28:06 [http-nio-8081-exec-3] DEBUG c.p.B.service.NepalPayService - Sending JSON: {"transactionCurrency":524,"merchantCity":"Kanchanpur","referenceLabel":null,"valueOfConvenienceFeeFixed":"0.00","mobileNo":null,"additionalConsumerDataRequest":null,"merchantLanguage":"en","storeLabel":"Store1","merchantName":"SHREE BAIJNATH GRAMIN","purposeOfTransaction":"Bill payment","token":"0bBeJaFuNXmePONMhbVg99KHth5mV31gCYpUB2FzmieGTROSndBDORJSWJRNnfi6ip80nIvgpVMMtivLPdq8bzpaBJNEINX58D1QcgbHr3KJ/4JdYiIVjoGnKbQQ7TBY5RDY2QwMtqMT+ltTEOPNGcW0MH3k7JYlauUop5CLCkCNj9gnrb1aXxqtGcsbwLNRRebFKYmG2YHR2ydRq/F0TRGHpBbmQNviIWl2qk3/N43WKANjMxBpeeh3G/lGIXijWcPjR3eClyGKixy7q8E1Y1bqngjFQsYxAw23SJJEqpeaPNhK2VclBoZGoH6VQuOmcMTxcNWy60rgWJE7aum1ZQ==","terminalLabel":"Terminal1","merchantId":"5401IN6A82G","pointOfInitialization":12,"merchantCategoryCode":4900,"merchantPostalCode":"10400","transactionAmount":"9336.00","merchantCountry":"NP","acquirerId":"00005401","billNumber":"0","loyaltyNumber":null}
-2025-06-25 11:28:09 [http-nio-8081-exec-3] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 19
+2025-06-26 00:39:49 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2025-06-26 00:39:49 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
+2025-06-26 00:39:49 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
+2025-06-26 00:39:49 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/'
+2025-06-26 00:39:49 [main] INFO  c.p.B.BijuliWorkspaceApplication - Started BijuliWorkspaceApplication in 5.55 seconds (process running for 5.783)
+2025-06-26 00:40:14 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-06-26 00:40:14 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2025-06-26 00:40:14 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 0 ms
+2025-06-26 00:40:14 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:40:14 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:40:14 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:40:17 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:40:17 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:40:17 [http-nio-8081-exec-5] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:40:17 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:40:17 [http-nio-8081-exec-5] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 15, amount: 10
+2025-06-26 00:40:17 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 15, transactionAmount: 10
+2025-06-26 00:40:19 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 15
+2025-06-26 00:40:20 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484537VRL&tenant=tenant1
+2025-06-26 00:40:20 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484537VRL&tenant=tenant1
+2025-06-26 00:40:20 [http-nio-8081-exec-8] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:40:20 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484537VRL&tenant=tenant1
+2025-06-26 00:42:26 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:42:26 [http-nio-8081-exec-9] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:42:26 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:43:17 [http-nio-8081-exec-7] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/activity-logs?page=0&size=10&filter=
+2025-06-26 00:43:17 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/branch-officials
+2025-06-26 00:43:17 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/report/office-photos
+2025-06-26 00:43:17 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/report/office-photos
+2025-06-26 00:43:17 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/branch-officials
+2025-06-26 00:43:17 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/activity-logs?page=0&size=10&filter=
+2025-06-26 00:43:17 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/ram_prasad.png
+2025-06-26 00:43:17 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/Shree Baijanath Gramin Bidhhut Sahakari Sanstha AK22_titlephoto.svg
+2025-06-26 00:43:17 [http-nio-8081-exec-10] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:17 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:17 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/Shree Baijanath Gramin Bidhhut Sahakari Sanstha AK22_titlephoto.svg
+2025-06-26 00:43:17 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/ram_prasad.png
+2025-06-26 00:43:17 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/report/office-photos
+2025-06-26 00:43:17 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/activity-logs?page=0&size=10&filter=
+2025-06-26 00:43:17 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/branch-officials
+2025-06-26 00:43:17 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/official_Ram Prasad Awasthi.png
+2025-06-26 00:43:17 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/official_Narendra Bahadur Pal.png
+2025-06-26 00:43:17 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/official_Chandra Bahadur Bohara.jpeg
+2025-06-26 00:43:17 [http-nio-8081-exec-4] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:17 [http-nio-8081-exec-5] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:17 [http-nio-8081-exec-9] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:17 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/official_Chandra Bahadur Bohara.jpeg
+2025-06-26 00:43:17 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/official_Ram Prasad Awasthi.png
+2025-06-26 00:43:17 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/official_Narendra Bahadur Pal.png
+2025-06-26 00:43:17 [http-nio-8081-exec-6] WARN  o.s.d.w.c.SpringDataJacksonConfiguration$PageModule$WarningLoggingModifier - Serializing PageImpl instances as-is is not supported, meaning that there is no guarantee about the stability of the resulting JSON structure!
+	For a stable JSON structure, please use Spring Data's PagedModel (globally via @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO))
+	or Spring HATEOAS and Spring Data's PagedResourcesAssembler as documented in https://docs.spring.io/spring-data/commons/reference/repositories/core-extensions.html#core.web.pageables.
+
+2025-06-26 00:43:17 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing GET /error
+2025-06-26 00:43:17 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing GET /error
+2025-06-26 00:43:17 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Secured GET /error
+2025-06-26 00:43:17 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured GET /error
+2025-06-26 00:43:17 [http-nio-8081-exec-5] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:17 [http-nio-8081-exec-9] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:18 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/report/dashboard
+2025-06-26 00:43:18 [http-nio-8081-exec-7] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/activity-logs?page=0&size=10&filter=
+2025-06-26 00:43:18 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/branch-officials
+2025-06-26 00:43:18 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/report/dashboard
+2025-06-26 00:43:18 [http-nio-8081-exec-7] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/activity-logs?page=0&size=10&filter=
+2025-06-26 00:43:18 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/branch-officials
+2025-06-26 00:43:18 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/report/dashboard
+2025-06-26 00:43:18 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/official_Ram Prasad Awasthi.png
+2025-06-26 00:43:18 [http-nio-8081-exec-8] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:18 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/official_Ram Prasad Awasthi.png
+2025-06-26 00:43:18 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/official_Chandra Bahadur Bohara.jpeg
+2025-06-26 00:43:18 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/official_Narendra Bahadur Pal.png
+2025-06-26 00:43:18 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:18 [http-nio-8081-exec-4] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:18 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/official_Chandra Bahadur Bohara.jpeg
+2025-06-26 00:43:18 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/official_Narendra Bahadur Pal.png
+2025-06-26 00:43:18 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing GET /error
+2025-06-26 00:43:18 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing GET /error
+2025-06-26 00:43:18 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured GET /error
+2025-06-26 00:43:18 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Secured GET /error
+2025-06-26 00:43:18 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:18 [http-nio-8081-exec-4] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:24 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/search/by-number?cno=1
+2025-06-26 00:43:24 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/search/by-number?cno=1
+2025-06-26 00:43:24 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/search/by-number?cno=1
+2025-06-26 00:43:24 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/search/by-number?cno=15
+2025-06-26 00:43:24 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/search/by-number?cno=15
+2025-06-26 00:43:24 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/search/by-number?cno=15
+2025-06-26 00:43:27 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/charges/topay?customerId=15
+2025-06-26 00:43:27 [http-nio-8081-exec-7] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay?customerId=15
+2025-06-26 00:43:27 [http-nio-8081-exec-7] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay?customerId=15
+2025-06-26 00:43:30 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/report/ledger?customerId=15
+2025-06-26 00:43:30 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/report/ledger?customerId=15
+2025-06-26 00:43:30 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/report/ledger?customerId=15
+2025-06-26 00:43:36 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/charges/bill?receiptId=25&customerId=15
+2025-06-26 00:43:36 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/bill?receiptId=25&customerId=15
+2025-06-26 00:43:36 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/bill?receiptId=25&customerId=15
+2025-06-26 00:43:37 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Securing GET /uploads/Shree Baijanath Gramin Bidhhut Sahakari Sanstha AK22_photo.svg
+2025-06-26 00:43:37 [http-nio-8081-exec-6] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:43:37 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Secured GET /uploads/Shree Baijanath Gramin Bidhhut Sahakari Sanstha AK22_photo.svg
+2025-06-26 00:43:56 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/report/general-report?startDate=2025-06-15&endDate=2025-07-16
+2025-06-26 00:43:56 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/report/general-report?startDate=2025-06-15&endDate=2025-07-16
+2025-06-26 00:43:56 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/report/general-report?startDate=2025-06-15&endDate=2025-07-16
+2025-06-26 00:59:07 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/search/by-number?cno=1
+2025-06-26 00:59:07 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/search/by-number?cno=1
+2025-06-26 00:59:07 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/search/by-number?cno=1
+2025-06-26 00:59:07 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/search/by-number?cno=15
+2025-06-26 00:59:07 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/search/by-number?cno=15
+2025-06-26 00:59:07 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/search/by-number?cno=15
+2025-06-26 00:59:09 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/billing/setup-charges
+2025-06-26 00:59:09 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/billing/setup-charges
+2025-06-26 00:59:09 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/billing/setup-charges
+2025-06-26 00:59:09 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/billing/setup-subcharges
+2025-06-26 00:59:09 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/billing/setup-subcharges
+2025-06-26 00:59:09 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/billing/setup-subcharges
+2025-06-26 00:59:24 [http-nio-8081-exec-7] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/charges/administrative/batch?customerId=15
+2025-06-26 00:59:24 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/charges/administrative/batch?customerId=15
+2025-06-26 00:59:24 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/charges/administrative/batch?customerId=15
+2025-06-26 00:59:35 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:59:35 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:59:35 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 00:59:39 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:59:39 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:59:39 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 00:59:39 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 00:59:39 [http-nio-8081-exec-1] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 15, amount: 10
+2025-06-26 00:59:39 [http-nio-8081-exec-1] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 15, transactionAmount: 10
+2025-06-26 00:59:41 [http-nio-8081-exec-1] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 15
+2025-06-26 01:00:03 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 01:00:03 [http-nio-8081-exec-6] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:00:03 [http-nio-8081-exec-6] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 01:00:05 [http-nio-8081-exec-9] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 01:00:05 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 01:00:05 [http-nio-8081-exec-5] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:00:05 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=10&customerId=15&tenant=tenant1
+2025-06-26 01:00:05 [http-nio-8081-exec-5] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 15, amount: 10
+2025-06-26 01:00:05 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 15, transactionAmount: 10
+2025-06-26 01:00:05 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 15
+2025-06-26 01:00:20 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/transaction-report/single?requestId=2506260034484598YLN&tenant=tenant1
+2025-06-26 01:00:20 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/transaction-report/single?requestId=2506260034484598YLN&tenant=tenant1
+2025-06-26 01:00:20 [http-nio-8081-exec-10] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:00:20 [http-nio-8081-exec-10] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/transaction-report/single?requestId=2506260034484598YLN&tenant=tenant1
+2025-06-26 01:00:41 [http-nio-8081-exec-8] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/transaction-report/single?requestId=2506260034484598YLN&tenant=tenant1
+2025-06-26 01:00:41 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/transaction-report/single?requestId=2506260034484598YLN&tenant=tenant1
+2025-06-26 01:00:41 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:00:41 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/transaction-report/single?requestId=2506260034484598YLN&tenant=tenant1
+2025-06-26 01:00:56 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 01:00:56 [http-nio-8081-exec-4] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:00:56 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 01:05:35 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2025-06-26 01:05:35 [tomcat-shutdown] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Graceful shutdown complete
+2025-06-26 01:05:35 [SpringApplicationShutdownHook] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 01:11:44 [main] INFO  c.p.B.BijuliWorkspaceApplication - Starting BijuliWorkspaceApplication using Java 24.0.1 with PID 22788 (D:\Bijuli-Workspace\target\classes started by HP in D:\Bijuli-Workspace)
+2025-06-26 01:11:44 [main] DEBUG c.p.B.BijuliWorkspaceApplication - Running with Spring Boot v3.4.3, Spring v6.2.3
+2025-06-26 01:11:44 [main] INFO  c.p.B.BijuliWorkspaceApplication - No active profile set, falling back to 1 default profile: "default"
+2025-06-26 01:11:44 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2025-06-26 01:11:45 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 143 ms. Found 19 JPA repository interfaces.
+2025-06-26 01:11:45 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8081 (http)
+2025-06-26 01:11:45 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2025-06-26 01:11:45 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.36]
+2025-06-26 01:11:45 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
+2025-06-26 01:11:45 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1328 ms
+2025-06-26 01:11:45 [main] DEBUG c.p.B.config.JwtAuthenticationFilter - Filter 'jwtAuthenticationFilter' configured for use
+2025-06-26 01:11:45 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-06-26 01:11:45 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
+2025-06-26 01:11:46 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2025-06-26 01:11:46 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2025-06-26 01:11:46 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-06-26 01:11:46 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@55f4887d']
+	Database driver: undefined/unknown
+	Database version: 16.2
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2025-06-26 01:11:47 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-06-26 01:11:48 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 01:11:48 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
+2025-06-26 01:11:50 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2025-06-26 01:11:50 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
+
+Using generated security password: 89d9208c-575e-4b14-9272-492cd9acc330
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2025-06-26 01:11:50 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2025-06-26 01:11:50 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
+2025-06-26 01:11:50 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
+2025-06-26 01:11:50 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8081 (http) with context path '/'
+2025-06-26 01:11:50 [main] INFO  c.p.B.BijuliWorkspaceApplication - Started BijuliWorkspaceApplication in 6.551 seconds (process running for 6.785)
+2025-06-26 01:12:15 [http-nio-8081-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-06-26 01:12:15 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2025-06-26 01:12:15 [http-nio-8081-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 1 ms
+2025-06-26 01:12:15 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Securing GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 01:12:15 [http-nio-8081-exec-1] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:12:15 [http-nio-8081-exec-1] DEBUG o.s.security.web.FilterChainProxy - Secured GET /api/charges/topay-online?customerId=15&tenant=tenant1
+2025-06-26 01:12:16 [http-nio-8081-exec-4] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/generate-qr?transactionAmount=0&customerId=15&tenant=tenant1
+2025-06-26 01:12:16 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=0&customerId=15&tenant=tenant1
+2025-06-26 01:12:16 [http-nio-8081-exec-5] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:12:16 [http-nio-8081-exec-5] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/generate-qr?transactionAmount=0&customerId=15&tenant=tenant1
+2025-06-26 01:12:16 [http-nio-8081-exec-5] INFO  c.p.B.controller.NepalPayController - Received request to generate QR for customerId: 15, amount: 0
+2025-06-26 01:12:16 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Generating new QR for customerId: 15, transactionAmount: 0
+2025-06-26 01:12:19 [http-nio-8081-exec-5] INFO  c.p.B.service.NepalPayService - Successfully saved QR for customer: 15
+2025-06-26 01:12:19 [http-nio-8081-exec-2] DEBUG o.s.security.web.FilterChainProxy - Securing OPTIONS /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484637DAT&tenant=tenant1
+2025-06-26 01:12:19 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Securing POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484637DAT&tenant=tenant1
+2025-06-26 01:12:19 [http-nio-8081-exec-3] DEBUG o.s.s.w.a.AnonymousAuthenticationFilter - Set SecurityContextHolder to anonymous SecurityContext
+2025-06-26 01:12:19 [http-nio-8081-exec-3] DEBUG o.s.security.web.FilterChainProxy - Secured POST /api/onlinepay/nepalpay/checkstatus-ws?requestId=2506260034484637DAT&tenant=tenant1
+2025-06-26 01:12:49 [SpringApplicationShutdownHook] INFO  o.s.b.w.e.tomcat.GracefulShutdown - Commencing graceful shutdown. Waiting for active requests to complete
+2025-06-26 01:13:20 [main] INFO  c.p.B.BijuliWorkspaceApplicationTests - Starting BijuliWorkspaceApplicationTests using Java 24.0.1 with PID 18608 (started by HP in D:\Bijuli-Workspace)
+2025-06-26 01:13:20 [main] DEBUG c.p.B.BijuliWorkspaceApplicationTests - Running with Spring Boot v3.4.3, Spring v6.2.3
+2025-06-26 01:13:20 [main] INFO  c.p.B.BijuliWorkspaceApplicationTests - No active profile set, falling back to 1 default profile: "default"
+2025-06-26 01:13:21 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2025-06-26 01:13:21 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 98 ms. Found 19 JPA repository interfaces.
+2025-06-26 01:13:21 [main] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-06-26 01:13:21 [main] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.8.Final
+2025-06-26 01:13:21 [main] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2025-06-26 01:13:22 [main] INFO  o.s.o.j.p.SpringPersistenceUnitInfo - No LoadTimeWeaver setup: ignoring JPA class transformer
+2025-06-26 01:13:22 [main] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-06-26 01:13:22 [main] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'com.psi.Bijuli_Workspace.tenant.MultiTenantDataSource@4c82b5df']
+	Database driver: undefined/unknown
+	Database version: 16.2
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2025-06-26 01:13:23 [main] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-06-26 01:13:24 [main] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Initialized JPA EntityManagerFactory for persistence unit 'default'
+2025-06-26 01:13:24 [main] INFO  o.s.d.j.r.query.QueryEnhancerFactory - Hibernate is in classpath; If applicable, HQL parser will be used.
+2025-06-26 01:13:26 [main] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2025-06-26 01:13:27 [main] WARN  o.s.b.a.s.s.UserDetailsServiceAutoConfiguration - 
+
+Using generated security password: a3703bd0-7bf9-4c51-b630-b6a683d81b52
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2025-06-26 01:13:27 [main] INFO  o.s.s.c.a.a.c.InitializeUserDetailsBeanManagerConfigurer$InitializeUserDetailsManagerConfigurer - Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2025-06-26 01:13:27 [main] DEBUG o.s.s.web.DefaultSecurityFilterChain - Will secure any request with filters: DisableEncodeUrlFilter, WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter, HeaderWriterFilter, CorsFilter, LogoutFilter, JwtAuthenticationFilter, RequestCacheAwareFilter, SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter, SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter
+2025-06-26 01:13:27 [main] INFO  o.s.v.b.OptionalValidatorFactoryBean - Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
+2025-06-26 01:13:27 [main] INFO  c.p.B.BijuliWorkspaceApplicationTests - Started BijuliWorkspaceApplicationTests in 7.692 seconds (process running for 8.462)
+2025-06-26 01:13:28 [SpringApplicationShutdownHook] INFO  o.s.o.j.LocalContainerEntityManagerFactoryBean - Closing JPA EntityManagerFactory for persistence unit 'default'

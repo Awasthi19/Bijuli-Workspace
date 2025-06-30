@@ -10,6 +10,7 @@ public class NepalPayConfigurationProperties {
     private Api api = new Api();
     private Merchant merchant = new Merchant();
     private QrToken qrToken = new QrToken();
+    private WebSocket webSocket = new WebSocket();
 
     // Getters and setters
     public Api getApi() {
@@ -34,6 +35,14 @@ public class NepalPayConfigurationProperties {
 
     public void setQrToken(QrToken qrToken) {
         this.qrToken = qrToken;
+    }
+
+    public WebSocket getWebSocket() {
+        return webSocket;
+    }
+
+    public void setWebSocket(WebSocket webSocket) {
+        this.webSocket = webSocket;
     }
 
     public static class Api {
@@ -200,7 +209,7 @@ public class NepalPayConfigurationProperties {
         private int merchantCategoryCode;
         private int transactionCurrency;
         private String convenienceFee;
-        private String referenceLabel;
+        private String userName;
 
         public int getMerchantCategoryCode() {
             return merchantCategoryCode;
@@ -226,12 +235,44 @@ public class NepalPayConfigurationProperties {
             this.convenienceFee = convenienceFee;
         }
 
-        public String getReferenceLabel() {
-            return referenceLabel;
+        public String getUserName() {
+            return userName;
         }
 
-        public void setReferenceLabel(String referenceLabel) {
-            this.referenceLabel = referenceLabel;
+        public void setUserName(String userName) {
+            this.userName = userName;
         }
     }
+
+    public static class WebSocket {
+        private String connectionTimeout;
+        private String userName;
+        private String encryptedApiToken;
+
+        public String getConnectionTimeout() {
+            return connectionTimeout;
+        }
+
+        public void setConnectionTimeout(String connectionTimeout) {
+            this.connectionTimeout = connectionTimeout;
+        }
+
+        public String getUserName() {
+            return userName;
+        }
+
+        public void setUserName(String userName) {
+            this.userName = userName;
+        }
+
+        public String getEncryptedApiToken() {
+            return encryptedApiToken;
+        }
+
+        public void setEncryptedApiToken(String encryptedApiToken) {
+            this.encryptedApiToken = encryptedApiToken;
+        }
+
+    }
+
 }

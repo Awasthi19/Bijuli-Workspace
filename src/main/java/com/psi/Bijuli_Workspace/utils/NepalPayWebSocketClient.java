@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 
 import jakarta.websocket.ClientEndpoint;
 import jakarta.websocket.CloseReason;
@@ -23,17 +24,19 @@ public class NepalPayWebSocketClient {
     private final AtomicReference<JsonNode> response;
     private final AtomicReference<String> error;
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final NepalPayConfigurationProperties nepalPayConfig;
 
     private final String requestId;
 
     public NepalPayWebSocketClient(CountDownLatch latch,
             AtomicReference<JsonNode> response,
             AtomicReference<String> error,
-            String requestId) {
+            String requestId, NepalPayConfigurationProperties nepalPayConfig) {
         this.latch = latch;
         this.response = response;
         this.error = error;
         this.requestId = requestId;
+        this.nepalPayConfig = nepalPayConfig;
     }
 
     @OnOpen
@@ -42,7 +45,7 @@ public class NepalPayWebSocketClient {
             System.out.println("✅ Connection opened");
 
             // CONNECT frame
-            String connectFrame = "CONNECT\naccept-version:1.2\nhost:devws.nepalpay.com.np\n\n\0";
+            String connectFrame = "CONNECT\naccept-version:1.2\nhost:ws.nepalpay.com.np\n\n\0";
             session.getBasicRemote().sendText(connectFrame);
             System.out.println("🔗 CONNECT frame sent");
 
@@ -55,9 +58,9 @@ public class NepalPayWebSocketClient {
 
             Thread.sleep(1000);
 
-            String merchantId = "Terminal1";
-            String userName = "primesoftnqr";
-            String apiToken = "bpBIQNEoCPaByTSNpLp8Atg6ci5NP4FFaGGQh0Z0KTKyW7p+GWLtI9XQXy25fsdMEVxJmsZnNMgO92+Gbc3rHdv6yvmN30fUQ9/iO1FnJ35owUGBjA3evBfR/vRy+eW0Swdap4klZd2fpdsqZzs5tHOQJTqcLHKVE4nyPjoTQMByOLWLpnLS4hsfuOOE0P7MogyTK4k0BoThujLLDx5UWSRNe+yOyiWs8tT7nWxGo55unJnt3kcEVJOPQI7qvfAWj04Hdn6m6Zj6kOQEHBf/rm4FurqVY/CujUE0mu4ey3bx/JigHbmbz/6NrGcRWf8CoOVLxFEdYnQUzoRO2hq1eg==";
+            String merchantId = nepalPayConfig.getMerchant().getTerminalLabel();
+            String userName = nepalPayConfig.getWebSocket().getUserName();
+            String apiToken = nepalPayConfig.getWebSocket().getEncryptedApiToken();
 
             // Payload
             Map<String, String> payload = new HashMap<>();
@@ -65,6 +68,8 @@ public class NepalPayWebSocketClient {
             payload.put("request_id", requestId);
             payload.put("username", userName);
             payload.put("api_token", apiToken);
+
+            System.out.println("📦 Payload: " + merchantId + ", " + requestId + ", " + userName + ", " + apiToken);
 
             String payloadJson = objectMapper.writeValueAsString(payload);
 

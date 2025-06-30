@@ -11,5 +11,6 @@ import com.psi.Bijuli_Workspace.model.CustomerQR;
 public interface CustomerQRRepository extends JpaRepository<CustomerQR, Long> {
     Optional<CustomerQR> findByCustomerIdAndCreatedDate(Long customerId, LocalDate createdDate);
     Optional<CustomerQR> findByValidationTraceId(String validationTraceId);
-    List<CustomerQR> findAllByStatus(String status);
+    Optional<CustomerQR> findByValidationTraceIdAndStatus(String validationTraceId, CustomerQR.QRStatus status);
+    List<CustomerQR> findAllByStatus(CustomerQR.QRStatus status);
 }

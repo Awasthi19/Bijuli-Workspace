@@ -59,7 +59,7 @@ public class CustomerQRScheduler {
     }
 
     private void validateAndCleanPaymentsForCurrentTenant(String tenantId) {
-        List<CustomerQR> unpaidList = customerQRRepository.findAllByStatus("UNPAID");
+        List<CustomerQR> unpaidList = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
         System.out.println("📋 Found " + unpaidList.size() + " unpaid QRs for tenant: " + tenantId);
 
         for (CustomerQR qr : unpaidList) {
@@ -76,7 +76,7 @@ public class CustomerQRScheduler {
                         .body(TransactionReportResponseDto.class);
 
                 if (response != null && "SUCCESS".equalsIgnoreCase(response.getResponseStatus())) {
-                    qr.setStatus("PAID");
+                    qr.setStatus(CustomerQR.QRStatus.PAID);
                     customerQRRepository.save(qr);
 
                     paymentService.processPayment(

@@ -3,6 +3,7 @@ package com.psi.Bijuli_Workspace.controller;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeQueryDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeTransactionRequestDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.GenerateQrResponse;
@@ -47,11 +49,14 @@ public class NepalPayController {
 
     private final NepalPayService nepalPayService;
 
+    private final NepalPayConfigurationProperties nepalPayConfig;
+
     public NepalPayController(RestClient restClient, CustomerQRRepository customerQRRepository,
-            NepalPayService nepalPayService) {
+            NepalPayService nepalPayService, NepalPayConfigurationProperties nepalPayConfig) {
         this.restClient = restClient;
         this.customerQRRepository = customerQRRepository;
         this.nepalPayService = nepalPayService;
+        this.nepalPayConfig = nepalPayConfig;
     }
 
     private static final String REPORT_API_ENDPOINT = "/nQR/v1/merchanttxnreport";
@@ -96,13 +101,14 @@ public class NepalPayController {
             AtomicReference<String> error = new AtomicReference<>();
 
             NepalPayWebSocketClient client = new NepalPayWebSocketClient(
-                    latch, response, error, requestId);
+                    latch, response, error, requestId, nepalPayConfig);
 
-            URI serverEndpointURI = new URI("wss://devws.nepalpay.com.np/nqrws");
+            URI serverEndpointURI = new URI("wss://ws.nepalpay.com.np/nqrws");
             Session session = container.connectToServer(client, serverEndpointURI);
 
             // Wait for up to 3 minutes to receive the expected status
-            boolean responseReceived = latch.await(3, TimeUnit.MINUTES);
+            boolean responseReceived = latch.await(Long.parseLong(nepalPayConfig.getWebSocket().getConnectionTimeout()),
+                    TimeUnit.MINUTES);
 
             if (session.isOpen()) {
                 System.out.println("Closing WebSocket session...");
@@ -123,7 +129,7 @@ public class NepalPayController {
             JsonNode jsonResponse = response.get();
 
             if (jsonResponse != null && "COMPLETED".equalsIgnoreCase(jsonResponse.get("status").asText())) {
-                handleSuccessfulTransaction(jsonResponse.get("request_id").asText(), tenant);
+                handleSuccessfulTransaction(requestId, tenant);
             }
 
             if (response.get() != null) {
@@ -146,8 +152,8 @@ public class NepalPayController {
 
         SingleTransactionQueryDto queryDto = new SingleTransactionQueryDto();
         queryDto.setValidationTraceId(requestId);
-        queryDto.setMerchantId("2501ELFDRY2");
-        queryDto.setAcquirerId("00002501");
+        queryDto.setMerchantId(nepalPayConfig.getMerchant().getMerchantId());
+        queryDto.setAcquirerId(nepalPayConfig.getMerchant().getAcquirerId());
 
         TransactionReportResponseDto response = restClient.post()
                 .uri(REPORT_API_ENDPOINT)
@@ -155,7 +161,8 @@ public class NepalPayController {
                 .retrieve()
                 .body(TransactionReportResponseDto.class);
 
-        if (response != null && response.getResponseStatus().equalsIgnoreCase("SUCCESS")) {
+        if (response != null && response.getResponseStatus() != null
+                && response.getResponseStatus().equalsIgnoreCase("SUCCESS")) {
             handleSuccessfulTransaction(requestId, tenant);
         }
 
@@ -166,11 +173,16 @@ public class NepalPayController {
         try {
             TenantContext.setTenant(tenant);
 
-            CustomerQR customerQR = customerQRRepository.findByValidationTraceId(validationTraceId)
-                    .orElseThrow(
-                            () -> new RuntimeException("No QR found with validationTraceId: " + validationTraceId));
+            Optional<CustomerQR> optionalCustomerQR = customerQRRepository
+                    .findByValidationTraceIdAndStatus(validationTraceId, CustomerQR.QRStatus.UNPAID);
 
-            customerQR.setStatus("PAID");
+            if (optionalCustomerQR.isEmpty()) {
+                // Already processed or not found, do nothing
+                return;
+            }
+
+            CustomerQR customerQR = optionalCustomerQR.get();
+            customerQR.setStatus(CustomerQR.QRStatus.PAID);
             customerQRRepository.save(customerQR);
 
             paymentService.processPayment(
@@ -190,8 +202,8 @@ public class NepalPayController {
         DateRangeQueryDto queryDto = new DateRangeQueryDto();
         queryDto.setFromDate(requestDto.getFromDate());
         queryDto.setToDate(requestDto.getToDate());
-        queryDto.setMerchantId("2501ELFDRY2");
-        queryDto.setAcquirerId("00002501");
+        queryDto.setMerchantId(nepalPayConfig.getMerchant().getMerchantId());
+        queryDto.setAcquirerId(nepalPayConfig.getMerchant().getAcquirerId());
 
         TransactionReportResponseDto response = restClient.post()
                 .uri(REPORT_API_ENDPOINT)

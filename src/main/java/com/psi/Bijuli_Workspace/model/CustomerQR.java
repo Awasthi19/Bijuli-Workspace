@@ -3,6 +3,8 @@ package com.psi.Bijuli_Workspace.model;
 import java.time.LocalDate;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -11,16 +13,22 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "customer_qr")
 public class CustomerQR {
+    public enum QRStatus {
+        PAID,
+        UNPAID
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     private Long customerId;
-    private String qrString;
     private String validationTraceId;
     private Integer amount;
     private LocalDate createdDate;
-    private String status; // e.g., "PAID", "UNPAID"
+
+    @Enumerated(EnumType.STRING)
+    private QRStatus status;
 
     // Getters and Setters
     public Long getId() {
@@ -37,14 +45,6 @@ public class CustomerQR {
 
     public void setCustomerId(Long customerId) {
         this.customerId = customerId;
-    }
-
-    public String getQrString() {
-        return qrString;
-    }
-
-    public void setQrString(String qrString) {
-        this.qrString = qrString;
     }
 
     public String getValidationTraceId() {
@@ -71,22 +71,14 @@ public class CustomerQR {
         this.createdDate = createdDate;
     }
 
-    public String getStatus() {
+    public QRStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(QRStatus status) {
         this.status = status;
     }
 }
 
-// CREATE TABLE tenant2.customer_qr (
-// id SERIAL PRIMARY KEY,
-// customer_id BIGINT NOT NULL,
-// qr_string TEXT,
-// validation_trace_id TEXT,
-// amount INTEGER,
-// created_date DATE,
-// status VARCHAR(20)
-// );
+
 

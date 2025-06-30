@@ -14,13 +14,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeQueryDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeTransactionRequestDto;
@@ -48,7 +46,6 @@ public class NepalPayService {
     private final QrTokenService qrTokenService;
     private final PaymentService paymentService;
 
-    @Autowired
     public NepalPayService(RestClient restClient, 
                           CustomerQRRepository customerQRRepository,
                           NepalPayConfigurationProperties nepalPayConfig,
@@ -76,9 +73,6 @@ public class NepalPayService {
 
             String token = generateQrToken(formattedAmount);
             body.put("token", token);
-
-            logger.debug("Generated token: {}", token);
-            logRequestBody(body);
 
             Map<String, Object> responseBody = sendQrGenerationRequest(body);
             GenerateQrResponse response = buildQrResponse(responseBody);
@@ -112,9 +106,9 @@ public class NepalPayService {
             AtomicReference<String> error = new AtomicReference<>();
 
             NepalPayWebSocketClient client = new NepalPayWebSocketClient(
-                    latch, response, error, requestId);
+                    latch, response, error, requestId, nepalPayConfig);
 
-            URI serverEndpointURI = new URI("wss://devws.nepalpay.com.np/nqrws");
+            URI serverEndpointURI = new URI("wss://ws.nepalpay.com.np/nqrws");
             Session session = container.connectToServer(client, serverEndpointURI);
 
             // Wait for up to 3 minutes to receive the expected status
@@ -212,7 +206,7 @@ public class NepalPayService {
                     nepalPayConfig.getQrToken().getTransactionCurrency(),
                     formattedAmount,
                     nepalPayConfig.getQrToken().getConvenienceFee(),
-                    nepalPayConfig.getQrToken().getReferenceLabel());
+                    nepalPayConfig.getQrToken().getUserName());
         } catch (Exception e) {
             logger.error("Failed to generate QR token: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to generate QR token: " + e.getMessage(), e);
@@ -244,15 +238,6 @@ public class NepalPayService {
         body.put("loyaltyNumber", null);
 
         return body;
-    }
-
-    private void logRequestBody(Map<String, Object> body) {
-        try {
-            ObjectMapper mapper = new ObjectMapper();
-            logger.debug("Sending JSON: {}", mapper.writeValueAsString(body));
-        } catch (Exception e) {
-            logger.warn("Failed to log request body: {}", e.getMessage());
-        }
     }
 
     private Map<String, Object> sendQrGenerationRequest(Map<String, Object> body) {
@@ -294,11 +279,10 @@ public class NepalPayService {
 
             CustomerQR newQR = new CustomerQR();
             newQR.setCustomerId(customerId);
-            newQR.setQrString(responseData.get("qrString"));
             newQR.setValidationTraceId(responseData.get("validationTraceId"));
             newQR.setAmount(Integer.valueOf(transactionAmount));
             newQR.setCreatedDate(today);
-            newQR.setStatus("UNPAID");
+            newQR.setStatus(CustomerQR.QRStatus.UNPAID);
 
             customerQRRepository.save(newQR);
             logger.info("Successfully saved QR for customer: {}", customerId);
@@ -332,7 +316,7 @@ public class NepalPayService {
                     .orElseThrow(
                             () -> new RuntimeException("No QR found with validationTraceId: " + validationTraceId));
 
-            customerQR.setStatus("PAID");
+            customerQR.setStatus(CustomerQR.QRStatus.PAID);
             customerQRRepository.save(customerQR);
 
             paymentService.processPayment(
