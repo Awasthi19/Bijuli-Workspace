@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -11,7 +12,9 @@ import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
 
+import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.dto.BillDTO;
 import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
@@ -22,12 +25,14 @@ import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Customer;
+import com.psi.Bijuli_Workspace.model.CustomerQR;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
+import com.psi.Bijuli_Workspace.repository.CustomerQRRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.ReceiptNumberRepository;
@@ -35,6 +40,7 @@ import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
+import com.psi.Bijuli_Workspace.utils.NepalPayReportUtil;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 
 @Service
@@ -57,6 +63,15 @@ public class PaymentService {
 
     @Autowired
     private LedgerUtils ledgerUtils;
+
+    @Autowired
+    private CustomerQRRepository customerQRRepository;
+
+    @Autowired
+    private NepalPayConfigurationProperties nepalPayConfig;
+
+    @Autowired
+    private RestClient restClient;
 
     @Autowired
     private NumberGenerator receiptGenerator;
@@ -293,8 +308,18 @@ public class PaymentService {
      * Fetch a list of unpaid charges with unpaid amount and dynamic penalty amounts
      * for a customer.
      */
-    public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long customerId) {
-        System.out.println("Customer ID being sent:" + customerId);
+    public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long customerId, String tenant) {
+        
+        List<CustomerQR> listofcustomerqr = customerQRRepository
+                .findByCustomerIdAndStatus(customerId, CustomerQR.QRStatus.UNPAID);
+
+        if (listofcustomerqr == null) {
+            listofcustomerqr = Collections.emptyList();
+        }
+
+        for (CustomerQR customerQR : listofcustomerqr) {
+            NepalPayReportUtil.getSingleTransactionReport(customerQR.getValidationTraceId(), tenant, restClient, nepalPayConfig, customerQRRepository, this);
+        }
 
         Customer customer = getCustomer(customerId);
 

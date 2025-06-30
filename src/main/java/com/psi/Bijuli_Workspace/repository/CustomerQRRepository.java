@@ -12,5 +12,6 @@ public interface CustomerQRRepository extends JpaRepository<CustomerQR, Long> {
     Optional<CustomerQR> findByCustomerIdAndCreatedDate(Long customerId, LocalDate createdDate);
     Optional<CustomerQR> findByValidationTraceId(String validationTraceId);
     Optional<CustomerQR> findByValidationTraceIdAndStatus(String validationTraceId, CustomerQR.QRStatus status);
+    List<CustomerQR> findByCustomerIdAndStatus(Long customerId, CustomerQR.QRStatus status);
     List<CustomerQR> findAllByStatus(CustomerQR.QRStatus status);
 }

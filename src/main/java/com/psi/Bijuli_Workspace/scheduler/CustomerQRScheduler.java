@@ -8,6 +8,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.dto.nepalpay.SingleTransactionQueryDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.TransactionReportResponseDto;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
@@ -21,6 +22,7 @@ public class CustomerQRScheduler {
     private final CustomerQRRepository customerQRRepository;
     private final PaymentService paymentService;
     private final RestClient restClient;
+    private final NepalPayConfigurationProperties nepalPayConfig;
 
     private static final String REPORT_API_ENDPOINT = "/nQR/v1/merchanttxnreport";
     private final List<String> tenantIds = Arrays.asList("tenant1");
@@ -28,10 +30,12 @@ public class CustomerQRScheduler {
     // Manual constructor
     public CustomerQRScheduler(CustomerQRRepository customerQRRepository,
                                PaymentService paymentService,
-                               RestClient restClient) {
+                               RestClient restClient,
+                               NepalPayConfigurationProperties nepalPayConfig) {
         this.customerQRRepository = customerQRRepository;
         this.paymentService = paymentService;
         this.restClient = restClient;
+        this.nepalPayConfig = nepalPayConfig;
     }
 
     // Runs at midnight
@@ -43,7 +47,6 @@ public class CustomerQRScheduler {
             try {
                 // Set the tenant context
                 TenantContext.setTenant(tenantId);
-                System.out.println("🏢 Processing tenant: " + tenantId);
 
                 validateAndCleanPaymentsForCurrentTenant(tenantId);
 
@@ -54,20 +57,17 @@ public class CustomerQRScheduler {
                 TenantContext.clear();
             }
         });
-
-        System.out.println("✅ All tenants processed!");
     }
 
     private void validateAndCleanPaymentsForCurrentTenant(String tenantId) {
         List<CustomerQR> unpaidList = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
-        System.out.println("📋 Found " + unpaidList.size() + " unpaid QRs for tenant: " + tenantId);
 
         for (CustomerQR qr : unpaidList) {
             try {
                 SingleTransactionQueryDto queryDto = new SingleTransactionQueryDto();
                 queryDto.setValidationTraceId(qr.getValidationTraceId());
-                queryDto.setMerchantId("2501ELFDRY2");
-                queryDto.setAcquirerId("00002501");
+                queryDto.setMerchantId(nepalPayConfig.getMerchant().getMerchantId());
+                queryDto.setAcquirerId(nepalPayConfig.getMerchant().getAcquirerId());
 
                 TransactionReportResponseDto response = restClient.post()
                         .uri(REPORT_API_ENDPOINT)
@@ -87,17 +87,12 @@ public class CustomerQRScheduler {
                     );
 
                     System.out.println("✅ Payment processed for QR: " + qr.getValidationTraceId() + " (Tenant: " + tenantId + ")");
-                } else {
-                    System.out.println("❌ Not paid: " + qr.getValidationTraceId() + " (Tenant: " + tenantId + ")");
-                }
+                } 
             } catch (Exception e) {
                 System.err.println("🚨 Error validating QR: " + qr.getValidationTraceId() + 
                                  " for tenant " + tenantId + " — " + e.getMessage());
             }
         }
-
-        System.out.println("🧹 Wiping all CustomerQR entries from DB for tenant: " + tenantId);
         customerQRRepository.deleteAll();
-        System.out.println("✅ Cleanup complete for tenant: " + tenantId);
     }
 }

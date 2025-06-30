@@ -130,7 +130,7 @@ public class ChargeController {
             // Set the tenant context
             TenantContext.setTenant(tenant);
 
-            PaymentDetailsForOnlinePayment paymentDetail = paymentService.getPaymentDetailsForOnlinePayment(customerId);
+            PaymentDetailsForOnlinePayment paymentDetail = paymentService.getPaymentDetailsForOnlinePayment(customerId, tenant);
             return ResponseEntity.ok(paymentDetail);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
