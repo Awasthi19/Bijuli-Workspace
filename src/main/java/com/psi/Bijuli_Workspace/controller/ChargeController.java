@@ -21,6 +21,7 @@ import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
+import com.psi.Bijuli_Workspace.dto.WalletPaymentRequest;
 import com.psi.Bijuli_Workspace.service.ChargeService;
 import com.psi.Bijuli_Workspace.service.PaymentService;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
@@ -130,12 +131,45 @@ public class ChargeController {
             // Set the tenant context
             TenantContext.setTenant(tenant);
 
-            PaymentDetailsForOnlinePayment paymentDetail = paymentService.getPaymentDetailsForOnlinePayment(customerId, tenant);
+            PaymentDetailsForOnlinePayment paymentDetail = paymentService.getPaymentDetailsForOnlinePayment(customerId,
+                    tenant);
             return ResponseEntity.ok(paymentDetail);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
         } finally {
             TenantContext.clear(); // Clear it in finally
+        }
+    }
+
+    @PostMapping("/pay-online/khalti")
+    public ResponseEntity<?> processWalletPayment(
+            @RequestBody WalletPaymentRequest paymentRequest) {
+
+        // Basic validation
+        if (paymentRequest == null || paymentRequest.getCustomerId() == null ||
+                paymentRequest.getAmount() == null || paymentRequest.getAmount().compareTo(BigDecimal.ZERO) <= 0 ||
+                paymentRequest.getTenant() == null || paymentRequest.getTenant().isEmpty()) {
+            return ResponseEntity.badRequest().body("Invalid input.");
+        }
+
+        try {
+
+            TenantContext.setTenant(paymentRequest.getTenant());
+
+            PaidBillDTO bill = paymentService.processPayment(
+                    paymentRequest.getCustomerId(),
+                    paymentRequest.getAmount(),
+                    "KHALTI",
+                    "Wallet");
+
+            ActivityLogger.log("KHALTI", paymentRequest.getCustomerId(), "Online Payment (Khalti)",
+                    paymentRequest.getAmount().toString());
+
+            return ResponseEntity.ok(bill);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Payment processing failed.");
+        } finally {
+            TenantContext.clear();
         }
     }
 

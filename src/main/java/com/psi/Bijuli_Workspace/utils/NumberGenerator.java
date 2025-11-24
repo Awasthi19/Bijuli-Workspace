@@ -23,8 +23,8 @@ public class NumberGenerator {
      * where XXXX is a sequential number starting from 0001
      */
     public String generateCustomerNumber() {
-        Long latestId = customerRepository.findMaxId();
-        int nextId = (latestId != null) ? latestId.intValue() + 1 : 1;
+        String latestNo = customerRepository.findLatestCustomerNo();
+        int nextId = (latestNo != null) ? Integer.parseInt(latestNo.split("-")[1]) + 1 : 1;
         return "C-" + String.format("%04d", nextId);
     }
     

@@ -4,6 +4,8 @@ package com.psi.Bijuli_Workspace.repository;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.psi.Bijuli_Workspace.model.Charge;
@@ -11,4 +13,17 @@ import com.psi.Bijuli_Workspace.model.Charge;
 @Repository
 public interface ChargeRepository extends JpaRepository<Charge, Long> {
     List<Charge> findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(Long customerId);
+
+    /**
+     * Batch fetch unpaid charges for multiple customers
+     * Use JOIN FETCH to avoid lazy loading issues
+     */
+    @Query("SELECT c FROM Charge c " +
+            "LEFT JOIN FETCH c.customer " +
+            "WHERE c.customer.id IN :customerIds " +
+            "AND c.paid = false " +
+            "AND c.cancelled = false " +
+            "ORDER BY c.id ASC")
+    List<Charge> findByCustomerIdInAndPaidFalseAndCancelledFalse(
+            @Param("customerIds") List<Long> customerIds);
 }

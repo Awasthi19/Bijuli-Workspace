@@ -114,4 +114,18 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
 
     Optional<LedgerEntry> findByReceiptNumberAndCreditGreaterThan(ReceiptNumber receiptNumber, BigDecimal value);
 
+    /**
+     * Batch fetch latest ledger balances for multiple customers
+     * Returns: [customerId, balance]
+     */
+    @Query(value = """
+            SELECT DISTINCT ON (le.customer_id)
+                le.customer_id,
+                le.balance
+            FROM ledger_entry le
+            WHERE le.customer_id IN :customerIds
+            ORDER BY le.customer_id, le.date DESC
+            """, nativeQuery = true)
+    List<Object[]> findLatestBalancesByCustomerIds(@Param("customerIds") List<Long> customerIds);
+
 }

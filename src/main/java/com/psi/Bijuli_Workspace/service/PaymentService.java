@@ -308,8 +308,15 @@ public class PaymentService {
      * Fetch a list of unpaid charges with unpaid amount and dynamic penalty amounts
      * for a customer.
      */
-    public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long customerId, String tenant) {
-        
+    public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long searchId, String tenant) {
+
+        Optional<Customer> customerOpt = customerRepository.findByCustomerNoNumeric(searchId);
+
+        Customer customer = customerOpt
+                .orElseThrow(() -> new RuntimeException("Customer not found with customer number: " + searchId));
+
+        Long customerId = customer.getId();
+
         List<CustomerQR> listofcustomerqr = customerQRRepository
                 .findByCustomerIdAndStatus(customerId, CustomerQR.QRStatus.UNPAID);
 
@@ -318,10 +325,9 @@ public class PaymentService {
         }
 
         for (CustomerQR customerQR : listofcustomerqr) {
-            NepalPayReportUtil.getSingleTransactionReport(customerQR.getValidationTraceId(), tenant, restClient, nepalPayConfig, customerQRRepository, this);
+            NepalPayReportUtil.getSingleTransactionReport(customerQR.getValidationTraceId(), tenant, restClient,
+                    nepalPayConfig, customerQRRepository, this);
         }
-
-        Customer customer = getCustomer(customerId);
 
         List<Charge> unpaidCharges = chargeRepository
                 .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);

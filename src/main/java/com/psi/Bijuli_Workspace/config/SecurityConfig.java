@@ -40,6 +40,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll()
                         .requestMatchers("/api/onlinepay/**").permitAll()
                         .requestMatchers("/api/charges/topay-online").permitAll()
+                        .requestMatchers("/api/charges/pay-online/khalti").permitAll()
                         .requestMatchers("/api/test").permitAll()
                         .requestMatchers("/api/pos/**").permitAll()
                         .requestMatchers("/api/charges/meter-reading/batch/**").permitAll()
