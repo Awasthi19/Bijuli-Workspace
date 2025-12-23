@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeQueryDto;
@@ -46,11 +47,11 @@ public class NepalPayService {
     private final QrTokenService qrTokenService;
     private final PaymentService paymentService;
 
-    public NepalPayService(RestClient restClient, 
-                          CustomerQRRepository customerQRRepository,
-                          NepalPayConfigurationProperties nepalPayConfig,
-                          QrTokenService qrTokenService,
-                          PaymentService paymentService) {
+    public NepalPayService(RestClient restClient,
+            CustomerQRRepository customerQRRepository,
+            NepalPayConfigurationProperties nepalPayConfig,
+            QrTokenService qrTokenService,
+            PaymentService paymentService) {
         this.restClient = restClient;
         this.customerQRRepository = customerQRRepository;
         this.nepalPayConfig = nepalPayConfig;
@@ -151,7 +152,7 @@ public class NepalPayService {
     public TransactionReportResponseDto getSingleTransactionReport(String requestId, String tenant) {
         try {
             SingleTransactionQueryDto queryDto = buildSingleTransactionQuery(requestId);
-            
+
             TransactionReportResponseDto response = restClient.post()
                     .uri(REPORT_API_ENDPOINT)
                     .body(queryDto)
@@ -175,13 +176,13 @@ public class NepalPayService {
     public TransactionReportResponseDto getDateRangeTransactionReport(DateRangeTransactionRequestDto requestDto) {
         try {
             DateRangeQueryDto queryDto = buildDateRangeQuery(requestDto);
-            
+
             TransactionReportResponseDto response = restClient.post()
                     .uri(REPORT_API_ENDPOINT)
                     .body(queryDto)
                     .retrieve()
                     .body(TransactionReportResponseDto.class);
-            
+
             return response;
         } catch (Exception e) {
             logger.error("Error getting date range transaction report: {}", e.getMessage(), e);
@@ -273,7 +274,7 @@ public class NepalPayService {
     }
 
     private void saveCustomerQR(Long customerId, Map<String, String> responseData,
-                               String transactionAmount, LocalDate today, String tenant) {
+            String transactionAmount, LocalDate today, String tenant) {
         try {
             TenantContext.setTenant(tenant);
 
@@ -308,7 +309,7 @@ public class NepalPayService {
         return queryDto;
     }
 
-    private void handleSuccessfulTransaction(String validationTraceId, String tenant) {
+    private void handleSuccessfulTransaction(String validationTraceId, String tenant) throws JsonProcessingException {
         try {
             TenantContext.setTenant(tenant);
 
@@ -316,14 +317,25 @@ public class NepalPayService {
                     .orElseThrow(
                             () -> new RuntimeException("No QR found with validationTraceId: " + validationTraceId));
 
+            // If already paid, do nothing (extra safety)
+            if (customerQR.getStatus() == CustomerQR.QRStatus.PAID) {
+                return;
+            }
+
             customerQR.setStatus(CustomerQR.QRStatus.PAID);
             customerQRRepository.save(customerQR);
 
-            paymentService.processPayment(
+            // 🔑 Deterministic idempotency key
+            String idempotencyKey = "NEPALPAY-" + validationTraceId;
+
+            paymentService.processPaymentIdempotent(
+                    idempotencyKey,
+                    "/nepalpay/confirm/" + validationTraceId,
                     customerQR.getCustomerId(),
                     BigDecimal.valueOf(customerQR.getAmount()),
                     "ONLINE",
                     "NEPALPAY");
+
         } finally {
             TenantContext.clear();
         }

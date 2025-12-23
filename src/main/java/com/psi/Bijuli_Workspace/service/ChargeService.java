@@ -6,8 +6,8 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
-import com.psi.Bijuli_Workspace.dto.BillDTO;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 
 @Service
@@ -19,8 +19,8 @@ public class ChargeService {
 
     @Autowired
     public ChargeService(ChargeCreationService chargeCreationService,
-                         PaymentService paymentService,
-                         CancellationService cancellationService) {
+            PaymentService paymentService,
+            CancellationService cancellationService) {
         this.chargeCreationService = chargeCreationService;
         this.paymentService = paymentService;
         this.cancellationService = cancellationService;
@@ -34,7 +34,8 @@ public class ChargeService {
         return chargeCreationService.createAdministrativeCharge(dto, entryBy);
     }
 
-    public List<Long> createBatchAdministrativeCharges(Long customerId, List<AdministrativeChargeDTO> charges, String entryBy) {
+    public List<Long> createBatchAdministrativeCharges(Long customerId, List<AdministrativeChargeDTO> charges,
+            String entryBy) {
         return chargeCreationService.createBatchAdministrativeCharges(customerId, charges, entryBy);
     }
 
@@ -42,18 +43,16 @@ public class ChargeService {
         return chargeCreationService.createMeterReadingChargeBatch(charges);
     }
 
-    public void processPayment(Long customerId, BigDecimal paymentAmount, String paidBy, String paymentMethod) {
-        paymentService.processPayment(customerId, paymentAmount, paidBy,paymentMethod);
-    }
-
-    public BillDTO getBillByReceiptNumber(String receiptNumber) {
-        return paymentService.getBillByReceiptNumber(receiptNumber);
+    public void processPayment(Long customerId, BigDecimal paymentAmount, String paidBy, String paymentMethod)
+            throws JsonProcessingException {
+        paymentService.processPaymentIdempotent(paymentMethod, paymentMethod, customerId, paymentAmount, paidBy,
+                paymentMethod);
     }
 
     public void cancelCharge(Long chargeId, String cancelledBy) {
         cancellationService.cancelCharge(chargeId, cancelledBy);
     }
-    
+
     public void cancelPayment(String receiptNumber, String cancelledBy) {
         cancellationService.cancelPayment(receiptNumber, cancelledBy);
     }

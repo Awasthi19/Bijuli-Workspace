@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import org.springframework.web.client.RestClient;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.dto.nepalpay.SingleTransactionQueryDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.TransactionReportResponseDto;
@@ -26,7 +28,7 @@ public class NepalPayReportUtil {
             RestClient restClient,
             NepalPayConfigurationProperties nepalPayConfig,
             CustomerQRRepository customerQRRepository,
-            PaymentService paymentService) {
+            PaymentService paymentService) throws JsonProcessingException {
 
         SingleTransactionQueryDto queryDto = new SingleTransactionQueryDto();
         queryDto.setValidationTraceId(requestId);
@@ -49,7 +51,7 @@ public class NepalPayReportUtil {
     private static void handleSuccessfulTransaction(
             String validationTraceId,
             CustomerQRRepository customerQRRepository,
-            PaymentService paymentService) {
+            PaymentService paymentService) throws JsonProcessingException {
 
         Optional<CustomerQR> optionalCustomerQR = customerQRRepository
                 .findByValidationTraceIdAndStatus(validationTraceId, CustomerQR.QRStatus.UNPAID);
@@ -62,7 +64,9 @@ public class NepalPayReportUtil {
         customerQR.setStatus(CustomerQR.QRStatus.PAID);
         customerQRRepository.save(customerQR);
 
-        paymentService.processPayment(
+        paymentService.processPaymentIdempotent(
+                "NEPALPAY-" + validationTraceId,
+                "/nepalpay/confirm/" + validationTraceId,
                 customerQR.getCustomerId(),
                 BigDecimal.valueOf(customerQR.getAmount()),
                 "ONLINE",

@@ -14,7 +14,7 @@ import com.psi.Bijuli_Workspace.dto.nepalpay.TransactionReportResponseDto;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
 import com.psi.Bijuli_Workspace.repository.CustomerQRRepository;
 import com.psi.Bijuli_Workspace.service.PaymentService;
-import com.psi.Bijuli_Workspace.tenant.TenantContext; 
+import com.psi.Bijuli_Workspace.tenant.TenantContext;
 
 @Component
 public class CustomerQRScheduler {
@@ -29,9 +29,9 @@ public class CustomerQRScheduler {
 
     // Manual constructor
     public CustomerQRScheduler(CustomerQRRepository customerQRRepository,
-                               PaymentService paymentService,
-                               RestClient restClient,
-                               NepalPayConfigurationProperties nepalPayConfig) {
+            PaymentService paymentService,
+            RestClient restClient,
+            NepalPayConfigurationProperties nepalPayConfig) {
         this.customerQRRepository = customerQRRepository;
         this.paymentService = paymentService;
         this.restClient = restClient;
@@ -76,23 +76,29 @@ public class CustomerQRScheduler {
                         .body(TransactionReportResponseDto.class);
 
                 if (response != null && "SUCCESS".equalsIgnoreCase(response.getResponseStatus())) {
-                    qr.setStatus(CustomerQR.QRStatus.PAID);
-                    customerQRRepository.save(qr);
 
-                    paymentService.processPayment(
+                    String idempotencyKey = "NEPALPAY-" + qr.getValidationTraceId();
+
+                    paymentService.processPaymentIdempotent(
+                            idempotencyKey,
+                            "/scheduler/nepalpay/" + qr.getValidationTraceId(),
                             qr.getCustomerId(),
                             BigDecimal.valueOf(qr.getAmount()),
                             "ONLINE",
-                            "NEPALPAY"
-                    );
+                            "NEPALPAY");
 
-                    System.out.println("✅ Payment processed for QR: " + qr.getValidationTraceId() + " (Tenant: " + tenantId + ")");
-                } 
+                    qr.setStatus(CustomerQR.QRStatus.PAID);
+                    customerQRRepository.save(qr);
+
+                    System.out.println(
+                            "✅ Payment processed for QR: " + qr.getValidationTraceId() + " (Tenant: " + tenantId + ")");
+                }
             } catch (Exception e) {
-                System.err.println("🚨 Error validating QR: " + qr.getValidationTraceId() + 
-                                 " for tenant " + tenantId + " — " + e.getMessage());
+                System.err.println("🚨 Error validating QR: " + qr.getValidationTraceId() +
+                        " for tenant " + tenantId + " — " + e.getMessage());
             }
         }
-        customerQRRepository.deleteAll();
+        customerQRRepository.deleteAllByStatus(CustomerQR.QRStatus.PAID);
+
     }
 }

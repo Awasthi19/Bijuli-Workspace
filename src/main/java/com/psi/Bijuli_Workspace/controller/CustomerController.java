@@ -6,6 +6,9 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -67,27 +70,39 @@ public class CustomerController {
         }
     }
 
+    @GetMapping("/customers")
+    public ResponseEntity<Page<SearchResponseCustomerDetailDTO>> getAllCustomers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<SearchResponseCustomerDetailDTO> customers = customerService.getAllCustomers(pageable);
+
+        return ResponseEntity.ok(customers);
+    }
+
     @GetMapping("/search/by-number")
-    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByNumber(
-            @RequestParam(required = false) String cno) {
-        try {
-            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByID(cno);
-            return ResponseEntity.ok(customers);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
-        }
+    public ResponseEntity<Page<SearchResponseCustomerDetailDTO>> searchCustomersByNumber(
+            @RequestParam(required = false) String cno,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<SearchResponseCustomerDetailDTO> customers = customerService.searchByID(cno, pageable);
+
+        return ResponseEntity.ok(customers);
     }
 
     @GetMapping("/search/by-name")
-    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByName(
-            @RequestParam(required = false) String cname) {
-        try {
-            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByName(cname);
+    public ResponseEntity<Page<SearchResponseCustomerDetailDTO>> searchCustomersByName(
+            @RequestParam(required = false) String cname,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
 
-            return ResponseEntity.ok(customers);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
-        }
+        Pageable pageable = PageRequest.of(page, size);
+        Page<SearchResponseCustomerDetailDTO> customers = customerService.searchByName(cname, pageable);
+
+        return ResponseEntity.ok(customers);
     }
 
     @GetMapping("/search/any/by-number")
@@ -187,7 +202,6 @@ public class CustomerController {
             customerService.UpdateStatus(customerNo, status);
             logger.info("Customer deactivated successfully: {}", customerNo);
 
-            
             ActivityLogger.log(
                     username,
                     null,

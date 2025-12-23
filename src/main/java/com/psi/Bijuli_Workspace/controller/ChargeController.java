@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -143,51 +144,87 @@ public class ChargeController {
 
     @PostMapping("/pay-online/khalti")
     public ResponseEntity<?> processWalletPayment(
-            @RequestBody WalletPaymentRequest paymentRequest) {
+            @RequestBody WalletPaymentRequest paymentRequest,
+            @RequestHeader("X-Idempotency-Key") String idempotencyKey) {
 
-        // Basic validation
-        if (paymentRequest == null || paymentRequest.getCustomerId() == null ||
-                paymentRequest.getAmount() == null || paymentRequest.getAmount().compareTo(BigDecimal.ZERO) <= 0 ||
-                paymentRequest.getTenant() == null || paymentRequest.getTenant().isEmpty()) {
+        if (paymentRequest == null ||
+                paymentRequest.getCustomerId() == null ||
+                paymentRequest.getAmount() == null ||
+                paymentRequest.getAmount().compareTo(BigDecimal.ZERO) <= 0 ||
+                paymentRequest.getTenant() == null ||
+                paymentRequest.getTenant().isEmpty()) {
+
             return ResponseEntity.badRequest().body("Invalid input.");
         }
 
         try {
-
             TenantContext.setTenant(paymentRequest.getTenant());
 
-            PaidBillDTO bill = paymentService.processPayment(
+            PaidBillDTO bill = paymentService.processPaymentIdempotent(
+                    idempotencyKey,
+                    "/api/charges/pay-online/khalti",
                     paymentRequest.getCustomerId(),
                     paymentRequest.getAmount(),
                     "KHALTI",
-                    "Wallet");
+                    "WALLET");
 
-            ActivityLogger.log("KHALTI", paymentRequest.getCustomerId(), "Online Payment (Khalti)",
+            ActivityLogger.log(
+                    "KHALTI",
+                    paymentRequest.getCustomerId(),
+                    "Online Payment (Khalti)",
                     paymentRequest.getAmount().toString());
 
             return ResponseEntity.ok(bill);
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("Payment already in progress");
+
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Payment processing failed.");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Payment processing failed: " + e.getMessage());
+
         } finally {
             TenantContext.clear();
         }
     }
 
     @PostMapping("/pay")
-    public ResponseEntity<PaidBillDTO> processPayment(
+    public ResponseEntity<?> processPayment(
             @RequestParam Long customerId,
             @RequestParam BigDecimal amount,
-            @RequestParam String paymentMethod) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String paidBy = authentication.getName();
+            @RequestParam String paymentMethod,
+            @RequestHeader("X-Idempotency-Key") String idempotencyKey) {
 
-        PaidBillDTO bill = paymentService.processPayment(customerId, amount, paidBy, paymentMethod);
-        ActivityLogger.log(
-                paidBy,
-                customerId,
-                "Payment Received ",
-                amount.toString());
-        return ResponseEntity.ok(bill);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        String username = authentication != null ? authentication.getName() : "system";
+
+        try {
+            PaidBillDTO result = paymentService.processPaymentIdempotent(
+                    idempotencyKey,
+                    "/api/charges/pay",
+                    customerId,
+                    amount,
+                    username,
+                    paymentMethod);
+
+            ActivityLogger.log(username, customerId, "Payment processed", amount.toString());
+
+            return ResponseEntity.ok(result);
+
+        } catch (IllegalStateException e) {
+            // Payment already in progress
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("Payment already in progress");
+
+        } catch (Exception e) {
+            ActivityLogger.log(username, customerId,
+                    "Payment failed: " + e.getMessage(), amount.toString());
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Payment failed: " + e.getMessage());
+        }
     }
 
     @GetMapping("/bill")
@@ -196,6 +233,27 @@ public class ChargeController {
             @RequestParam Long receiptId) {
         PaidBillDTO bill = paymentService.getPaidBillByReceiptId(receiptId, customerId);
         return ResponseEntity.ok(bill);
+    }
+
+    @GetMapping("/public/receipt")
+    public ResponseEntity<PaidBillDTO> getBillByReceiptName(
+            @RequestParam String receiptName,
+            @RequestParam String tenant) {
+
+        if (receiptName == null || receiptName.isEmpty() ||
+                tenant == null || tenant.isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        try {
+            TenantContext.setTenant(tenant);
+
+            PaidBillDTO bill = paymentService.getPaidBillByReceiptName(receiptName);
+            return ResponseEntity.ok(bill);
+
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     @PostMapping("/cancel")

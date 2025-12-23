@@ -10,12 +10,14 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
-import com.psi.Bijuli_Workspace.dto.BillDTO;
 import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
@@ -26,6 +28,7 @@ import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
+import com.psi.Bijuli_Workspace.model.IdempotencyKey;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
@@ -76,8 +79,18 @@ public class PaymentService {
     @Autowired
     private NumberGenerator receiptGenerator;
 
+    @Autowired
+    private IdempotencyService idempotencyService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
     @Transactional
-    public PaidBillDTO processPayment(Long customerId, BigDecimal paymentAmount, String paidBy, String paymentMethod) {
+    protected PaidBillDTO processPaymentInternal(Long customerId, BigDecimal paymentAmount, String paidBy,
+            String paymentMethod) {
+        if (customerId == null) {
+            throw new IllegalArgumentException("Customer ID cannot be null");
+        }
         Customer customer = customerRepository.findById(customerId)
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
 
@@ -175,6 +188,63 @@ public class PaymentService {
         }
 
         return getPaidBillByReceiptId(receiptNumber.getId(), customerId);
+    }
+
+    @Transactional
+    public PaidBillDTO processPaymentIdempotent(
+            String idempotencyKey,
+            String requestPath,
+            Long customerId,
+            BigDecimal amount,
+            String paidBy,
+            String paymentMethod) throws JsonProcessingException {
+
+        // 1️⃣ Check cached response
+        Optional<IdempotencyKey> cached = idempotencyService.getCachedResponse(idempotencyKey);
+
+        if (cached.isPresent() && cached.get().getResponseBody() != null) {
+            try {
+                return objectMapper.readValue(
+                        cached.get().getResponseBody(),
+                        PaidBillDTO.class);
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to parse cached response", e);
+            }
+        }
+
+        // 2️⃣ Claim idempotency key (atomic)
+        boolean claimed = idempotencyService.claimIdempotencyKey(idempotencyKey, requestPath);
+
+        if (!claimed) {
+            throw new IllegalStateException("Payment already in progress");
+        }
+
+        try {
+            // 3️⃣ Execute core business logic
+            PaidBillDTO result = processPaymentInternal(
+                    customerId,
+                    amount,
+                    paidBy,
+                    paymentMethod);
+
+            // 4️⃣ Cache success
+            idempotencyService.saveResponse(
+                    idempotencyKey,
+                    HttpStatus.OK.value(),
+                    objectMapper.writeValueAsString(result));
+
+            return result;
+
+        } catch (Exception e) {
+
+            // 5️⃣ Cache failure too
+            idempotencyService.saveResponse(
+                    idempotencyKey,
+                    HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                    e.getMessage());
+
+            throw e;
+        }
     }
 
     /**
@@ -308,7 +378,8 @@ public class PaymentService {
      * Fetch a list of unpaid charges with unpaid amount and dynamic penalty amounts
      * for a customer.
      */
-    public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long searchId, String tenant) {
+    public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long searchId, String tenant)
+            throws JsonProcessingException {
 
         Optional<Customer> customerOpt = customerRepository.findByCustomerNoNumeric(searchId);
 
@@ -386,48 +457,67 @@ public class PaymentService {
         return result;
     }
 
-    public BillDTO getBillByReceiptNumber(String receiptNumber) {
+    public PaidBillDTO getPaidBillByReceiptName(String receiptNumber) {
+
+        // Fetch receipt by name
         ReceiptNumber receiptNumberObj = receiptNumberRepository.findByName(receiptNumber);
         if (receiptNumberObj == null) {
             throw new RuntimeException("Receipt number not found: " + receiptNumber);
         }
-        LedgerEntry paymentEntry = ledgerEntryRepository.findByReceiptNumber(receiptNumberObj)
-                .orElseThrow(() -> new RuntimeException("Receipt number not found: " + receiptNumber));
 
+        // Fetch original payment ledger entry
+        LedgerEntry paymentEntry = ledgerEntryRepository
+                .findByReceiptNumberAndCreditGreaterThan(receiptNumberObj, BigDecimal.ZERO)
+                .orElseThrow(() -> new RuntimeException(
+                        "Original payment entry not found for receipt number: " + receiptNumber));
+
+        // Extract customer from payment entry
+        Customer customer = paymentEntry.getCustomer();
+        if (customer == null) {
+            throw new RuntimeException("Customer not associated with this receipt: " + receiptNumber);
+        }
+
+        Long customerId = customer.getId();
+
+        // Fetch all charge payments for this receipt
         List<ChargePayment> chargePayments = chargePaymentRepository.findByReceiptNumber(receiptNumberObj);
 
-        BillDTO bill = new BillDTO();
-        bill.setReceiptNumber(receiptNumber);
-        bill.setPaymentDate(paymentEntry.getDate());
-        bill.setTotalAmount(paymentEntry.getCredit());
-        bill.setCustomerId(paymentEntry.getCustomer().getId());
+        // Build PaidBillDTO (same as getPaidBillByReceiptId)
+        PaidBillDTO paidBill = new PaidBillDTO();
+        paidBill.setReceiptNumber(receiptNumberObj.getName());
+        paidBill.setTotalAmount(paymentEntry.getCredit());
+        paidBill.setCustomerId(customerId);
+        paidBill.setBalanceAfterPayment(paymentEntry.getBalance());
+        paidBill.setCustomerName(customer.getCustomersNameEnglish());
+        paidBill.setCustomerNo(customer.getCustomerNo());
+        paidBill.setMobileNumber(customer.getMobileNumber());
+        paidBill.setAddress(customer.getAddressEnglish());
+        paidBill.setReceivedBy(paymentEntry.getEntryBy());
+        paidBill.setPaymentDate(DateFormatterUtil.formatToBSWithTime(paymentEntry.getDate()));
 
-        List<ChargePaymentDTO> chargePaymentDTOs = chargePayments.stream().map(cp -> {
-            ChargePaymentDTO dto = new ChargePaymentDTO();
-            dto.setChargeId(cp.getCharge().getId());
-            // if cp.getCharge is instance of administrative charge than set description
-            // from administrative charge
-            // otherwise set description from meter reading charge from month and year of
-            // charge
-            if (cp.getCharge() instanceof MeterReadingCharge) {
-                MeterReadingCharge meterReadingCharge = (MeterReadingCharge) cp.getCharge();
-                dto.setChargeDescription("Electricity Charge : " + meterReadingCharge.getMonth() + "/"
-                        + meterReadingCharge.getYear() + " [" + meterReadingCharge.getConsumptionUnits() + " units]");
-            } else if (cp.getCharge() instanceof AdministrativeCharge) {
-                dto.setChargeDescription(((AdministrativeCharge) cp.getCharge()).getDescription());
-            } else if (cp.getCharge() instanceof PenaltyCharge) {
-                dto.setChargeDescription("Penalty Charge");
-            } else {
-                dto.setChargeDescription("Unknown Charge Type");
-            }
-            dto.setAmountPaid(cp.getAmount());
-            return dto;
-        }).collect(Collectors.toList());
+        // Charge payments list (same as your optimized version)
+        List<ChargePaymentDTO> chargePaymentDTOs = chargePayments.stream()
+                .map(cp -> {
+                    ChargePaymentDTO dto = new ChargePaymentDTO();
+                    dto.setChargeId(cp.getCharge().getId());
+                    dto.setAmountPaid(cp.getAmount());
 
-        bill.setChargePayments(chargePaymentDTOs);
-        bill.setBalanceAfterPayment(paymentEntry.getBalance());
+                    String description = switch (cp.getCharge()) {
+                        case MeterReadingCharge mrc -> "विद्युत महसुल : " + mrc.getMonth() + "/" + mrc.getYear()
+                                + " [" + mrc.getConsumptionUnits() + " Unit]";
+                        case AdministrativeCharge ac -> ac.getDescription();
+                        case PenaltyCharge pc -> "जरिवाना :";
+                        default -> "अज्ञात शुल्क प्रकार";
+                    };
 
-        return bill;
+                    dto.setChargeDescription(description);
+                    return dto;
+                })
+                .collect(Collectors.toList());
+
+        paidBill.setChargePayments(chargePaymentDTOs);
+
+        return paidBill;
     }
 
     // New optimized method returning PaidBillDTO

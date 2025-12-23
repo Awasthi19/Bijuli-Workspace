@@ -3,7 +3,6 @@ package com.psi.Bijuli_Workspace.controller;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -20,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeQueryDto;
@@ -173,23 +173,35 @@ public class NepalPayController {
         try {
             TenantContext.setTenant(tenant);
 
-            Optional<CustomerQR> optionalCustomerQR = customerQRRepository
-                    .findByValidationTraceIdAndStatus(validationTraceId, CustomerQR.QRStatus.UNPAID);
+            CustomerQR customerQR = customerQRRepository
+                    .findByValidationTraceId(validationTraceId)
+                    .orElseThrow(
+                            () -> new RuntimeException("No QR found with validationTraceId: " + validationTraceId));
 
-            if (optionalCustomerQR.isEmpty()) {
-                // Already processed or not found, do nothing
+            // Fast exit if already fully processed
+            if (customerQR.getStatus() == CustomerQR.QRStatus.PAID) {
                 return;
             }
 
-            CustomerQR customerQR = optionalCustomerQR.get();
-            customerQR.setStatus(CustomerQR.QRStatus.PAID);
-            customerQRRepository.save(customerQR);
+            // Deterministic idempotency key
+            String idempotencyKey = "NEPALPAY-" + validationTraceId;
 
-            paymentService.processPayment(
+            // FIRST: credit money (idempotent & safe)
+            paymentService.processPaymentIdempotent(
+                    idempotencyKey,
+                    "/nepalpay/confirm/" + validationTraceId,
                     customerQR.getCustomerId(),
                     BigDecimal.valueOf(customerQR.getAmount()),
                     "ONLINE",
                     "NEPALPAY");
+
+            // THEN: mark QR as PAID
+            customerQR.setStatus(CustomerQR.QRStatus.PAID);
+            customerQRRepository.save(customerQR);
+
+        } catch (JsonProcessingException e) {
+            logger.error("Failed to process payment: {}", e.getMessage(), e);
+            throw new RuntimeException("Payment processing failed", e);
         } finally {
             TenantContext.clear();
         }

@@ -34,3 +34,7 @@ build/
 
 # pfx file
 *.pfx
+
+# Logs
+logs/
+*.log
