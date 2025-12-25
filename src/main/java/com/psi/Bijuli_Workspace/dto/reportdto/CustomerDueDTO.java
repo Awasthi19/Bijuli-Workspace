@@ -7,13 +7,15 @@ public class CustomerDueDTO {
     private String mobileNumber;
     private String address;
     private BigDecimal due;
+    private BigDecimal overdueMonths;
 
-    public CustomerDueDTO(String customerNumber, String name, String mobileNumber, String address, BigDecimal due) {
+    public CustomerDueDTO(String customerNumber, String name, String mobileNumber, String address, BigDecimal due, BigDecimal overdueMonths) {
         this.customerNumber = customerNumber;
         this.name = name;
         this.mobileNumber = mobileNumber;
         this.address = address;
         this.due = due;
+        this.overdueMonths = overdueMonths;
     }
 
     // Getters and Setters
@@ -31,5 +33,8 @@ public class CustomerDueDTO {
 
     public BigDecimal getDue() { return due; }
     public void setDue(BigDecimal due) { this.due = due; }
+
+    public BigDecimal getOverdueMonths() { return overdueMonths; }
+    public void setOverdueMonths(BigDecimal overdueMonths) { this.overdueMonths = overdueMonths; }
 }
 

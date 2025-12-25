@@ -2,54 +2,44 @@ package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import java.util.Set;
-import java.sql.Date;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
-import com.psi.Bijuli_Workspace.dto.reportdto.CollectionSummary;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.DailyReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.MiniReportDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.MiniYearlyReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyChargeReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.UnpaidList;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.ReceiptSummary;
-import com.psi.Bijuli_Workspace.dto.reportdto.DailyReportDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
+import com.psi.Bijuli_Workspace.model.Branch;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
-import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.Discount;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
-import com.psi.Bijuli_Workspace.model.Branch;
 import com.psi.Bijuli_Workspace.repository.BranchRepository;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
-import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
-import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
 import com.psi.Bijuli_Workspace.repository.DiscountRepository;
+import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
+import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
@@ -422,59 +412,17 @@ public class ReportService {
         return a.add(b);
     }
 
-    public List<UnpaidList> getUnpaidCustomersList(Integer month) {
-        List<UnpaidList> unpaidCustomers = new ArrayList<>();
+    public Page<CustomerDueDTO> getCustomersWhoHaveNotPaidSinceMonths(int monthsAgo, Pageable pageable) {
+        Page<Object[]> results = ledgerEntryRepository.findCustomersWhoHaveNotPaidSinceMonths(monthsAgo, pageable);
 
-        List<Long> customerIds = ledgerEntryRepository.findCustomerIdsWithPaymentsInOrAfterMonth(month);
-
-        for (Long customerId : customerIds) {
-            // Get the latest ledger entry to check current balance
-            LedgerEntry latestEntry = ledgerEntryRepository.findLastPaymentByCustomerId(customerId);
-
-            // If there's a balance due (positive balance in the ledger means customer owes
-            // money)
-            if (latestEntry != null && latestEntry.getBalance().compareTo(BigDecimal.ZERO) > 0) {
-                Customer customer = latestEntry.getCustomer();
-
-                UnpaidList unpaidCustomer = new UnpaidList(customer.getCustomersNameEnglish(),
-                        latestEntry.getBalance());
-                unpaidCustomer.setCustomerId(customer.getCustomerNo());
-                unpaidCustomer.setPhoneNumber(customer.getMobileNumber());
-                unpaidCustomer.setAddress(customer.getAddressEnglish());
-
-                unpaidCustomers.add(unpaidCustomer);
-            }
-        }
-
-        return unpaidCustomers;
-    }
-
-    public List<CustomerDueDTO> getCustomerDueInfoWithPaymentNMonthsAgo(int monthsAgo) {
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime start = now.minusMonths(monthsAgo).withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0);
-        LocalDateTime end = start.withDayOfMonth(start.toLocalDate().lengthOfMonth()).withHour(23).withMinute(59)
-                .withSecond(59);
-
-        List<LedgerEntry> entries = ledgerEntryRepository.findByCreditGreaterThanAndDateBetween(BigDecimal.ZERO, start,
-                end);
-
-        // Use a Set to avoid duplicate customers
-        Set<Customer> customers = entries.stream()
-                .map(LedgerEntry::getCustomer)
-                .collect(Collectors.toSet());
-
-        List<CustomerDueDTO> result = new ArrayList<>();
-        for (Customer customer : customers) {
-            BigDecimal due = ledgerUtils.calculateCustomerBalance(customer);
-            result.add(new CustomerDueDTO(
-                    customer.getCustomerNo(),
-                    customer.getCustomersNameEnglish(),
-                    customer.getMobileNumber(),
-                    customer.getAddressEnglish(),
-                    due));
-        }
-
-        return result;
+        return results.map(row -> new CustomerDueDTO(
+                (String) row[0], // customer_no
+                (String) row[1], // customers_name_english
+                (String) row[2], // mobile_number
+                (String) row[3], // address_english
+                (BigDecimal) row[4], // balance
+                (BigDecimal) row[5] // overdue_months
+        ));
     }
 
     public BalanceSummary getBalanceSummary() {

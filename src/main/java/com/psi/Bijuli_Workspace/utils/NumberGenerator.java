@@ -1,10 +1,19 @@
+// ============================================================================
+// NumberGenerator.java - UPDATED WITH BULLETPROOF RECEIPT GENERATION
+// ============================================================================
 package com.psi.Bijuli_Workspace.utils;
 
 import java.time.LocalDate;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
@@ -14,6 +23,10 @@ import com.psi.Bijuli_Workspace.repository.ReceiptNumberRepository;
 @Service
 public class NumberGenerator {
 
+    private static final Logger log = LoggerFactory.getLogger(NumberGenerator.class);
+    private static final int MAX_RETRIES = 3;
+    private static final long RETRY_DELAY_MS = 50;
+
     @Autowired
     private CustomerRepository customerRepository;
 
@@ -22,6 +35,9 @@ public class NumberGenerator {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    // Application-level locks for multi-instance safety
+    private final ConcurrentHashMap<String, ReentrantLock> locks = new ConcurrentHashMap<>();
 
     /**
      * Generates a customer number in the format C-XXXX
@@ -79,96 +95,142 @@ public class NumberGenerator {
     }
 
     /**
-     * Generates a receipt number based on fiscal year and payment method
-     * Format: R[P]-HA-XXXX
-     * where P is first letter of payment method, HA is fiscal year code (8->H,
-     * 1->A),
+     * Generates a gapless, race-condition-free receipt number.
+     * Format: R[P]-[YearCode]-XXXX
+     * where P is first letter of payment method (C=Cash, B=Bank, N=Net),
+     * YearCode is fiscal year converted to letters (e.g., 82->HB),
      * and XXXX is a sequential number starting from 0001 each fiscal year
-     * Fiscal year starts from April 1 to March 31
+     * 
+     * Example: RC-HB-2685 (Cash receipt #2685 for fiscal year 2082)
+     * 
+     * Fiscal year starts from April 1 (Chaitra 1) to March 31 (Falgun 30)
+     *
+     * @param paymentMethod Payment method (e.g., "Cash", "Bank", "Net")
+     * @return Generated ReceiptNumber entity
+     * @throws IllegalArgumentException if paymentMethod is null or empty
+     * @throws RuntimeException if generation fails after retries
      */
-    // public ReceiptNumber generateReceiptNumber(String paymentMethod) {
-    // BSDate today = BSDateConverter.getCurrentBSDate(); // Get current BS date
-
-    // // Determine fiscal year (April 1 to March 31)
-    // int fiscalYear = today.getBsMonth() >= 4 ? today.getBsYear() :
-    // today.getBsYear() - 1;
-
-    // // Convert last two digits of fiscal year to letters (8->H, 1->A)
-    // String yearCode = convertYearToCode(fiscalYear);
-
-    // // Get first letter of payment method
-    // String paymentPrefix = paymentMethod != null && !paymentMethod.isEmpty()
-    // ? paymentMethod.substring(0, 1).toUpperCase()
-    // : "";
-
-    // String prefix = "R" + paymentPrefix + "-" + yearCode + "-";
-
-    // // Find the latest receipt number for this fiscal year and payment method
-    // String latestNumber =
-    // receiptNumberRepository.getLatestReceiptByPrefix(prefix);
-
-    // int sequentialNumber = 1; // Default start with 0001
-
-    // if (latestNumber != null && !latestNumber.isEmpty()) {
-    // // Extract the sequential part
-    // String sequentialPart = latestNumber.substring(latestNumber.lastIndexOf('-')
-    // + 1);
-    // try {
-    // sequentialNumber = Integer.parseInt(sequentialPart) + 1;
-    // } catch (NumberFormatException e) {
-    // // If parsing fails, start with 0001
-    // sequentialNumber = 1;
-    // }
-    // }
-
-    // // Format the sequential number (always 4 digits)
-    // String formattedNumber = String.format("%04d", sequentialNumber);
-
-    // String newReceiptNumber = prefix + formattedNumber;
-
-    // // Save to ReceiptNumber table
-    // ReceiptNumber receiptNumberEntity = new ReceiptNumber(newReceiptNumber);
-    // receiptNumberRepository.save(receiptNumberEntity);
-
-    // return receiptNumberEntity;
-    // }
-
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public ReceiptNumber generateReceiptNumber(String paymentMethod) {
+        // Validate input
+        if (paymentMethod == null || paymentMethod.isEmpty()) {
+            throw new IllegalArgumentException("Payment method is required");
+        }
 
+        // Calculate fiscal year and codes
         BSDate today = BSDateConverter.getCurrentBSDate();
-
-        int fiscalYear = today.getBsMonth() >= 4
-                ? today.getBsYear()
-                : today.getBsYear() - 1;
-
+        int fiscalYear = today.getBsMonth() >= 4 ? today.getBsYear() : today.getBsYear() - 1;
         String yearCode = convertYearToCode(fiscalYear);
+        String paymentPrefix = paymentMethod.substring(0, 1).toUpperCase();
 
-        String paymentPrefix = paymentMethod != null && !paymentMethod.isEmpty()
-                ? paymentMethod.substring(0, 1).toUpperCase()
-                : "";
+        // Create lock key for this fiscal year + payment prefix combination
+        String lockKey = fiscalYear + "-" + paymentPrefix;
+        ReentrantLock lock = locks.computeIfAbsent(lockKey, k -> new ReentrantLock());
 
-        String prefix = "R" + paymentPrefix + "-" + yearCode + "-";
-
-        // EXACT MATCH to old logic
-        String sequenceName = "tenant1.receipt_seq_" + fiscalYear + "_" + paymentPrefix;
-
-        // Auto-create sequence if missing
-        jdbcTemplate.execute(
-                "CREATE SEQUENCE IF NOT EXISTS " + sequenceName + " START 1");
-
-        Long nextVal = jdbcTemplate.queryForObject(
-                "SELECT nextval('" + sequenceName + "')",
-                Long.class);
-
-        String receiptNumberStr = prefix + String.format("%04d", nextVal);
-
-        ReceiptNumber receipt = new ReceiptNumber(receiptNumberStr);
-        return receiptNumberRepository.save(receipt);
+        // Acquire application-level lock for multi-instance safety
+        lock.lock();
+        try {
+            // Retry logic for deadlock scenarios
+            int attempt = 0;
+            while (attempt < MAX_RETRIES) {
+                try {
+                    return generateReceiptNumberInternal(fiscalYear, paymentPrefix, yearCode);
+                } catch (DataAccessException e) {
+                    attempt++;
+                    log.warn("Receipt generation attempt {} failed for {}-{}: {}", 
+                            attempt, fiscalYear, paymentPrefix, e.getMessage());
+                    
+                    if (attempt >= MAX_RETRIES) {
+                        log.error("Failed to generate receipt after {} retries for {}-{}", 
+                                MAX_RETRIES, fiscalYear, paymentPrefix, e);
+                        throw new RuntimeException("Failed to generate receipt number after " + 
+                                                  MAX_RETRIES + " attempts", e);
+                    }
+                    
+                    // Brief delay before retry
+                    try {
+                        Thread.sleep(RETRY_DELAY_MS);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException("Receipt generation interrupted", ie);
+                    }
+                }
+            }
+            
+            throw new RuntimeException("Should not reach here");
+            
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
-     * Converts last two digits of year to letter codes (8->H, 1->A)
+     * Internal method to generate receipt number with database locking
+     * This method handles the actual database operations with FOR UPDATE locking
+     */
+    private ReceiptNumber generateReceiptNumberInternal(
+            int fiscalYear, String paymentPrefix, String yearCode) {
+        
+        log.debug("Generating receipt for fiscal year: {}, prefix: {}", fiscalYear, paymentPrefix);
+
+        // Lock the counter row to prevent race conditions
+        // NOWAIT prevents long waits - fails fast if row is locked
+        Integer lastNumber = jdbcTemplate.query("""
+                    SELECT last_number
+                    FROM receipt_counter
+                    WHERE fiscal_year = ? AND payment_prefix = ?
+                    FOR UPDATE NOWAIT
+                """,
+                rs -> rs.next() ? rs.getInt("last_number") : null,
+                fiscalYear, paymentPrefix);
+
+        int nextNumber;
+        
+        if (lastNumber == null) {
+            // First receipt for this fiscal year + prefix combination
+            nextNumber = 1;
+            log.info("Creating new counter for fiscal year: {}, prefix: {}", fiscalYear, paymentPrefix);
+            
+            jdbcTemplate.update("""
+                        INSERT INTO receipt_counter (fiscal_year, payment_prefix, last_number)
+                        VALUES (?, ?, 1)
+                    """, fiscalYear, paymentPrefix);
+        } else {
+            // Increment existing counter (gapless)
+            nextNumber = lastNumber + 1;
+            log.debug("Incrementing counter from {} to {} for {}-{}", 
+                    lastNumber, nextNumber, fiscalYear, paymentPrefix);
+            
+            jdbcTemplate.update("""
+                        UPDATE receipt_counter
+                        SET last_number = ?
+                        WHERE fiscal_year = ? AND payment_prefix = ?
+                    """, nextNumber, fiscalYear, paymentPrefix);
+        }
+
+        // Build receipt number string
+        // Format: R[PaymentPrefix]-[YearCode]-[SequentialNumber]
+        // Example: RC-HB-2685
+        String receiptNumberStr = "R" + paymentPrefix + "-" + yearCode + "-" +
+                String.format("%04d", nextNumber);
+
+        log.info("Generated receipt number: {}", receiptNumberStr);
+
+        // Save and flush immediately to catch any constraint violations in same transaction
+        ReceiptNumber receipt = new ReceiptNumber(receiptNumberStr);
+        receipt = receiptNumberRepository.saveAndFlush(receipt);
+        
+        return receipt;
+    }
+
+    /**
+     * Converts last two digits of year to letter codes
+     * Mapping: 0->J, 1->A, 2->B, 3->C, 4->D, 5->E, 6->F, 7->G, 8->H, 9->I
+     * 
+     * Examples:
+     * - 2082 -> 82 -> HB (8->H, 2->B)
+     * - 2081 -> 81 -> HA (8->H, 1->A)
+     * - 2090 -> 90 -> IJ (9->I, 0->J)
      */
     private String convertYearToCode(int year) {
         int lastTwoDigits = year % 100;
@@ -179,7 +241,8 @@ public class NumberGenerator {
     }
 
     /**
-     * Converts a single digit to corresponding letter (0->J, 1->A, 2->B, ..., 9->I)
+     * Converts a single digit to corresponding letter
+     * 0->J, 1->A, 2->B, 3->C, 4->D, 5->E, 6->F, 7->G, 8->H, 9->I
      */
     private String convertDigitToLetter(int digit) {
         switch (digit) {

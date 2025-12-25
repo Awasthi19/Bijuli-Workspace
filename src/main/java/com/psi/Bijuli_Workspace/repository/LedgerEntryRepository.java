@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -128,4 +130,50 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             """, nativeQuery = true)
     List<Object[]> findLatestBalancesByCustomerIds(@Param("customerIds") List<Long> customerIds);
 
+    @Query(value = """
+            WITH customer_summary AS (
+                SELECT
+                    le.customer_id,
+                    MAX(CASE WHEN le.credit IS NOT NULL AND le.credit > 0 THEN le.date END) as last_payment_date,
+                    (SELECT le2.balance
+                     FROM ledger_entry le2
+                     WHERE le2.customer_id = le.customer_id
+                     ORDER BY le2.date DESC, le2.id DESC
+                     LIMIT 1) as current_balance
+                FROM ledger_entry le
+                GROUP BY le.customer_id
+            )
+            SELECT
+                c.customer_no,
+                c.customers_name_english,
+                c.mobile_number,
+                c.address_english,
+                COALESCE(cs.current_balance, 0) as balance,
+                EXTRACT(YEAR FROM AGE(CURRENT_TIMESTAMP, cs.last_payment_date)) * 12 +
+                EXTRACT(MONTH FROM AGE(CURRENT_TIMESTAMP, cs.last_payment_date)) as overdue_months
+            FROM customer c
+            INNER JOIN customer_summary cs ON cs.customer_id = c.id
+            WHERE cs.last_payment_date < (CURRENT_TIMESTAMP - CAST(:monthsAgo || ' months' AS INTERVAL))
+                AND cs.current_balance > 0
+            ORDER BY cs.current_balance DESC
+            """, countQuery = """
+            WITH customer_summary AS (
+                SELECT
+                    le.customer_id,
+                    MAX(CASE WHEN le.credit IS NOT NULL AND le.credit > 0 THEN le.date END) as last_payment_date,
+                    (SELECT le2.balance
+                     FROM ledger_entry le2
+                     WHERE le2.customer_id = le.customer_id
+                     ORDER BY le2.date DESC, le2.id DESC
+                     LIMIT 1) as current_balance
+                FROM ledger_entry le
+                GROUP BY le.customer_id
+            )
+            SELECT COUNT(*)
+            FROM customer c
+            INNER JOIN customer_summary cs ON cs.customer_id = c.id
+            WHERE cs.last_payment_date < (CURRENT_TIMESTAMP - CAST(:monthsAgo || ' months' AS INTERVAL))
+                AND cs.current_balance > 0
+            """, nativeQuery = true)
+    Page<Object[]> findCustomersWhoHaveNotPaidSinceMonths(@Param("monthsAgo") int monthsAgo, Pageable pageable);
 }

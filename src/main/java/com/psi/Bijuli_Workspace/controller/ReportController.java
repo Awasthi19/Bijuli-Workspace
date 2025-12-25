@@ -4,6 +4,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,17 +20,15 @@ import com.psi.Bijuli_Workspace.dto.DashboardData;
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.DailyReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.OfficePhotos;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.UnpaidList;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
-import com.psi.Bijuli_Workspace.service.ReportService;
-import com.psi.Bijuli_Workspace.service.CustomerService;
 import com.psi.Bijuli_Workspace.model.Branch;
+import com.psi.Bijuli_Workspace.service.CustomerService;
+import com.psi.Bijuli_Workspace.service.ReportService;
 
 @RestController
 @RequestMapping("/api/report")
@@ -82,15 +84,22 @@ public class ReportController {
         return ResponseEntity.ok(report);
     }
 
-    @GetMapping("/unpaid")
-    public ResponseEntity<List<UnpaidList>> getUnpaidCustomers(@RequestParam Integer month) {
-        return ResponseEntity.ok(reportService.getUnpaidCustomersList(month));
-    }
+    @GetMapping("/customers/overdue")
+    public ResponseEntity<Page<CustomerDueDTO>> getOverdueCustomers(
+            @RequestParam(defaultValue = "3") Integer months,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "10") Integer size,
+            @RequestParam(defaultValue = "balance,desc") String sort) {
 
-    @GetMapping("/due-customers")
-    public ResponseEntity<List<CustomerDueDTO>> getCustomerDueInfoWithPaymentNMonthsAgo(
-            @RequestParam(defaultValue = "4") Integer n) {
-        return ResponseEntity.ok(reportService.getCustomerDueInfoWithPaymentNMonthsAgo(n));
+        String[] sortParams = sort.split(",");
+        Sort.Direction direction = sortParams.length > 1 && sortParams[1].equalsIgnoreCase("asc")
+                ? Sort.Direction.ASC
+                : Sort.Direction.DESC;
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
+        Page<CustomerDueDTO> result = reportService.getCustomersWhoHaveNotPaidSinceMonths(months, pageable);
+
+        return ResponseEntity.ok(result);
     }
 
     @GetMapping("/dashboard")
@@ -114,10 +123,5 @@ public class ReportController {
         }
         return ResponseEntity.ok(officePhotos);
     }
-    
-
-
-    
-
 
 }
