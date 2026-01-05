@@ -26,4 +26,22 @@ public interface ChargeRepository extends JpaRepository<Charge, Long> {
             "ORDER BY c.id ASC")
     List<Charge> findByCustomerIdInAndPaidFalseAndCancelledFalse(
             @Param("customerIds") List<Long> customerIds);
+
+    @Query("""
+                SELECT CASE WHEN COUNT(ac) > 0 THEN true ELSE false END
+                FROM AdministrativeCharge ac
+                WHERE ac.customer.id = :customerId
+                AND ac.description = :description
+            """)
+    boolean existsAdministrativeChargeForCustomerAndDescription(
+            @Param("customerId") Long customerId,
+            @Param("description") String description);
+
+    @Query("""
+                SELECT c.dedupKey
+                FROM AdministrativeCharge c
+                WHERE c.dedupKey IN :keys
+            """)
+    List<String> findExistingDedupKeys(@Param("keys") List<String> keys);
+
 }

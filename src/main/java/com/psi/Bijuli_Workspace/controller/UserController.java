@@ -8,15 +8,18 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.psi.Bijuli_Workspace.dto.LoginRequest;
 import com.psi.Bijuli_Workspace.dto.LoginResponse;
 import com.psi.Bijuli_Workspace.model.User;
+import com.psi.Bijuli_Workspace.service.TenantLoginService;
 import com.psi.Bijuli_Workspace.service.UserService;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
 import com.psi.Bijuli_Workspace.utils.ActivityLogger;
-import org.springframework.web.bind.annotation.RequestPart;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -25,12 +28,17 @@ public class UserController {
     @Autowired
     private UserService userService;
 
-    @PostMapping(value = "/signup",consumes = "multipart/form-data")
+    @Autowired
+    private TenantLoginService tenantLoginService;
+
+    @PostMapping(value = "/signup", consumes = "multipart/form-data")
     public ResponseEntity<?> signup(
-            @RequestPart("user")  User user,
+            @RequestPart("user") String userJson,
             @RequestPart(value = "photo", required = false) MultipartFile photoFile) {
         try {
-            // Validate branchId
+            ObjectMapper objectMapper = new ObjectMapper();
+            User user = objectMapper.readValue(userJson, User.class);
+
             if (user.getBranchId() == null) {
                 return ResponseEntity.badRequest().body("Branch ID is required");
             }
@@ -38,31 +46,25 @@ public class UserController {
                 return ResponseEntity.badRequest().body("Username and password are required");
             }
 
-            // Set TenantContext
             TenantContext.setTenant(user.getBranchId());
-
-            // Call signup service with user and photo file
             String token = userService.signup(user, photoFile);
             return ResponseEntity.ok(token);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         } finally {
-            // Clear TenantContext
             TenantContext.clear();
         }
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody User user) {
-        try {
-            LoginResponse response = userService.loginInTenants(user.getUsername(), user.getPassword());
+    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
 
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        LoginResponse response = tenantLoginService.loginAcrossTenants(
+                request.getUsername(),
+                request.getPassword());
+
+        return ResponseEntity.ok(response);
     }
-
 
     @PutMapping("/change-password")
     public ResponseEntity<?> changePassword(
@@ -75,8 +77,7 @@ public class UserController {
                     "",
                     null,
                     userId,
-                    "Changed Password : "
-                    );
+                    "Changed Password : ");
             return ResponseEntity.ok("Password changed successfully");
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());

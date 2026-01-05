@@ -19,6 +19,7 @@ import jakarta.persistence.InheritanceType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 @Entity
@@ -53,6 +54,20 @@ public abstract class Charge {
 
     @Column(name = "cancelled_date")
     private LocalDateTime cancelledDate;
+
+    @Column(name = "created_date", nullable = false, updatable = false)
+    private LocalDateTime createdDate;
+
+    @Column(nullable = false)
+    private boolean penaltyApplicable = false;
+
+    public boolean isPenaltyApplicable() {
+        return penaltyApplicable;
+    }
+
+    public void setPenaltyApplicable(boolean penaltyApplicable) {
+        this.penaltyApplicable = penaltyApplicable;
+    }
 
     // Getters and Setters
     public Long getId() {
@@ -143,6 +158,21 @@ public abstract class Charge {
 
     public void setCancelledDate(LocalDateTime cancelledDate) {
         this.cancelledDate = cancelledDate;
+    }
+
+    public LocalDateTime getCreatedDate() {
+        return createdDate;
+    }
+
+    public void setCreatedDate(LocalDateTime createdDate) {
+        this.createdDate = createdDate;
+    }
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdDate == null) {
+            this.createdDate = LocalDateTime.now();
+        }
     }
 
 }

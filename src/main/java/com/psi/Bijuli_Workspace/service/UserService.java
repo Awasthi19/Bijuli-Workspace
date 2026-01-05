@@ -1,23 +1,21 @@
 package com.psi.Bijuli_Workspace.service;
 
-import com.psi.Bijuli_Workspace.model.User;
-import com.psi.Bijuli_Workspace.repository.UserRepository;
-import com.psi.Bijuli_Workspace.tenant.TenantContext;
-import com.psi.Bijuli_Workspace.utils.ActivityLogger;
-import com.psi.Bijuli_Workspace.utils.JwtUtil;
-import com.psi.Bijuli_Workspace.dto.LoginResponse;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.psi.Bijuli_Workspace.model.User;
+import com.psi.Bijuli_Workspace.repository.UserRepository;
+import com.psi.Bijuli_Workspace.utils.JwtUtil;
 
 @Service
 public class UserService {
@@ -115,41 +113,5 @@ public class UserService {
         user.get().setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user.get());
     }
-
-    public LoginResponse loginInTenants(String username, String password) throws Exception {
-        Optional<LoginResponse> loginResult = tenantIds.stream()
-            .map(tenantId -> {
-                TenantContext.setTenant(tenantId);
-                try {
-                    Optional<User> user = userRepository.findByUsername(username);
-                    if (user.isPresent() && passwordEncoder.matches(password, user.get().getPassword())) {
-                        String token = jwtUtil.generateToken(user.get().getId(), username, user.get().getBranchId());
-    
-                        LoginResponse response = new LoginResponse();
-                        response.setUsername(user.get().getUsername());
-                        response.setTitle(user.get().getTitle());
-                        response.setPhoto(user.get().getPhoto());
-                        response.setToken(token);
-    
-                        ActivityLogger.log(null, null, username + " Logged In ", "");
-                        return Optional.of(response);
-                    }
-                } finally {
-                    TenantContext.clear();
-                }
-                return Optional.<LoginResponse>empty();
-            })
-            .filter(Optional::isPresent)
-            .map(Optional::get)
-            .findFirst();
-    
-        if (loginResult.isPresent()) {
-            return loginResult.get();
-        } else {
-            ActivityLogger.log(null, null, username + " Log in Failed ", "");
-            throw new Exception("Invalid credentials across all tenants");
-        }
-    }
-    
 
 }

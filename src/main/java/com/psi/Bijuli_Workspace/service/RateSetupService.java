@@ -25,6 +25,8 @@ import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.repository.SetupChargeRepository;
 import com.psi.Bijuli_Workspace.repository.SetupSubchargeRepository;
 
+import jakarta.persistence.EntityNotFoundException;
+
 @Service
 public class RateSetupService {
 
@@ -68,53 +70,53 @@ public class RateSetupService {
         return settings;
     }
 
-        // Dedicated method for Ampere Ratings
-        @Transactional(readOnly = true)
-        public List<AmpereRatingDTO> getAmpereRatings() {
-            return ampereRatingRepository.findAll().stream()
-                    .map(this::toAmpereRatingDTO)
-                    .collect(Collectors.toList());
-        }
-    
-        // Dedicated method for Customer Types
-        @Transactional(readOnly = true)
-        public List<CustomerTypeDTO> getCustomerTypes() {
-            return customerTypeRepository.findAll().stream()
-                    .map(this::toCustomerTypeDTO)
-                    .collect(Collectors.toList());
-        }
-    
-        // Dedicated method for Setup Charges
-        @Transactional(readOnly = true)
-        public List<SetupChargeDTO> getSetupCharges() {
-            return setupChargeRepository.findAll().stream()
-                    .map(this::toSetupChargeDTO)
-                    .collect(Collectors.toList());
-        }
-    
-        // Dedicated method for Setup Subcharges
-        @Transactional(readOnly = true)
-        public List<SetupSubchargeDTO> getSetupSubcharges() {
-            return setupSubchargeRepository.findAll().stream()
-                    .map(this::toSetupSubchargeDTO)
-                    .collect(Collectors.toList());
-        }
-    
-        // Dedicated method for Consumption Rates
-        @Transactional(readOnly = true)
-        public List<RateDTO> getConsumptionRates() {
-            return rateRepository.findByRateType(RateType.UNIT_CONSUMPTION).stream()
-                    .map(this::toRateDTO)
-                    .collect(Collectors.toList());
-        }
-    
-        // Dedicated method for Penalty Rates
-        @Transactional(readOnly = true)
-        public List<RateDTO> getPenaltyRates() {
-            return rateRepository.findByRateType(RateType.PENALTY).stream()
-                    .map(this::toRateDTO)
-                    .collect(Collectors.toList());
-        }
+    // Dedicated method for Ampere Ratings
+    @Transactional(readOnly = true)
+    public List<AmpereRatingDTO> getAmpereRatings() {
+        return ampereRatingRepository.findAll().stream()
+                .map(this::toAmpereRatingDTO)
+                .collect(Collectors.toList());
+    }
+
+    // Dedicated method for Customer Types
+    @Transactional(readOnly = true)
+    public List<CustomerTypeDTO> getCustomerTypes() {
+        return customerTypeRepository.findAll().stream()
+                .map(this::toCustomerTypeDTO)
+                .collect(Collectors.toList());
+    }
+
+    // Dedicated method for Setup Charges
+    @Transactional(readOnly = true)
+    public List<SetupChargeDTO> getSetupCharges() {
+        return setupChargeRepository.findAll().stream()
+                .map(this::toSetupChargeDTO)
+                .collect(Collectors.toList());
+    }
+
+    // Dedicated method for Setup Subcharges
+    @Transactional(readOnly = true)
+    public List<SetupSubchargeDTO> getSetupSubcharges() {
+        return setupSubchargeRepository.findAll().stream()
+                .map(this::toSetupSubchargeDTO)
+                .collect(Collectors.toList());
+    }
+
+    // Dedicated method for Consumption Rates
+    @Transactional(readOnly = true)
+    public List<RateDTO> getConsumptionRates() {
+        return rateRepository.findByRateType(RateType.UNIT_CONSUMPTION).stream()
+                .map(this::toRateDTO)
+                .collect(Collectors.toList());
+    }
+
+    // Dedicated method for Penalty Rates
+    @Transactional(readOnly = true)
+    public List<RateDTO> getPenaltyRates() {
+        return rateRepository.findByRateType(RateType.PENALTY).stream()
+                .map(this::toRateDTO)
+                .collect(Collectors.toList());
+    }
 
     // Ampere Rating Operations
     @Transactional
@@ -203,7 +205,15 @@ public class RateSetupService {
 
     @Transactional
     public void deleteSetupSubcharge(Long id) {
-        setupSubchargeRepository.deleteById(id);
+        SetupSubcharge subcharge = setupSubchargeRepository
+                .findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("SetupSubcharge not found"));
+
+        SetupCharge parent = subcharge.getSetupCharge();
+
+        if (parent != null) {
+            parent.getCharges().remove(subcharge);
+        }
     }
 
     // Rate Operations
@@ -218,15 +228,15 @@ public class RateSetupService {
         if (dto.getMaxThreshold() != null) {
             entity.setMaxThreshold(dto.getMaxThreshold());
         }
-        
+
         System.out.println("Customer Type ID: " + dto.getCustomerType());
         if (dto.getCustomerType() != null) {
             entity.setCustomerType(customerTypeRepository.findById(dto.getCustomerType())
-                .orElseThrow(() -> new RuntimeException("Customer Type not found")));
+                    .orElseThrow(() -> new RuntimeException("Customer Type not found")));
         } else {
             entity.setCustomerType(null); // <= this line is important
         }
-        
+
         return toRateDTO(rateRepository.save(entity));
     }
 
@@ -244,7 +254,7 @@ public class RateSetupService {
         }
         if (dto.getCustomerType() != null) {
             entity.setCustomerType(customerTypeRepository.findById(dto.getCustomerType())
-                .orElseThrow(() -> new RuntimeException("Customer Type not found")));
+                    .orElseThrow(() -> new RuntimeException("Customer Type not found")));
         } else {
             entity.setCustomerType(null); // <= this line is important
         }
@@ -294,14 +304,14 @@ public class RateSetupService {
         dto.setValue(entity.getValue());
         dto.setMinThreshold(entity.getMinThreshold());
         dto.setMaxThreshold(entity.getMaxThreshold());
-    
+
         if (entity.getCustomerType() != null) {
             dto.setCustomerType(entity.getCustomerType().getId());
         } else {
             dto.setCustomerType(null);
         }
-    
+
         return dto;
     }
-    
+
 }

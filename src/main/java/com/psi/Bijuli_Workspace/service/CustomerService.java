@@ -122,7 +122,10 @@ public class CustomerService {
         initialCharge.setCustomer(customer);
         initialCharge.setYear(0);
         initialCharge.setMonth(0);
-        initialCharge.setReading(0);
+        initialCharge.setReading(
+                customer.getMeterInitialReading() != null
+                        ? customer.getMeterInitialReading().intValue()
+                        : 0);
         initialCharge.setConsumptionUnits(0);
         initialCharge.setUploadDate(LocalDate.now().atStartOfDay());
         initialCharge.setVerifiedDate(LocalDate.now().atStartOfDay());

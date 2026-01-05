@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,6 @@ import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
-import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
@@ -23,8 +23,6 @@ import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.PenaltyChargeRepository;
 import com.psi.Bijuli_Workspace.repository.ReceiptNumberRepository;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
-import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
-import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 
 @Service
 public class CancellationService {
@@ -50,141 +48,226 @@ public class CancellationService {
     @Autowired
     private LedgerUtils ledgerUtils;
 
-    @Autowired
-    private MeterReadingChargeRepository meterReadingChargeRepository;
-
     @Transactional
     public void cancelCharge(Long chargeId, String cancelledBy) {
+
         Charge charge = chargeRepository.findById(chargeId)
                 .orElseThrow(() -> new RuntimeException("Charge not found with ID: " + chargeId));
 
+        // ✅ BUSINESS RULE: Cannot cancel paid charges
+        if (charge.isPaid()) {
+            throw new IllegalStateException(
+                    "Cannot cancel a paid charge. Please refund the payment first.");
+        }
+
+        // BUSINESS RULE: Cannot cancel if any payments with receipt number exist
+        List<ChargePayment> payments = chargePaymentRepository.findByChargeId(chargeId);
+        List<ChargePayment> paymentsWithReceipt = payments.stream()
+                .filter(cp -> !cp.isCancelled() && cp.getReceiptNumber() != null)
+                .toList();
+
+        if (!paymentsWithReceipt.isEmpty()) {
+            String receiptNumbers = paymentsWithReceipt.stream()
+                    .map(cp -> cp.getReceiptNumber().getName())
+                    .distinct()
+                    .collect(Collectors.joining(", "));
+
+            throw new IllegalStateException(
+                    "Cannot cancel charge with receipt-based payments. " +
+                            "Please cancel these payment receipts first: " + receiptNumbers);
+        }
+
         Customer customer = charge.getCustomer();
-        BigDecimal chargeAmount = charge.getAmount();
-        BigDecimal totalPenaltyAmount = BigDecimal.ZERO;
 
-        // Handle penalty charges first if this is a meter reading charge
-        if (charge instanceof MeterReadingCharge) {
-            MeterReadingCharge mrc = (MeterReadingCharge) charge;
-            List<PenaltyCharge> penalties = penaltyChargeRepository.findByMeterReadingCharge(mrc);
+        /*
+         * ----------------------------------
+         * Cancel charge payments
+         * ----------------------------------
+         */
+        BigDecimal paidChargeAmount = BigDecimal.ZERO;
 
-            for (PenaltyCharge penalty : penalties) {
-                totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount());
+        List<ChargePayment> chargePayments = chargePaymentRepository.findByChargeId(charge.getId());
 
-                // Delete all payments for this penalty
-                List<ChargePayment> penaltyPayments = chargePaymentRepository.findByChargeId(penalty.getId());
-                // set the payments to be cancelled = true
-                for (ChargePayment payment : penaltyPayments) {
-                    payment.setCancelled(true);
-                    chargePaymentRepository.save(payment);
-                }
-
-                // set the penalty charge to cancelled
-                penalty.setCancelled(true);
-                penaltyChargeRepository.save(penalty);
-
+        for (ChargePayment cp : chargePayments) {
+            if (!cp.isCancelled()) {
+                paidChargeAmount = paidChargeAmount.add(cp.getAmount());
+                cp.setCancelled(true);
+                chargePaymentRepository.save(cp);
             }
         }
 
-        // set all payments for this charge to cancelled = true
-        List<ChargePayment> payments = charge.getPayments();
-        for (ChargePayment payment : payments) {
-            payment.setCancelled(true);
-            chargePaymentRepository.save(payment);
+        /*
+         * ----------------------------------
+         * Cancel penalties & penalty payments
+         * ----------------------------------
+         */
+        BigDecimal totalPenaltyAmount = BigDecimal.ZERO;
+
+        List<PenaltyCharge> penalties = penaltyChargeRepository.findBySourceCharge(charge);
+
+        for (PenaltyCharge penalty : penalties) {
+
+            totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount());
+
+            List<ChargePayment> penaltyPayments = chargePaymentRepository.findByChargeId(penalty.getId());
+
+            for (ChargePayment pp : penaltyPayments) {
+                pp.setCancelled(true);
+                chargePaymentRepository.save(pp);
+            }
+
+            penalty.setCancelled(true);
+            penaltyChargeRepository.save(penalty);
         }
-        // set the charge to cancelled
+
+        /*
+         * ----------------------------------
+         * Cancel main charge
+         * ----------------------------------
+         */
         charge.setCancelled(true);
         charge.setCancelledDate(LocalDateTime.now());
+        charge.setPaid(false);
+        charge.setPaidDate(null);
         chargeRepository.save(charge);
 
-        // Create a reversal entry to maintain correct balance
+        /*
+         * ----------------------------------
+         * Ledger correction — FULL NEUTRALIZATION
+         * ----------------------------------
+         */
+
+        BigDecimal totalChargeImpact = charge.getAmount().add(totalPenaltyAmount);
+
+        BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(customer);
+
         LedgerEntry reversalEntry = new LedgerEntry();
         reversalEntry.setCustomer(customer);
         reversalEntry.setDate(LocalDateTime.now());
         reversalEntry.setEntryBy(cancelledBy);
+
+        /*
+         * IMPORTANT:
+         * Credit = charge neutralization
+         * Debit = ZERO (we are not refunding cash)
+         */
         reversalEntry.setDebit(BigDecimal.ZERO);
+        reversalEntry.setCredit(totalChargeImpact);
 
-        BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(customer);
-        BigDecimal totalAmount = chargeAmount.add(totalPenaltyAmount);
-        reversalEntry.setBalance(currentBalance.subtract(totalAmount));
-        reversalEntry.setCredit(totalAmount);
+        reversalEntry.setBalance(
+                currentBalance.subtract(totalChargeImpact));
 
-        // Save the reversal entry
         ledgerEntryRepository.save(reversalEntry);
-
-        System.out.println("Charge #" + chargeId + " cancelled and deleted by " + cancelledBy +
-                ". Amount: " + chargeAmount + ", Penalty: " + totalPenaltyAmount);
     }
 
+    /**
+     * Cancel a payment (receipt-based)
+     */
     @Transactional
     public void cancelPayment(String receiptNumber, String cancelledBy) {
+
         ReceiptNumber receiptNumberObj = receiptNumberRepository.findByName(receiptNumber);
+
         if (receiptNumberObj == null) {
-            throw new RuntimeException("Receipt number not found: " + receiptNumber);
+            throw new RuntimeException(
+                    "Receipt number not found: " + receiptNumber);
         }
 
         receiptNumberObj.setCancelled(true);
         receiptNumberObj.setCancelledDate(LocalDateTime.now());
         receiptNumberRepository.save(receiptNumberObj);
 
-        LedgerEntry originalEntry = ledgerEntryRepository.findPaymentByReceiptNumber(receiptNumberObj)
-                .orElseThrow(() -> new RuntimeException("Payment not found with receipt number: " + receiptNumber));
+        LedgerEntry originalEntry = ledgerEntryRepository
+                .findPaymentByReceiptNumber(receiptNumberObj)
+                .orElseThrow(() -> new RuntimeException("Payment not found"));
 
         BigDecimal paymentAmount = originalEntry.getCredit();
-        if (paymentAmount == null || paymentAmount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("Invalid payment amount for receipt number: " + receiptNumber);
+
+        if (paymentAmount == null
+                || paymentAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("Invalid payment amount");
         }
 
-        // First, collect all meter reading charges that were part of this payment
-        List<MeterReadingCharge> affectedMeterReadingCharges = new ArrayList<>();
+        /*
+         * --------------------
+         * Cancel charge payments
+         * --------------------
+         */
+        List<Charge> affectedCharges = new ArrayList<>();
 
         List<ChargePayment> chargePayments = chargePaymentRepository.findByReceiptNumber(receiptNumberObj);
+
         for (ChargePayment cp : chargePayments) {
+
             Charge charge = cp.getCharge();
-            // Check if this is a meter reading charge and add it to our list
-            if (charge instanceof MeterReadingCharge) {
-                affectedMeterReadingCharges.add((MeterReadingCharge) charge);
-            }
-            // Remove the payment from the charge using cancelled = true
+            affectedCharges.add(charge);
+
             cp.setCancelled(true);
             chargePaymentRepository.save(cp);
+
             charge.setPaid(false);
             charge.setPaidDate(null);
-            chargeRepository.save(charge); 
+            chargeRepository.save(charge);
         }
 
+        /*
+         * --------------------
+         * Cancel penalties
+         * --------------------
+         */
         BigDecimal totalPenaltyAmount = BigDecimal.ZERO;
-        List<PenaltyCharge> penaltiesToDelete = new ArrayList<>();
+        List<PenaltyCharge> penaltiesToCancel = new ArrayList<>();
 
-        for (MeterReadingCharge mrc : affectedMeterReadingCharges) {
+        for (Charge charge : affectedCharges) {
+
+            if (!charge.isPenaltyApplicable()) {
+                continue;
+            }
+
             List<PenaltyCharge> penalties = penaltyChargeRepository
-                    .findByReceiptNumberAndMeterReadingCharge(receiptNumberObj, mrc);
+                    .findByReceiptNumberAndSourceCharge(
+                            receiptNumberObj,
+                            charge);
+
             for (PenaltyCharge penalty : penalties) {
-                totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount()); // Assuming getAmount() exists
-                penaltiesToDelete.add(penalty);
+                totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount());
+                penaltiesToCancel.add(penalty);
             }
         }
 
-        // Delete the penalties after calculating total
-        for (PenaltyCharge penalty : penaltiesToDelete) {
+        for (PenaltyCharge penalty : penaltiesToCancel) {
+
+            List<ChargePayment> penaltyPayments = chargePaymentRepository.findByChargeId(penalty.getId());
+
+            for (ChargePayment pp : penaltyPayments) {
+                pp.setCancelled(true);
+                chargePaymentRepository.save(pp);
+            }
+
             penalty.setCancelled(true);
             penaltyChargeRepository.save(penalty);
         }
-        // penaltyChargeRepository.deleteAll(penaltiesToDelete);
 
-        BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(originalEntry.getCustomer());
-        // find receipt number from originalEntry
+        /*
+         * --------------------
+         * Ledger reversal
+         * --------------------
+         */
+        BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(
+                originalEntry.getCustomer());
 
-        // Create a new LedgerEntry for the reversal
         LedgerEntry reversalEntry = new LedgerEntry();
         reversalEntry.setCustomer(originalEntry.getCustomer());
         reversalEntry.setDate(LocalDateTime.now());
         reversalEntry.setDebit(paymentAmount);
         reversalEntry.setCredit(totalPenaltyAmount);
-        reversalEntry.setBalance(currentBalance.add(paymentAmount).subtract(totalPenaltyAmount));
+        reversalEntry.setBalance(
+                currentBalance
+                        .add(paymentAmount)
+                        .subtract(totalPenaltyAmount));
         reversalEntry.setEntryBy(cancelledBy);
         reversalEntry.setReceiptNumber(receiptNumberObj);
 
         ledgerEntryRepository.save(reversalEntry);
     }
-
 }

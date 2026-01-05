@@ -20,6 +20,7 @@ public class DataSourceConfig {
         Map<Object, Object> dataSourceMap = new HashMap<>();
         dataSourceMap.put("tenant1", createDataSource("tenant1"));
         dataSourceMap.put("tenant2", createDataSource("tenant2"));
+        dataSourceMap.put("tenant3", createDataSource("tenant3"));
 
         multiTenantDataSource.setTargetDataSources(dataSourceMap);
         multiTenantDataSource.setDefaultTargetDataSource(createDataSource("public")); // Default schema

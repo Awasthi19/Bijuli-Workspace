@@ -4,7 +4,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,8 +20,19 @@ import com.psi.Bijuli_Workspace.dto.CustomerTypeDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.posDownloadDataDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.posDownloadDataMiniDto;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
-import com.psi.Bijuli_Workspace.model.*;
-import com.psi.Bijuli_Workspace.repository.*;
+import com.psi.Bijuli_Workspace.model.AmpereRating;
+import com.psi.Bijuli_Workspace.model.Charge;
+import com.psi.Bijuli_Workspace.model.Customer;
+import com.psi.Bijuli_Workspace.model.CustomerType;
+import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
+import com.psi.Bijuli_Workspace.model.Rate;
+import com.psi.Bijuli_Workspace.model.RateType;
+import com.psi.Bijuli_Workspace.repository.ChargeRepository;
+import com.psi.Bijuli_Workspace.repository.CustomerRepository;
+import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
+import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
+import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
+import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 
@@ -45,7 +61,7 @@ public class posService {
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
         int newYear = bsDate.getBsYear();
         int newMonth = bsDate.getBsMonth();
-        String bsDateString = bsDate.getBsYear() + "-" + bsDate.getBsMonth() + "-" + "25";
+        String bsDateString = bsDate.getBsYear() + "-" + bsDate.getBsMonth() + "-" + bsDate.getBsDay();
 
         posDownloadDataDTO result = new posDownloadDataDTO();
         result.setReadingYear(newYear);

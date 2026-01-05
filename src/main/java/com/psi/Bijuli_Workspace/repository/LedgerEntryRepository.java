@@ -21,6 +21,15 @@ import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> {
     List<LedgerEntry> findByCustomerIdOrderByDateDesc(Long customerId);
 
+    @Query(value = """
+            SELECT balance
+            FROM ledger_entry
+            WHERE customer_id = :customerId
+            ORDER BY id DESC
+            LIMIT 1
+            """, nativeQuery = true)
+    BigDecimal findLatestBalance(@Param("customerId") Long customerId);
+
     // Find customers who made payments (have receipt numbers) in or after the
     // specified month
     @Query("SELECT DISTINCT l.customer.id FROM LedgerEntry l WHERE l.receiptNumber IS NOT NULL AND MONTH(l.date) >= :month AND YEAR(l.date) = YEAR(CURRENT_DATE)")

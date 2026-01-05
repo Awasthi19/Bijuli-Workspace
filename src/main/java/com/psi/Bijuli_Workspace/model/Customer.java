@@ -48,7 +48,6 @@ public class Customer {
     private String meterSerial;
     private BigDecimal meterInitialReading;
     
-
     private boolean active = true;
 
     // Getters and Setters

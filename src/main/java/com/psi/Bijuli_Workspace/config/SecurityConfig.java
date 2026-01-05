@@ -38,12 +38,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/branches/**").permitAll()
                         .requestMatchers("/api/onlinepay/**").permitAll()
                         .requestMatchers("/api/charges/topay-online").permitAll()
                         .requestMatchers("/api/charges/pay-online/khalti").permitAll()
                         .requestMatchers("/api/charges/public/receipt").permitAll()
                         .requestMatchers("/api/test").permitAll()
-                        .requestMatchers("/api/pos/**").permitAll()
                         .requestMatchers("/api/charges/meter-reading/batch/**").permitAll()
                         .requestMatchers("/admin/**").permitAll()
                         .requestMatchers("/error").permitAll()

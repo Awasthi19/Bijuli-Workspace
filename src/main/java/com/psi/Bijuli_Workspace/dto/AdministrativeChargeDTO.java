@@ -7,6 +7,8 @@ public class AdministrativeChargeDTO {
     private String description;
     private BigDecimal amount;
 
+    private Boolean penaltyApplicable;
+
     // Getters and Setters
     public Long getCustomerId() { return customerId; }
     public void setCustomerId(Long customerId) { this.customerId = customerId; }
@@ -14,4 +16,6 @@ public class AdministrativeChargeDTO {
     public void setDescription(String description) { this.description = description; }
     public BigDecimal getAmount() { return amount; }
     public void setAmount(BigDecimal amount) { this.amount = amount; }
+    public Boolean isPenaltyApplicable() { return penaltyApplicable; }
+    public void setPenaltyApplicable(Boolean penaltyApplicable) { this.penaltyApplicable = penaltyApplicable; }
 }

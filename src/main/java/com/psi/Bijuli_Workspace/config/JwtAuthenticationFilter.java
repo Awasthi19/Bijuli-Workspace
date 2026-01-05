@@ -10,8 +10,8 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.psi.Bijuli_Workspace.utils.JwtUtil;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
+import com.psi.Bijuli_Workspace.utils.JwtUtil;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,34 +25,44 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private JwtUtil jwtUtil;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
             throws ServletException, IOException {
-        try {
-            String authorizationHeader = request.getHeader("Authorization");
 
-            if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-                String token = authorizationHeader.substring(7);
-                if (jwtUtil.validateToken(token)) {
-                    String username = jwtUtil.extractUsername(token);
-                    String tenant = jwtUtil.extractBranchId(token);
+        String authorizationHeader = request.getHeader("Authorization");
 
-                    if (tenant != null) {
-                        TenantContext.setTenant(tenant);
-                    }
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+            String token = authorizationHeader.substring(7);
 
-                    if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                        User userDetails = new User(username, "", java.util.Collections.emptyList());
-                        UsernamePasswordAuthenticationToken authentication =
-                                new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                        SecurityContextHolder.getContext().setAuthentication(authentication);
-                    }
+            if (jwtUtil.validateToken(token)) {
+                String username = jwtUtil.extractUsername(token);
+                String tenant = jwtUtil.extractBranchId(token);
+
+                // ✅ SET tenant here for ALL JWT based endpoints
+                if (tenant != null) {
+                    TenantContext.setTenant(tenant);
+                }
+
+                if (username != null &&
+                        SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                    User userDetails =
+                            new User(username, "", java.util.Collections.emptyList());
+
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails, null, userDetails.getAuthorities());
+
+                    authentication.setDetails(
+                            new WebAuthenticationDetailsSource().buildDetails(request));
+
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             }
-
-            filterChain.doFilter(request, response);
-        } finally {
-            TenantContext.clear();
         }
+
+        filterChain.doFilter(request, response);
     }
 }

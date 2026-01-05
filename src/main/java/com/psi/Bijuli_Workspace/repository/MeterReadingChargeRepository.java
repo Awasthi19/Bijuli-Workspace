@@ -36,12 +36,33 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
     List<MeterReadingCharge> getMeterReadingOfTheYear(@Param("customerId") Long customerId,
             @Param("year") int year);
 
-    @Query(value = "SELECT * FROM charge c " +
-            "JOIN meter_reading_charge mrc ON c.id = mrc.id " +
-            "WHERE c.customer_id = :customerId " +
-            "AND c.cancelled = false " +
-            "ORDER BY mrc.upload_date DESC " +
-            "LIMIT 12", nativeQuery = true)
+    @Query(value = """
+            SELECT
+                c.id,
+                c.customer_id,
+                c.amount,
+                c.paid,
+                c.paid_date,
+                c.cancelled,
+                c.cancelled_date,
+                c.created_date,
+                c.penalty_applicable,
+                c.charge_type,
+
+                mrc.year,
+                mrc.month,
+                mrc.reading,
+                mrc.consumption_units,
+                mrc.upload_date,
+                mrc.verified_date
+            FROM charge c
+            JOIN meter_reading_charge mrc ON c.id = mrc.id
+            WHERE c.customer_id = :customerId
+              AND c.cancelled = false
+              AND c.charge_type = 'M'
+            ORDER BY mrc.upload_date DESC
+            LIMIT 12
+            """, nativeQuery = true)
     List<MeterReadingCharge> getTop12MeterReadings(@Param("customerId") Long customerId);
 
     @Query(value = """
@@ -82,6 +103,5 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
             )
             """, nativeQuery = true)
     List<Object[]> findCustomersWithoutReadingForMonth(@Param("year") int year, @Param("month") int month);
-
 
 }

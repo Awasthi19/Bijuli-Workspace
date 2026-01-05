@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,7 +14,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.psi.Bijuli_Workspace.controller.CustomerController;
-import com.psi.Bijuli_Workspace.model.AmpereRating; // Add this import
+import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
+import com.psi.Bijuli_Workspace.model.AmpereRating;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Customer;
@@ -43,8 +46,11 @@ public class LedgerUtils {
     @Autowired
     private CustomerTypeRepository customerTypeRepository;
 
-    public void addChargeToLedger(Charge charge, String entryBy) {
-        BigDecimal currentBalance = calculateCustomerBalance(charge.getCustomer());
+    public LedgerEntry buildLedgerEntry(
+            Charge charge,
+            BigDecimal currentBalance,
+            String entryBy) {
+
         BigDecimal chargeAmount = charge.getAmount();
         BigDecimal debitAmount = chargeAmount;
         BigDecimal creditAmount = BigDecimal.ZERO;
@@ -58,7 +64,6 @@ public class LedgerUtils {
                 internalPayment.setCharge(charge);
                 internalPayment.setAmount(amountPaidInternally);
                 internalPayment.setPaidDate(LocalDateTime.now());
-                internalPayment.setReceiptNumber(null);
                 charge.addPayment(internalPayment);
 
                 creditAmount = amountPaidInternally;
@@ -67,8 +72,6 @@ public class LedgerUtils {
                     charge.setPaid(true);
                     charge.setPaidDate(LocalDateTime.now());
                 }
-
-                chargeRepository.save(charge);
             }
         }
 
@@ -77,125 +80,257 @@ public class LedgerUtils {
         ledgerEntry.setDate(LocalDateTime.now());
         ledgerEntry.setDebit(debitAmount);
         ledgerEntry.setCredit(creditAmount);
-        ledgerEntry.setBalance(currentBalance.compareTo(BigDecimal.ZERO) < 0 ? currentBalance.add(debitAmount)
-                : currentBalance.add(debitAmount).subtract(creditAmount));
+        ledgerEntry.setBalance(
+                currentBalance.compareTo(BigDecimal.ZERO) < 0
+                        ? currentBalance.add(debitAmount)
+                        : currentBalance.add(debitAmount).subtract(creditAmount));
         ledgerEntry.setEntryBy(entryBy);
         ledgerEntry.setCharge(charge);
-        ledgerEntryRepository.save(ledgerEntry);
+
+        return ledgerEntry;
+    }
+
+    public void addChargeToLedger(Charge charge, String entryBy) {
+        BigDecimal currentBalance = calculateCustomerBalance(charge.getCustomer());
+
+        LedgerEntry entry = buildLedgerEntry(charge, currentBalance, entryBy);
+
+        chargeRepository.save(charge);
+        ledgerEntryRepository.save(entry);
+    }
+
+    public void addChargesToLedgerBatch(
+            List<? extends Charge> charges,
+            String entryBy) {
+
+        if (charges.isEmpty())
+            return;
+
+        var chargesByCustomer = charges.stream()
+                .collect(Collectors.groupingBy(Charge::getCustomer));
+
+        List<LedgerEntry> ledgerEntries = new ArrayList<>();
+
+        for (var entry : chargesByCustomer.entrySet()) {
+
+            Customer customer = entry.getKey();
+            BigDecimal runningBalance = calculateCustomerBalance(customer);
+
+            for (Charge charge : entry.getValue()) {
+                LedgerEntry ledgerEntry = buildLedgerEntry(charge, runningBalance, entryBy);
+
+                runningBalance = ledgerEntry.getBalance();
+                ledgerEntries.add(ledgerEntry);
+            }
+        }
+
+        chargeRepository.saveAll(charges);
+        ledgerEntryRepository.saveAll(ledgerEntries);
     }
 
     public BigDecimal calculateCustomerBalance(Customer customer) {
-        List<LedgerEntry> entries = ledgerEntryRepository.findByCustomerIdOrderByDateDesc(customer.getId());
-        return entries.isEmpty() ? BigDecimal.ZERO : entries.get(0).getBalance();
+        BigDecimal balance = ledgerEntryRepository.findLatestBalance(customer.getId());
+        return balance != null ? balance : BigDecimal.ZERO;
     }
 
-    public BigDecimal calculateTieredAmount(BigDecimal consumptionUnits, CustomerType customerType) {
-        List<Rate> rates;
+    public BigDecimal calculateTieredAmount(
+            BigDecimal consumptionUnits,
+            CustomerType customerType) {
 
-        // Try customer-specific rate first (ignore ampereRating)
-        rates = rateRepository.findByRateTypeAndCustomerTypeAndAmpereRatingIsNullOrderByMinThresholdAsc(
+        List<Rate> rates = rateRepository.findByRateTypeAndCustomerTypeAndAmpereRatingIsNullOrderByMinThresholdAsc(
                 RateType.UNIT_CONSUMPTION, customerType);
 
-        // Fallback to general rate
         if (rates.isEmpty()) {
             rates = rateRepository.findByRateTypeAndCustomerTypeIsNullAndAmpereRatingIsNullOrderByMinThresholdAsc(
                     RateType.UNIT_CONSUMPTION);
         }
 
         if (rates.isEmpty()) {
-            throw new RuntimeException("No rates defined for customerType: " + customerType + " or general fallback.");
+            throw new RuntimeException("No rates defined");
         }
 
-        // Flat rate case
-        if (rates.size() == 1 && rates.get(0).getMinThreshold() == null && rates.get(0).getMaxThreshold() == null) {
+        // Flat-rate case (no slabs)
+        if (rates.size() == 1 &&
+                rates.get(0).getMinThreshold() == null &&
+                rates.get(0).getMaxThreshold() == null) {
+
             return consumptionUnits.multiply(rates.get(0).getValue());
         }
 
         BigDecimal totalAmount = BigDecimal.ZERO;
-        BigDecimal unitsRemaining = consumptionUnits;
+        int consumedUnits = consumptionUnits.intValue(); // units are discrete
 
         for (Rate rate : rates) {
-            if (unitsRemaining.compareTo(BigDecimal.ZERO) <= 0)
-                break;
 
-            BigDecimal tierUnits;
-            int minThreshold = rate.getMinThreshold() != null ? rate.getMinThreshold() : 0;
-            Integer maxThreshold = rate.getMaxThreshold();
+            int min = rate.getMinThreshold() != null
+                    ? rate.getMinThreshold()
+                    : 1;
 
-            if (maxThreshold == null) {
-                tierUnits = unitsRemaining;
-            } else {
-                BigDecimal tierMin = BigDecimal.valueOf(minThreshold);
-                BigDecimal tierMax = BigDecimal.valueOf(maxThreshold);
+            Integer max = rate.getMaxThreshold();
 
-                if (consumptionUnits.compareTo(tierMin) <= 0)
-                    continue;
+            int start = min;
+            int end = (max == null)
+                    ? consumedUnits
+                    : Math.min(max, consumedUnits);
 
-                tierUnits = consumptionUnits.min(tierMax).subtract(tierMin);
-                if (tierUnits.compareTo(BigDecimal.ZERO) < 0) {
-                    tierUnits = BigDecimal.ZERO;
-                }
+            int billableUnits = Math.max(0, end - start + 1);
+
+            if (billableUnits <= 0) {
+                continue;
             }
 
-            BigDecimal tierAmount = tierUnits.multiply(rate.getValue());
-            totalAmount = totalAmount.add(tierAmount);
-            unitsRemaining = unitsRemaining.subtract(tierUnits);
+            totalAmount = totalAmount.add(
+                    rate.getValue().multiply(BigDecimal.valueOf(billableUnits)));
         }
 
         return totalAmount;
     }
 
     /*
-     * ──────────────────────────────────────────────────────────────── 
-     * DETERMINING PENALTY UTILS METHODS 
+     * ────────────────────────────────────────────────────────────────
+     * POLYMORPHIC PENALTY CALCULATION - MAIN ENTRY POINT
      * ────────────────────────────────────────────────────────────────
      */
 
     /**
-     * Penalty on whatever part of the charge is still unpaid.
+     * Calculate penalty for any charge type using polymorphism.
+     * This is the main method to be called from payment processing.
+     * 
+     * @param charge      The charge to calculate penalty for
+     * @param amountToPay The amount being paid (for calculating penalty on that
+     *                    specific amount)
+     * @return Penalty amount (BigDecimal.ZERO if no penalty applicable)
+     */
+    public BigDecimal calculatePenaltyForCharge(Charge charge, BigDecimal amountToPay) {
+        // Check if penalty is applicable for this charge
+        if (!charge.isPenaltyApplicable()) {
+            return BigDecimal.ZERO;
+        }
+
+        // Delegate to specific penalty calculation based on charge type
+        if (charge instanceof MeterReadingCharge) {
+            return determinePenaltyOnAmount((MeterReadingCharge) charge, amountToPay);
+        } else if (charge instanceof AdministrativeCharge) {
+            return calculateAdministrativeChargePenalty((AdministrativeCharge) charge, amountToPay);
+        }
+        // Add more charge types here as needed
+        // else if (charge instanceof SomeOtherCharge) {
+        // return calculateSomeOtherChargePenalty((SomeOtherCharge) charge,
+        // amountToPay);
+        // }
+
+        // Default: no penalty for unknown charge types
+        return BigDecimal.ZERO;
+    }
+
+    /*
+     * ────────────────────────────────────────────────────────────────
+     * DETERMINING PENALTY UTILS METHODS - METER READING CHARGE
+     * ────────────────────────────────────────────────────────────────
+     */
+
+    /**
+     * Penalty on whatever part of the MeterReadingCharge is still unpaid.
+     * 
+     * @deprecated Use calculatePenaltyForCharge() for polymorphic penalty
+     *             calculation
      */
     public BigDecimal determinePenalty(Charge charge) {
-
         if (!(charge instanceof MeterReadingCharge))
             return BigDecimal.ZERO;
 
+        MeterReadingCharge mrc = (MeterReadingCharge) charge;
         BigDecimal totalPaid = charge.getTotalPaid() != null ? charge.getTotalPaid() : BigDecimal.ZERO;
         BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
 
         if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
-            return BigDecimal.ZERO; 
+            return BigDecimal.ZERO;
 
-        long daysDuration = daysSinceVerified(((MeterReadingCharge) charge).getVerifiedDate());
-
-        BigDecimal penaltyRate = findPenaltyRate(daysDuration, charge.getCustomer());
-        return calculatePenaltyAmount(unpaidAmount, penaltyRate);
+        return determinePenaltyOnAmount(mrc, unpaidAmount);
     }
 
     /**
-     * Penalty on an ad-hoc “amountToPayNow”.
+     * Penalty on an ad-hoc "amountToPayNow" for MeterReadingCharge.
+     * This uses the verified date to determine penalty rate.
      */
-    public BigDecimal determinePenaltyOnAmount(Charge charge, BigDecimal amountToPayNow) {
-
-        if (!(charge instanceof MeterReadingCharge))
-            return BigDecimal.ZERO;
-
+    public BigDecimal determinePenaltyOnAmount(MeterReadingCharge mrc, BigDecimal amountToPayNow) {
         if (amountToPayNow.compareTo(BigDecimal.ZERO) <= 0)
             return BigDecimal.ZERO; // paying nothing ⇒ no penalty
 
-        long daysDuration = daysSinceVerified(((MeterReadingCharge) charge).getVerifiedDate());
-
-        BigDecimal penaltyRate = findPenaltyRate(daysDuration, charge.getCustomer());
+        long daysDuration = daysSinceVerified(mrc.getVerifiedDate());
+        BigDecimal penaltyRate = findPenaltyRate(daysDuration, mrc.getCustomer());
         return calculatePenaltyAmount(amountToPayNow, penaltyRate);
     }
 
     /*
-     * ──────────────────────────────────────────────────────────────── *
-     * PRIVATE HELPERS FOR DETERMINING PENALTY *
+     * ────────────────────────────────────────────────────────────────
+     * PENALTY CALCULATION FOR ADMINISTRATIVE CHARGES
+     * ────────────────────────────────────────────────────────────────
+     */
+
+    /**
+     * Calculate penalty for AdministrativeCharge.
+     * Uses the charge creation date to determine penalty duration.
+     * 
+     * @param ac          The administrative charge
+     * @param amountToPay The amount being paid
+     * @return Penalty amount
+     */
+    private BigDecimal calculateAdministrativeChargePenalty(AdministrativeCharge ac, BigDecimal amountToPay) {
+        if (amountToPay.compareTo(BigDecimal.ZERO) <= 0)
+            return BigDecimal.ZERO; // paying nothing ⇒ no penalty
+
+        long daysDuration = daysSinceVerified(ac.getCreatedDate());
+        BigDecimal penaltyRate = findPenaltyRate(daysDuration, ac.getCustomer());
+        return calculatePenaltyAmount(amountToPay, penaltyRate);
+    }
+
+    /**
+     * Calculate penalty based ONLY on remaining unpaid amount.
+     * Does not require amountToPay.
+     */
+    public BigDecimal calculatePenaltyOnOutstandingAmount(Charge charge) {
+        if (!charge.isPenaltyApplicable()) {
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal totalPaid = charge.getTotalPaid() != null
+                ? charge.getTotalPaid()
+                : BigDecimal.ZERO;
+
+        BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
+
+        if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+
+        if (charge instanceof MeterReadingCharge) {
+            MeterReadingCharge mrc = (MeterReadingCharge) charge;
+            long daysDuration = daysSinceVerified(mrc.getVerifiedDate());
+            BigDecimal penaltyRate = findPenaltyRate(daysDuration, mrc.getCustomer());
+            return calculatePenaltyAmount(unpaidAmount, penaltyRate);
+
+        } else if (charge instanceof AdministrativeCharge) {
+            AdministrativeCharge ac = (AdministrativeCharge) charge;
+            long daysDuration = daysSinceVerified(ac.getCreatedDate());
+            BigDecimal penaltyRate = findPenaltyRate(daysDuration, ac.getCustomer());
+            return calculatePenaltyAmount(unpaidAmount, penaltyRate);
+        }
+
+        return BigDecimal.ZERO;
+    }
+
+    /*
+     * ────────────────────────────────────────────────────────────────
+     * PRIVATE HELPERS FOR DETERMINING PENALTY
      * ────────────────────────────────────────────────────────────────
      */
 
     /** Inclusive day count (original code added +1). */
     private static long daysSinceVerified(LocalDateTime verifiedDate) {
+        if (verifiedDate == null) {
+            return 0;
+        }
         return ChronoUnit.DAYS.between(verifiedDate, LocalDateTime.now()) + 1;
     }
 
@@ -204,7 +339,6 @@ public class LedgerUtils {
      * Mirrors your original for-loop & fall-back sequence.
      */
     private BigDecimal findPenaltyRate(long daysDuration, Customer customer) {
-
         CustomerType customerType = null;
         if (customer.getCustomerType() != null) {
             customerType = customerTypeRepository
@@ -233,10 +367,8 @@ public class LedgerUtils {
     }
 
     /** amount × (rate / 100) → rounded HALF_UP to whole units (unchanged). */
-    private static BigDecimal calculatePenaltyAmount(BigDecimal base,
-            BigDecimal percentRate) {
+    private static BigDecimal calculatePenaltyAmount(BigDecimal base, BigDecimal percentRate) {
         return base.multiply(percentRate.divide(BigDecimal.valueOf(100)))
                 .setScale(0, RoundingMode.HALF_UP);
     }
-
 }

@@ -29,6 +29,7 @@ import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Branch;
+import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Discount;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
@@ -232,12 +233,20 @@ public class ReportService {
                         .append(" [")
                         .append(meterCharge.getConsumptionUnits())
                         .append(" units]");
-            } else if (entry.getCharge() instanceof PenaltyCharge) {
-                PenaltyCharge penaltyCharge = (PenaltyCharge) entry.getCharge();
-                remarks.append("Penalty: ")
-                        .append(penaltyCharge.getMeterReadingCharge().getMonth())
-                        .append("/")
-                        .append(penaltyCharge.getMeterReadingCharge().getYear());
+            } else if (entry.getCharge() instanceof PenaltyCharge pc) {
+                Charge source = pc.getSourceCharge();
+
+                if (source instanceof MeterReadingCharge mrc) {
+                    remarks.append("Penalty: Electricity ")
+                            .append(mrc.getMonth())
+                            .append("/")
+                            .append(mrc.getYear());
+                } else if (source instanceof AdministrativeCharge ac) {
+                    remarks.append("Penalty: Administrative - ")
+                            .append(ac.getDescription());
+                } else {
+                    remarks.append("Penalty Charge");
+                }
             } else if (entry.getCharge() instanceof AdministrativeCharge) {
                 AdministrativeCharge adminCharge = (AdministrativeCharge) entry.getCharge();
                 remarks.append(adminCharge.getDescription());
@@ -245,11 +254,24 @@ public class ReportService {
         }
         // Process payment-related entries
         else if (entry.getReceiptNumber() != null) {
-            if (entry.getReceiptNumber().isCancelled()) {
-                remarks.append("CANCELLED: ");
+
+            BigDecimal credit = entry.getCredit() == null ? BigDecimal.ZERO : entry.getCredit();
+            BigDecimal debit = entry.getDebit() == null ? BigDecimal.ZERO : entry.getDebit();
+
+            // Cancelled receipt → debit entry
+            if (debit.compareTo(BigDecimal.ZERO) > 0) {
+                remarks.append("CANCELLED PAYMENT: ");
             }
-            remarks.append("Payment: ").append(entry.getReceiptNumber().getName());
+            // Normal payment → credit entry
+            else if (credit.compareTo(BigDecimal.ZERO) > 0) {
+                remarks.append("Payment: ");
+            } else {
+                remarks.append("Payment: "); // fallback safety
+            }
+
+            remarks.append(entry.getReceiptNumber().getName());
         }
+
         // Process discount entries
         else {
             Discount discount = discountRepository.findByLedgerEntryId(entry.getId());
