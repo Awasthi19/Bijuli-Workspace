@@ -42,25 +42,21 @@ public class NepalPayWebSocketClient {
     @OnOpen
     public void onOpen(Session session) {
         try {
-            System.out.println("✅ Connection opened");
+            System.out.println("Connection opened");
 
             // CONNECT frame
             String connectFrame = "CONNECT\naccept-version:1.2\nhost:ws.nepalpay.com.np\n\n\0";
             session.getBasicRemote().sendText(connectFrame);
-            System.out.println("🔗 CONNECT frame sent");
+            System.out.println("CONNECT frame sent");
 
             Thread.sleep(1000);
 
             // SUBSCRIBE frame
             String subscribeFrame = "SUBSCRIBE\nid:sub-0\ndestination:/user/nqrws/check-txn-status\nack:auto\n\n\0";
             session.getBasicRemote().sendText(subscribeFrame);
-            System.out.println("📡 SUBSCRIBE frame sent");
+            System.out.println("SUBSCRIBE frame sent");
 
             Thread.sleep(1000);
-
-            // String merchantId = nepalPayConfig.getMerchant().getTerminalLabel();
-            // String userName = nepalPayConfig.getWebSocket().getUserName();
-            // String apiToken = nepalPayConfig.getWebSocket().getEncryptedApiToken();
 
             String merchantId = tenantConfig.getMerchant().getMerchantId();
             String userName = tenantConfig.getWebSocket().getUserName();
@@ -73,7 +69,7 @@ public class NepalPayWebSocketClient {
             payload.put("username", userName);
             payload.put("api_token", apiToken);
 
-            System.out.println("📦 Payload: " + merchantId + ", " + requestId + ", " + userName + ", " + apiToken);
+            System.out.println("Payload: " + merchantId + ", " + requestId + ", " + userName);
 
             String payloadJson = objectMapper.writeValueAsString(payload);
 
@@ -82,7 +78,7 @@ public class NepalPayWebSocketClient {
                     payloadJson + "\0";
 
             session.getBasicRemote().sendText(sendFrame);
-            System.out.println("📤 SEND frame sent");
+            System.out.println("SEND frame sent");
 
         } catch (Exception e) {
             error.set("Error during WebSocket communication: " + e.getMessage());
@@ -93,11 +89,11 @@ public class NepalPayWebSocketClient {
     @OnMessage
     public void onMessage(String message) {
         try {
-            System.out.println("📩 Received: " + message);
+            System.out.println("Received: " + message);
 
             // Skip CONNECTED frame
             if (message.startsWith("CONNECTED")) {
-                System.out.println("ℹ️ Skipping CONNECTED frame");
+                System.out.println("Skipping CONNECTED frame");
                 return;
             }
 
@@ -116,18 +112,18 @@ public class NepalPayWebSocketClient {
                         latch.countDown();
                     } else if ("ENTR".equals(status) || "PARSED".equals(status)) {
                         System.out.println(
-                                "ℹ️ Skipping message with status: " + status + ", waiting for COMPLETED or FAILED");
+                                "Skipping message with status: " + status + ", waiting for COMPLETED or FAILED");
                     } else {
-                        System.out.println("ℹ️ Received message with unknown status: " + status
+                        System.out.println("Received message with unknown status: " + status
                                 + ", waiting for COMPLETED or FAILED");
                     }
                 } else {
-                    System.out.println("ℹ️ Received message without status, continuing to wait");
+                    System.out.println("Received message without status, continuing to wait");
                 }
             }
 
         } catch (Exception e) {
-            System.out.println("❌ Error parsing message: " + e.getMessage());
+            System.out.println("Error parsing message: " + e.getMessage());
             error.set("Error parsing message: " + e.getMessage());
             latch.countDown();
         }
@@ -135,14 +131,14 @@ public class NepalPayWebSocketClient {
 
     @OnError
     public void onError(Session session, Throwable throwable) {
-        System.out.println("❌ WebSocket error: " + throwable.getMessage());
+        System.out.println("WebSocket error: " + throwable.getMessage());
         error.set("WebSocket error: " + throwable.getMessage());
         latch.countDown();
     }
 
     @OnClose
     public void onClose(Session session, CloseReason closeReason) {
-        System.out.println("🔌 Connection closed: " + closeReason.getReasonPhrase());
+        System.out.println("Connection closed: " + closeReason.getReasonPhrase());
         if (response.get() == null && error.get() == null) {
             error.set("Connection closed without receiving expected status");
             latch.countDown();

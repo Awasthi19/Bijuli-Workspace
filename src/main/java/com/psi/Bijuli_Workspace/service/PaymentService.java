@@ -20,6 +20,7 @@ import org.springframework.web.client.RestClient;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
+import com.psi.Bijuli_Workspace.config.RestClientConfig;
 import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
@@ -77,7 +78,7 @@ public class PaymentService {
     private NepalPayConfigurationProperties nepalPayConfig;
 
     @Autowired
-    private RestClient restClient;
+    private RestClientConfig restClientConfig;
 
     @Autowired
     private NumberGenerator receiptGenerator;
@@ -433,8 +434,10 @@ public class PaymentService {
             listofcustomerqr = Collections.emptyList();
         }
 
+        RestClient client = restClientConfig.restClientForTenant(tenant);
+
         for (CustomerQR customerQR : listofcustomerqr) {
-            NepalPayReportUtil.getSingleTransactionReport(customerQR.getValidationTraceId(), tenant, restClient,
+            NepalPayReportUtil.getSingleTransactionReport(customerQR.getValidationTraceId(), tenant, client,
                     nepalPayConfig, customerQRRepository, this);
         }
 

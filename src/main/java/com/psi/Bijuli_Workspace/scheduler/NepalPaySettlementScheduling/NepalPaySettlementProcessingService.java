@@ -6,9 +6,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
+import com.psi.Bijuli_Workspace.config.RestClientConfig;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
 import com.psi.Bijuli_Workspace.repository.CustomerQRRepository;
 import com.psi.Bijuli_Workspace.service.PaymentService;
@@ -21,17 +21,18 @@ public class NepalPaySettlementProcessingService {
     
     private final CustomerQRRepository customerQRRepository;
     private final PaymentService paymentService;
-    private final RestClient restClient;
+    private final RestClientConfig restClientConfig;
     private final NepalPayConfigurationProperties nepalPayConfig;
+    
     
     public NepalPaySettlementProcessingService(
             CustomerQRRepository customerQRRepository,
             PaymentService paymentService,
-            RestClient restClient,
+            RestClientConfig restClientConfig,
             NepalPayConfigurationProperties nepalPayConfig) {
         this.customerQRRepository = customerQRRepository;
         this.paymentService = paymentService;
-        this.restClient = restClient;
+        this.restClientConfig = restClientConfig;
         this.nepalPayConfig = nepalPayConfig;
     }
     
@@ -45,7 +46,7 @@ public class NepalPaySettlementProcessingService {
                 NepalPayReportUtil.getSingleTransactionReport(
                         qr.getValidationTraceId(),
                         tenant,
-                        restClient,
+                        restClientConfig.restClientForTenant(tenant),
                         nepalPayConfig,
                         customerQRRepository,
                         paymentService);
