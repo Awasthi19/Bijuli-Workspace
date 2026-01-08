@@ -14,7 +14,11 @@ import com.psi.Bijuli_Workspace.model.SetupCharge;
 import com.psi.Bijuli_Workspace.model.SetupSubcharge;
 import com.psi.Bijuli_Workspace.repository.SetupChargeRepository;
 
+import org.springframework.transaction.annotation.Transactional;
+
+
 @Service
+@Transactional(readOnly = true)
 public class SetupChargeService {
 
     private final SetupChargeRepository setupChargeRepository;

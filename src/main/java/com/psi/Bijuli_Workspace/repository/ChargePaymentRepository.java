@@ -1,7 +1,7 @@
 package com.psi.Bijuli_Workspace.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,85 +17,93 @@ import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 
 @Repository
 public interface ChargePaymentRepository extends JpaRepository<ChargePayment, Long> {
-        List<ChargePayment> findByReceiptNumber(ReceiptNumber receiptNumber);
+    List<ChargePayment> findByReceiptNumber(ReceiptNumber receiptNumber);
 
-        @Query("SELECT cp FROM ChargePayment cp WHERE cp.charge.id = :chargeId")
-        List<ChargePayment> findByChargeId(@Param("chargeId") Long chargeId);
+    @Query("SELECT cp FROM ChargePayment cp WHERE cp.charge.id = :chargeId")
+    List<ChargePayment> findByChargeId(@Param("chargeId") Long chargeId);
 
-        // find charge payments and group and sum by receipt number prefix RX-HA- within
-        // date range provided
-        @Query(value = "SELECT MIN(r.name), MAX(r.name), SUM(cp.amount) " +
-                        "FROM charge_payment cp " +
-                        "JOIN receipt_number r ON cp.receipt_number_id = r.id " +
-                        "WHERE cp.paid_date BETWEEN :startDate AND :endDate " +
-                        "GROUP BY LEFT(r.name, 6)", nativeQuery = true)
-        List<Object[]> findPaymentsByReceiptPrefixAndDateRange(
-                        @Param("startDate") LocalDate startDate,
-                        @Param("endDate") LocalDate endDate);
+    // find charge payments and group and sum by receipt number prefix RX-HA- within
+    // date range provided
+    @Query(value = "SELECT MIN(r.name), MAX(r.name), SUM(cp.amount) " +
+            "FROM charge_payment cp " +
+            "JOIN receipt_number r ON cp.receipt_number_id = r.id " +
+            "WHERE cp.paid_date BETWEEN :startDate AND :endDate " +
+            "GROUP BY LEFT(r.name, 6)", nativeQuery = true)
+    List<Object[]> findPaymentsByReceiptPrefixAndDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
 
-        @Query(value = """
-                            SELECT
-                                DATE(cp.paid_date) as date,
-                                COALESCE(SUM(CASE WHEN c.charge_type = 'M' THEN cp.amount END), 0) as tariff,
-                                COALESCE(SUM(CASE WHEN c.charge_type = 'A' THEN cp.amount END), 0) as administrativeCharge,
-                                COALESCE(SUM(CASE WHEN c.charge_type = 'P' THEN cp.amount END), 0) as penaltyCharge,
-                                SUM(cp.amount) as total
-                            FROM
-                                charge_payment cp
-                            JOIN
-                                charge c ON cp.charge_id = c.id
-                            WHERE
-                                cp.paid_date >= :startDate AND cp.paid_date < :endDate + INTERVAL '1 day'
-                                AND cp.cancelled = false
-                            GROUP BY
-                                DATE(cp.paid_date)
-                        """, nativeQuery = true)
-        List<MiniReportDTO> findDailyChargeSummary(
-                        @Param("startDate") LocalDate startDate,
-                        @Param("endDate") LocalDate endDate);
+    @Query(value = """
+                SELECT
+                    DATE(cp.paid_date) as date,
+                    COALESCE(SUM(CASE WHEN c.charge_type = 'M' THEN cp.amount END), 0) as tariff,
+                    COALESCE(SUM(CASE WHEN c.charge_type = 'A' THEN cp.amount END), 0) as administrativeCharge,
+                    COALESCE(SUM(CASE WHEN c.charge_type = 'P' THEN cp.amount END), 0) as penaltyCharge,
+                    SUM(cp.amount) as total
+                FROM
+                    charge_payment cp
+                JOIN
+                    charge c ON cp.charge_id = c.id
+                WHERE
+                    cp.paid_date >= :startDate AND cp.paid_date < :endDate + INTERVAL '1 day'
+                    AND cp.cancelled = false
+                GROUP BY
+                    DATE(cp.paid_date)
+            """, nativeQuery = true)
+    List<MiniReportDTO> findDailyChargeSummary(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
 
-        @Query(value = "SELECT " +
-                        "cust.customer_no as customerId, " +
-                        "cust.customers_name_english as customerName, " +
-                        "TO_CHAR(cp.paid_date, 'HH24:MI') as paymentTime, " +
-                        "SUM(CASE WHEN c.charge_type = 'A' THEN cp.amount ELSE 0 END) as administrativeAmount, " +
-                        "SUM(CASE WHEN c.charge_type = 'P' THEN cp.amount ELSE 0 END) as penaltyAmount, " +
-                        "SUM(CASE WHEN c.charge_type = 'M' THEN cp.amount ELSE 0 END) as meterReadingAmount " +
-                        "FROM charge_payment cp " +
-                        "JOIN charge c ON cp.charge_id = c.id " +
-                        "JOIN customer cust ON c.customer_id = cust.id " +
-                        "WHERE DATE(cp.paid_date) = :date " +
-                        "GROUP BY cust.customer_no, cust.customers_name_english, TO_CHAR(cp.paid_date, 'HH24:MI') " +
-                        "ORDER BY TO_CHAR(cp.paid_date, 'HH24:MI')", nativeQuery = true)
-        List<DailyReportDTO> findCustomerTimePaymentsForDay(@Param("date") LocalDate date);
+    @Query(value = "SELECT " +
+            "cust.customer_no as customerId, " +
+            "cust.customers_name_english as customerName, " +
+            "TO_CHAR(cp.paid_date, 'HH24:MI') as paymentTime, " +
+            "SUM(CASE WHEN c.charge_type = 'A' THEN cp.amount ELSE 0 END) as administrativeAmount, " +
+            "SUM(CASE WHEN c.charge_type = 'P' THEN cp.amount ELSE 0 END) as penaltyAmount, " +
+            "SUM(CASE WHEN c.charge_type = 'M' THEN cp.amount ELSE 0 END) as meterReadingAmount " +
+            "FROM charge_payment cp " +
+            "JOIN charge c ON cp.charge_id = c.id " +
+            "JOIN customer cust ON c.customer_id = cust.id " +
+            "WHERE DATE(cp.paid_date) = :date " +
+            "GROUP BY cust.customer_no, cust.customers_name_english, TO_CHAR(cp.paid_date, 'HH24:MI') " +
+            "ORDER BY TO_CHAR(cp.paid_date, 'HH24:MI')", nativeQuery = true)
+    List<DailyReportDTO> findCustomerTimePaymentsForDay(@Param("date") LocalDate date);
 
-        // this query is used to get monthly summaries like sum of administrative
-        // charge, penalty charge and tariff charge of that month it receives the
-        // List<MonthRange> in reportdto and give that summary
-        // month range has start date and end date of that month in AD and there are 12
-        // month ranges in the year
+    // this query is used to get monthly summaries like sum of administrative
+    // charge, penalty charge and tariff charge of that month it receives the
+    // List<MonthRange> in reportdto and give that summary
+    // month range has start date and end date of that month in AD and there are 12
+    // month ranges in the year
 
-        @Query(value = """
-                        SELECT
-                            SUM(cp.amount) AS amount,
-                            ac.description AS description
-                        FROM
-                            charge_payment cp
-                        JOIN
-                            charge c ON cp.charge_id = c.id
-                        JOIN
-                            administrative_charge ac ON c.id = ac.id
-                        WHERE
-                            c.charge_type = 'A'
-                            AND DATE(cp.paid_date) BETWEEN :startDate AND :endDate
-                            AND cp.cancelled = false
-                        GROUP BY
-                            ac.description
-                        ORDER BY
-                            ac.description
-                        """, nativeQuery = true)
-        List<IndividualAdminChargesDTO> findIndividualAdministrativeCharges(
-                        @Param("startDate") LocalDate startDate,
-                        @Param("endDate") LocalDate endDate);
+    @Query(value = """
+            SELECT
+                SUM(cp.amount) AS amount,
+                ac.description AS description
+            FROM
+                charge_payment cp
+            JOIN
+                charge c ON cp.charge_id = c.id
+            JOIN
+                administrative_charge ac ON c.id = ac.id
+            WHERE
+                c.charge_type = 'A'
+                AND DATE(cp.paid_date) BETWEEN :startDate AND :endDate
+                AND cp.cancelled = false
+            GROUP BY
+                ac.description
+            ORDER BY
+                ac.description
+            """, nativeQuery = true)
+    List<IndividualAdminChargesDTO> findIndividualAdministrativeCharges(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    @Query("""
+            SELECT COALESCE(SUM(cp.amount), 0)
+            FROM ChargePayment cp
+            WHERE cp.charge.id = :chargeId
+            AND cp.cancelled = false
+            """)
+    BigDecimal sumPaidAmount(@Param("chargeId") Long chargeId);
 
 }

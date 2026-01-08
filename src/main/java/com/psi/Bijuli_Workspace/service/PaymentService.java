@@ -121,7 +121,10 @@ public class PaymentService {
             if (remainingPayment.compareTo(BigDecimal.ZERO) <= 0)
                 break;
 
-            BigDecimal unpaidAmount = charge.getAmount().subtract(charge.getTotalPaid());
+            BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+
+            BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
+
             if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
                 continue;
 
@@ -149,7 +152,9 @@ public class PaymentService {
             cp.setReceiptNumber(receiptNumber);
             charge.addPayment(cp);
 
-            if (charge.isFullyPaid()) {
+            BigDecimal newTotalPaid = totalPaid.add(amountToPay);
+
+            if (newTotalPaid.compareTo(charge.getAmount()) >= 0) {
                 charge.setPaid(true);
                 charge.setPaidDate(LocalDateTime.now());
             }
@@ -164,7 +169,10 @@ public class PaymentService {
             if (remainingPayment.compareTo(BigDecimal.ZERO) <= 0)
                 break;
 
-            BigDecimal unpaidAmount = penaltyCharge.getAmount().subtract(penaltyCharge.getTotalPaid());
+            BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(penaltyCharge.getId());
+
+            BigDecimal unpaidAmount = penaltyCharge.getAmount().subtract(totalPaid);
+
             BigDecimal amountToPay = unpaidAmount.min(remainingPayment);
 
             ChargePayment cp = new ChargePayment();
@@ -174,7 +182,9 @@ public class PaymentService {
             cp.setReceiptNumber(receiptNumber);
             penaltyCharge.addPayment(cp);
 
-            if (penaltyCharge.isFullyPaid()) {
+            BigDecimal newTotalPaid = totalPaid.add(amountToPay);
+
+            if (newTotalPaid.compareTo(penaltyCharge.getAmount()) >= 0) {
                 penaltyCharge.setPaid(true);
                 penaltyCharge.setPaidDate(LocalDateTime.now());
             }
@@ -265,6 +275,7 @@ public class PaymentService {
      * @param customerId The ID of the customer
      * @return PaymentDetailDTO containing the payment details
      */
+    @Transactional
     public PaymentDetailDTO getPaymentDetails(Long customerId) {
         // Verify customer exists
         Customer customer = getCustomer(customerId);
@@ -397,8 +408,13 @@ public class PaymentService {
 
     /**
      * Fetch a list of unpaid charges with unpaid amount and dynamic penalty amounts
-     * for a customer.
+     * for a customer - matching the payment processing logic
+     * 
+     * Note: This method checks for unpaid QR codes and may process payments if
+     * found,
+     * so it requires a read-write transaction.
      */
+    @Transactional
     public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long searchId, String tenant)
             throws JsonProcessingException {
 
@@ -409,6 +425,7 @@ public class PaymentService {
 
         Long customerId = customer.getId();
 
+        // Check for existing unpaid QR codes
         List<CustomerQR> listofcustomerqr = customerQRRepository
                 .findByCustomerIdAndStatus(customerId, CustomerQR.QRStatus.UNPAID);
 
@@ -421,29 +438,54 @@ public class PaymentService {
                     nepalPayConfig, customerQRRepository, this);
         }
 
+        // Get unpaid charges
         List<Charge> unpaidCharges = chargeRepository
                 .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
 
         List<PaymentDetailsForOnlinePayment.ChargeDetail> chargeDetails = new ArrayList<>();
         BigDecimal totalAmount = BigDecimal.ZERO;
 
+        // Process unpaid charges (matching payment logic)
         for (Charge charge : unpaidCharges) {
-            BigDecimal unpaidAmount = charge.getAmount().subtract(charge.getTotalPaid());
+
+            BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+            BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
+
             if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
                 continue;
 
-            String description = "Charge #" + charge.getId();
-            BigDecimal amount = unpaidAmount;
+            // Build charge description
+            String description = buildChargeDescription(charge);
+            BigDecimal chargeAmount = unpaidAmount;
 
+            // Add main charge detail
             PaymentDetailsForOnlinePayment.ChargeDetail detail = new PaymentDetailsForOnlinePayment.ChargeDetail();
             detail.setId(String.valueOf(charge.getId()));
             detail.setDescription(description);
-            detail.setAmount(amount.setScale(2, RoundingMode.HALF_UP).doubleValue());
+            detail.setAmount(chargeAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
             chargeDetails.add(detail);
 
-            totalAmount = totalAmount.add(amount);
+            totalAmount = totalAmount.add(chargeAmount);
+
+            // Calculate and add dynamic penalty if applicable
+            if (charge.isPenaltyApplicable()) {
+                BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
+
+                if (penalty.compareTo(BigDecimal.ZERO) > 0) {
+                    String penaltyDescription = buildPenaltyDescription(charge);
+
+                    PaymentDetailsForOnlinePayment.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePayment.ChargeDetail();
+                    penaltyDetail.setId("penalty_" + charge.getId());
+                    penaltyDetail.setDescription(penaltyDescription);
+                    penaltyDetail.setAmount(penalty.setScale(2, RoundingMode.HALF_UP).doubleValue());
+                    chargeDetails.add(penaltyDetail);
+
+                    totalAmount = totalAmount.add(penalty);
+                }
+            }
         }
 
+        // Build final response
         PaymentDetailsForOnlinePayment result = new PaymentDetailsForOnlinePayment();
         result.setCustomerName(customer.getCustomersNameEnglish());
         result.setAddress(customer.getAddressEnglish());
@@ -453,6 +495,32 @@ public class PaymentService {
         result.setCharges(chargeDetails);
 
         return result;
+    }
+
+    /**
+     * Helper method to build charge description
+     */
+    private String buildChargeDescription(Charge charge) {
+        if (charge instanceof MeterReadingCharge mc) {
+            return "Electricity Charge: " + mc.getMonth() + "/" + mc.getYear()
+                    + " [" + mc.getConsumptionUnits() + " units]";
+        } else if (charge instanceof AdministrativeCharge ac) {
+            return "Administrative Charge: " + ac.getDescription();
+        }
+        return "Charge #" + charge.getId();
+    }
+
+    /**
+     * Helper method to build penalty description
+     */
+    private String buildPenaltyDescription(Charge sourceCharge) {
+        if (sourceCharge instanceof MeterReadingCharge mc) {
+            return "Penalty Charge: Electricity " + mc.getMonth() + "/"
+                    + mc.getYear() + " [" + mc.getConsumptionUnits() + " units]";
+        } else if (sourceCharge instanceof AdministrativeCharge ac) {
+            return "Penalty Charge: Administrative - " + ac.getDescription();
+        }
+        return "Penalty Charge #" + sourceCharge.getId();
     }
 
     private PenaltyCharge createPenaltyCharge(Long customerId, BigDecimal penalty,

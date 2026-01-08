@@ -120,21 +120,21 @@ public abstract class Charge {
         payment.setCharge(this);
     }
 
-    public BigDecimal getTotalPaid() {
-        return payments.stream()
-                .filter(p -> !p.isCancelled()) // Exclude cancelled payments
-                .map(ChargePayment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
+    // public BigDecimal getTotalPaid() {
+    //     return payments.stream()
+    //             .filter(p -> !p.isCancelled()) // Exclude cancelled payments
+    //             .map(ChargePayment::getAmount)
+    //             .reduce(BigDecimal.ZERO, BigDecimal::add);
+    // }
 
-    public boolean isFullyPaid() {
-        BigDecimal totalValidPayments = payments.stream()
-                .filter(p -> !p.isCancelled()) // Exclude cancelled payments
-                .map(ChargePayment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    // public boolean isFullyPaid() {
+    //     BigDecimal totalValidPayments = payments.stream()
+    //             .filter(p -> !p.isCancelled()) // Exclude cancelled payments
+    //             .map(ChargePayment::getAmount)
+    //             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return totalValidPayments.compareTo(amount) >= 0;
-    }
+    //     return totalValidPayments.compareTo(amount) >= 0;
+    // }
 
     public Boolean getCancelled() {
         return cancelled;

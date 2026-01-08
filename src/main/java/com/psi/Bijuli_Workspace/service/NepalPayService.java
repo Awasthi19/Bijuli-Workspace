@@ -16,12 +16,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties.TenantConfig;
+import com.psi.Bijuli_Workspace.config.RestClientConfig;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeQueryDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeTransactionRequestDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.GenerateQrResponse;
@@ -42,18 +42,19 @@ public class NepalPayService {
     private static final Logger logger = LoggerFactory.getLogger(NepalPayService.class);
     private static final String REPORT_API_ENDPOINT = "/nQR/v1/merchanttxnreport";
 
-    private final RestClient restClient;
+    private final RestClientConfig restClientConfig;
+
     private final CustomerQRRepository customerQRRepository;
     private final NepalPayConfigurationProperties nepalPayConfig;
     private final QrTokenService qrTokenService;
     private final PaymentService paymentService;
 
-    public NepalPayService(RestClient restClient,
+    public NepalPayService(RestClientConfig restClientConfig,
             CustomerQRRepository customerQRRepository,
             NepalPayConfigurationProperties nepalPayConfig,
             QrTokenService qrTokenService,
             PaymentService paymentService) {
-        this.restClient = restClient;
+        this.restClientConfig = restClientConfig;
         this.customerQRRepository = customerQRRepository;
         this.nepalPayConfig = nepalPayConfig;
         this.qrTokenService = qrTokenService;
@@ -76,7 +77,7 @@ public class NepalPayService {
             String token = generateQrToken(formattedAmount, tenant);
             body.put("token", token);
 
-            Map<String, Object> responseBody = sendQrGenerationRequest(body);
+            Map<String, Object> responseBody = sendQrGenerationRequest(body,tenant);
             GenerateQrResponse response = buildQrResponse(responseBody);
 
             // Save to DB if successful
@@ -164,7 +165,7 @@ public class NepalPayService {
 
             SingleTransactionQueryDto queryDto = buildSingleTransactionQuery(requestId, tenant);
 
-            TransactionReportResponseDto response = restClient.post()
+            TransactionReportResponseDto response = restClientConfig.restClientForTenant(tenant).post()
                     .uri(REPORT_API_ENDPOINT)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(queryDto)
@@ -197,7 +198,7 @@ public class NepalPayService {
         try {
             DateRangeQueryDto queryDto = buildDateRangeQuery(requestDto, tenant);
 
-            TransactionReportResponseDto response = restClient.post()
+            TransactionReportResponseDto response = restClientConfig.restClientForTenant(tenant).post()
                     .uri(REPORT_API_ENDPOINT)
                     .body(queryDto)
                     .retrieve()
@@ -221,19 +222,27 @@ public class NepalPayService {
     private String generateQrToken(String formattedAmount, String tenant) {
         try {
             NepalPayConfigurationProperties.TenantConfig tenantConfig = nepalPayConfig.getTenantConfig(tenant);
+
             NepalPayConfigurationProperties.QrToken qrToken = tenantConfig.getQrToken();
 
             return qrTokenService.generateQrToken(
+                    tenant,
                     tenantConfig.getMerchant().getAcquirerId(),
                     tenantConfig.getMerchant().getMerchantId(),
                     qrToken.getMerchantCategoryCode(),
                     qrToken.getTransactionCurrency(),
                     formattedAmount,
-                    qrToken.getConvenienceFee(),
+                    tenantConfig.getMerchant().getBillNumber(),
                     qrToken.getUserName());
         } catch (Exception e) {
-            logger.error("Failed to generate QR token for tenant {}: {}", tenant, e.getMessage(), e);
-            throw new RuntimeException("Failed to generate QR token: " + e.getMessage(), e);
+            logger.error(
+                    "Failed to generate QR token for tenant {}: {}",
+                    tenant,
+                    e.getMessage(),
+                    e);
+            throw new RuntimeException(
+                    "Failed to generate QR token: " + e.getMessage(),
+                    e);
         }
     }
 
@@ -265,9 +274,15 @@ public class NepalPayService {
         return body;
     }
 
-    private Map<String, Object> sendQrGenerationRequest(Map<String, Object> body) {
-        Map<String, Object> responseBody = restClient.post()
-                .uri(nepalPayConfig.getApi().getGenerateQrEndpoint())
+    private Map<String, Object> sendQrGenerationRequest(Map<String, Object> body, String tenant) {
+        String endpoint = nepalPayConfig.getApi().getGenerateQrEndpoint();
+        if (endpoint == null) {
+            throw new IllegalStateException("Generate QR endpoint is not configured");
+        }
+        
+        @SuppressWarnings("unchecked")
+        Map<String, Object> responseBody = restClientConfig.restClientForTenant(tenant).post()
+                .uri(endpoint)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .retrieve()

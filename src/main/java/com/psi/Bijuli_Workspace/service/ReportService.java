@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
@@ -46,6 +47,7 @@ import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
+@Transactional(readOnly = true)
 public class ReportService {
 
     @Autowired

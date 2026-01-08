@@ -20,6 +20,7 @@ import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.DiscountRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
+import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
@@ -39,6 +40,9 @@ public class DiscountService {
 
     @Autowired
     private DiscountRepository discountRepository;
+
+    @Autowired
+    private ChargePaymentRepository chargePaymentRepository;
 
     @Transactional
     public String applyDiscount(
@@ -84,7 +88,9 @@ public class DiscountService {
                 if (remainingDiscount.compareTo(BigDecimal.ZERO) <= 0)
                     break;
 
-                BigDecimal unpaidAmount = charge.getAmount().subtract(charge.getTotalPaid());
+                BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+
+                BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
 
                 if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
                     continue;
@@ -118,7 +124,9 @@ public class DiscountService {
 
                 charge.addPayment(cp);
 
-                if (charge.isFullyPaid()) {
+                BigDecimal newTotalPaid = totalPaid.add(amountToApply);
+
+                if (newTotalPaid.compareTo(charge.getAmount()) >= 0) {
                     charge.setPaid(true);
                     charge.setPaidDate(LocalDateTime.now());
                 }
@@ -131,7 +139,9 @@ public class DiscountService {
                 if (remainingDiscount.compareTo(BigDecimal.ZERO) <= 0)
                     break;
 
-                BigDecimal unpaidAmount = penaltyCharge.getAmount().subtract(penaltyCharge.getTotalPaid());
+                BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(penaltyCharge.getId());
+
+                BigDecimal unpaidAmount = penaltyCharge.getAmount().subtract(totalPaid);
 
                 BigDecimal amountToApply = unpaidAmount.min(remainingDiscount);
 
@@ -143,7 +153,9 @@ public class DiscountService {
 
                 penaltyCharge.addPayment(cp);
 
-                if (penaltyCharge.isFullyPaid()) {
+                BigDecimal newTotalPaid = totalPaid.add(amountToApply);
+
+                if (newTotalPaid.compareTo(penaltyCharge.getAmount()) >= 0) {
                     penaltyCharge.setPaid(true);
                     penaltyCharge.setPaidDate(LocalDateTime.now());
                 }

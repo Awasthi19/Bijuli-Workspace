@@ -43,6 +43,7 @@ public class NepalPayConfigurationProperties {
     public static class Api {
         private String reportEndpoint;
         private String generateQrEndpoint;
+        private String baseUrl;
 
         public String getReportEndpoint() {
             return reportEndpoint;
@@ -59,12 +60,21 @@ public class NepalPayConfigurationProperties {
         public void setGenerateQrEndpoint(String generateQrEndpoint) {
             this.generateQrEndpoint = generateQrEndpoint;
         }
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
     }
 
     public static class TenantConfig {
         private Merchant merchant = new Merchant();
         private QrToken qrToken = new QrToken();
-        private WebSocket webSocket = new WebSocket(); // ADDED THIS
+        private WebSocket webSocket = new WebSocket();
+        private ClientAuth clientAuth = new ClientAuth();
 
         public Merchant getMerchant() {
             return merchant;
@@ -89,6 +99,14 @@ public class NepalPayConfigurationProperties {
 
         public void setWebSocket(WebSocket webSocket) {
             this.webSocket = webSocket;
+        }
+
+        public ClientAuth getClientAuth() {
+            return clientAuth;
+        }
+
+        public void setClientAuth(ClientAuth clientAuth) {
+            this.clientAuth = clientAuth;
         }
     }
 
@@ -236,6 +254,10 @@ public class NepalPayConfigurationProperties {
         private String convenienceFee;
         private String userName;
 
+        private String pfxPath;
+        private String pfxPassword;
+        private String pfxAlias;
+
         public int getMerchantCategoryCode() {
             return merchantCategoryCode;
         }
@@ -267,6 +289,31 @@ public class NepalPayConfigurationProperties {
         public void setUserName(String userName) {
             this.userName = userName;
         }
+
+        public String getPfxPath() {
+            return pfxPath;
+        }
+
+        public void setPfxPath(String pfxPath) {
+            this.pfxPath = pfxPath;
+        }
+
+        public String getPfxPassword() {
+            return pfxPassword;
+        }
+
+        public void setPfxPassword(String pfxPassword) {
+            this.pfxPassword = pfxPassword;
+        }
+
+        public String getPfxAlias() {
+            return pfxAlias;
+        }
+
+        public void setPfxAlias(String pfxAlias) {
+            this.pfxAlias = pfxAlias;
+        }
+
     }
 
     public static class WebSocket {
@@ -298,4 +345,17 @@ public class NepalPayConfigurationProperties {
             this.encryptedApiToken = encryptedApiToken;
         }
     }
+
+    public static class ClientAuth {
+        private String authorization;
+
+        public String getAuthorization() {
+            return authorization;
+        }
+
+        public void setAuthorization(String authorization) {
+            this.authorization = authorization;
+        }
+    }
+
 }

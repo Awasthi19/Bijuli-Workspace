@@ -28,6 +28,7 @@ import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
+import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 
 @Component
 public class LedgerUtils {
@@ -45,6 +46,9 @@ public class LedgerUtils {
 
     @Autowired
     private CustomerTypeRepository customerTypeRepository;
+
+    @Autowired
+    private ChargePaymentRepository chargePaymentRepository;
 
     public LedgerEntry buildLedgerEntry(
             Charge charge,
@@ -68,10 +72,17 @@ public class LedgerUtils {
 
                 creditAmount = amountPaidInternally;
 
-                if (charge.isFullyPaid()) {
+                BigDecimal totalPaid = (charge.getId() == null)
+                        ? BigDecimal.ZERO
+                        : chargePaymentRepository.sumPaidAmount(charge.getId());
+
+                BigDecimal newTotalPaid = totalPaid.add(amountPaidInternally);
+
+                if (newTotalPaid.compareTo(chargeAmount) >= 0) {
                     charge.setPaid(true);
                     charge.setPaidDate(LocalDateTime.now());
                 }
+
             }
         }
 
@@ -240,7 +251,8 @@ public class LedgerUtils {
             return BigDecimal.ZERO;
 
         MeterReadingCharge mrc = (MeterReadingCharge) charge;
-        BigDecimal totalPaid = charge.getTotalPaid() != null ? charge.getTotalPaid() : BigDecimal.ZERO;
+        BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+
         BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
 
         if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
@@ -294,9 +306,7 @@ public class LedgerUtils {
             return BigDecimal.ZERO;
         }
 
-        BigDecimal totalPaid = charge.getTotalPaid() != null
-                ? charge.getTotalPaid()
-                : BigDecimal.ZERO;
+        BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
 
         BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
 

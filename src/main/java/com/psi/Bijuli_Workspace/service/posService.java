@@ -32,6 +32,7 @@ import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
+import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
@@ -56,6 +57,9 @@ public class posService {
 
     @Autowired
     private CustomerTypeRepository customerTypeRepository;
+
+    @Autowired
+    private ChargePaymentRepository chargePaymentRepository;
 
     public posDownloadDataDTO getAllCurrentMonthUnpaidCustomer() {
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
@@ -105,7 +109,8 @@ public class posService {
                 .map(data -> ((Number) data[0]).longValue())
                 .collect(Collectors.toList());
 
-        // 2. Batch fetch customers with ampere rating and customer type (1 query with JOIN)
+        // 2. Batch fetch customers with ampere rating and customer type (1 query with
+        // JOIN)
         Map<Long, Customer> customerMap = customerRepository.findAllById(customerIds)
                 .stream()
                 .collect(Collectors.toMap(Customer::getId, c -> c));
@@ -146,13 +151,14 @@ public class posService {
         // ============================================
 
         List<posDownloadDataMiniDto> posDownloadDataMiniDtoList = new ArrayList<>();
-        
+
         for (Object[] data : customerData) {
             Long customerId = ((Number) data[0]).longValue();
             int previousReading = ((Number) data[1]).intValue();
 
             Customer customer = customerMap.get(customerId);
-            if (customer == null) continue;
+            if (customer == null)
+                continue;
 
             posDownloadDataMiniDto dto = new posDownloadDataMiniDto();
             AmpereRating ampereRating = customer.getAmpereRating();
@@ -162,32 +168,31 @@ public class posService {
             dto.setCustomerName(customer.getCustomersNameEnglish());
             dto.setCustomerNo(customer.getCustomerNo());
             dto.setMeterSerial(customer.getMeterSerial());
-            
+
             if (ampereRating != null) {
                 dto.setAmpereRating(new AmpereRatingDTO(
-                        ampereRating.getId(), 
+                        ampereRating.getId(),
                         ampereRating.getAmpereRating()));
             }
-            
+
             if (customerType != null) {
                 dto.setCustomerType(new CustomerTypeDTO(
-                        customerType.getId(), 
+                        customerType.getId(),
                         customerType.getCustomerTypeName()));
             }
-            
+
             dto.setMobileNumber(customer.getMobileNumber());
             dto.setPreviousReading(previousReading);
 
             // Calculate balance and penalty using cached data
             BigDecimal dueAmount = balanceMap.getOrDefault(customerId, BigDecimal.ZERO);
-            
+
             BigDecimal penaltyAmount = calculatePenaltyAmountOptimized(
                     customerId,
                     unpaidChargesMap,
                     customerType,
                     penaltyRatesByCustomerType,
-                    generalPenaltyRates
-            );
+                    generalPenaltyRates);
 
             BigDecimal balance = dueAmount.add(penaltyAmount).setScale(0, RoundingMode.HALF_UP);
 
@@ -220,8 +225,7 @@ public class posService {
         return results.stream()
                 .collect(Collectors.toMap(
                         row -> ((Number) row[0]).longValue(),
-                        row -> (BigDecimal) row[1]
-                ));
+                        row -> (BigDecimal) row[1]));
     }
 
     /**
@@ -237,8 +241,7 @@ public class posService {
 
         return unpaidCharges.stream()
                 .collect(Collectors.groupingBy(
-                        charge -> charge.getCustomer().getId()
-                ));
+                        charge -> charge.getCustomer().getId()));
     }
 
     /**
@@ -287,9 +290,8 @@ public class posService {
             return BigDecimal.ZERO;
         }
 
-        BigDecimal totalPaid = charge.getTotalPaid() != null 
-                ? charge.getTotalPaid() 
-                : BigDecimal.ZERO;
+        BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+
         BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
 
         if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -297,14 +299,14 @@ public class posService {
         }
 
         long daysDuration = ChronoUnit.DAYS.between(
-                charge.getVerifiedDate(), 
+                charge.getVerifiedDate(),
                 LocalDateTime.now()) + 1;
 
         BigDecimal penaltyRate = BigDecimal.ZERO;
         for (Rate rate : penaltyRates) {
-            boolean meetsMin = rate.getMinThreshold() == null 
+            boolean meetsMin = rate.getMinThreshold() == null
                     || daysDuration >= rate.getMinThreshold();
-            boolean meetsMax = rate.getMaxThreshold() == null 
+            boolean meetsMax = rate.getMaxThreshold() == null
                     || daysDuration <= rate.getMaxThreshold();
             if (meetsMin && meetsMax) {
                 penaltyRate = rate.getValue();
