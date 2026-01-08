@@ -1,31 +1,30 @@
-package com.psi.Bijuli_Workspace.scheduler;
+package com.psi.Bijuli_Workspace.scheduler.NepalPaySettlementScheduling;
 
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
 import com.psi.Bijuli_Workspace.repository.CustomerQRRepository;
 import com.psi.Bijuli_Workspace.service.PaymentService;
-import com.psi.Bijuli_Workspace.tenant.TenantContext;
 import com.psi.Bijuli_Workspace.utils.NepalPayReportUtil;
 
-@Component
-public class CustomerQRScheduler {
-
-    private static final Logger logger = LoggerFactory.getLogger(CustomerQRScheduler.class);
-
+@Service
+public class NepalPaySettlementProcessingService {
+    
+    private static final Logger logger = LoggerFactory.getLogger(NepalPaySettlementProcessingService.class);
+    
     private final CustomerQRRepository customerQRRepository;
     private final PaymentService paymentService;
     private final RestClient restClient;
     private final NepalPayConfigurationProperties nepalPayConfig;
-
-    public CustomerQRScheduler(
+    
+    public NepalPaySettlementProcessingService(
             CustomerQRRepository customerQRRepository,
             PaymentService paymentService,
             RestClient restClient,
@@ -35,36 +34,12 @@ public class CustomerQRScheduler {
         this.restClient = restClient;
         this.nepalPayConfig = nepalPayConfig;
     }
-
-    // Runs every day at 12:00 AM for tenant1
-    @Scheduled(cron = "0 0 0 * * *")
-    public void runForTenant1() {
-        runForTenant("tenant1");
-    }
-
-    // Runs every day at 12:30 AM for tenant2
-    @Scheduled(cron = "0 30 0 * * *")
-    public void runForTenant2() {
-        runForTenant("tenant2");
-    }
-
-    private void runForTenant(String tenant) {
-        logger.info("Scheduler started for tenant {}", tenant);
-        try {
-            TenantContext.setTenant(tenant);
-            processTenantQrs(tenant);
-        } catch (Exception e) {
-            logger.error("Error processing tenant {}: {}", tenant, e.getMessage(), e);
-        } finally {
-            TenantContext.clear();
-        }
-    }
-
-    private void processTenantQrs(String tenant) {
+    
+    @Transactional
+    public void processTenantQrs(String tenant) {
         List<CustomerQR> unpaidQrs = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
-
         logger.info("Tenant {}: Found {} unpaid QRs", tenant, unpaidQrs.size());
-
+        
         for (CustomerQR qr : unpaidQrs) {
             try {
                 NepalPayReportUtil.getSingleTransactionReport(
@@ -83,7 +58,7 @@ public class CustomerQRScheduler {
                         e);
             }
         }
-
+        
         customerQRRepository.deleteAllByStatus(CustomerQR.QRStatus.PAID);
         logger.info("Tenant {}: Cleaned PAID QRs", tenant);
     }
