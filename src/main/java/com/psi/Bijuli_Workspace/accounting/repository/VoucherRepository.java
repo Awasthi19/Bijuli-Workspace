@@ -14,27 +14,37 @@ import com.psi.Bijuli_Workspace.accounting.model.Voucher;
 
 @Repository
 public interface VoucherRepository extends JpaRepository<Voucher, Long> {
-    
+
     Optional<Voucher> findByVoucherNo(String voucherNo);
-    
+
     boolean existsByVoucherNo(String voucherNo);
-    
+
     List<Voucher> findByStatus(VoucherStatus status);
-    
+
     List<Voucher> findByVoucherDateBetween(LocalDate startDate, LocalDate endDate);
-    
+
     List<Voucher> findByStatusAndVoucherDateBetween(
-        VoucherStatus status, 
-        LocalDate startDate, 
-        LocalDate endDate
-    );
-    
+            VoucherStatus status,
+            LocalDate startDate,
+            LocalDate endDate);
+
     @Query("SELECT v FROM Voucher v WHERE " +
-           "LOWER(v.voucherNo) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
-           "LOWER(v.description) LIKE LOWER(CONCAT('%', :search, '%'))")
+            "LOWER(v.voucherNo) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+            "LOWER(v.description) LIKE LOWER(CONCAT('%', :search, '%'))")
     List<Voucher> searchVouchers(@Param("search") String search);
-    
-    @Query("SELECT COALESCE(MAX(CAST(SUBSTRING(v.voucherNo, 10) AS integer)), 0) " +
-           "FROM Voucher v WHERE v.voucherNo LIKE :prefix")
+
+    @Query("""
+            SELECT COALESCE(
+                MAX(
+                    CAST(
+                        SUBSTRING(v.voucherNo, LENGTH(:prefix) + 1) AS integer
+                    )
+                ),
+                0
+            )
+            FROM Voucher v
+            WHERE v.voucherNo LIKE CONCAT(:prefix, '%')
+            """)
     Integer findMaxVoucherNumber(@Param("prefix") String prefix);
+
 }

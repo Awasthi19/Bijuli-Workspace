@@ -1,4 +1,5 @@
 package com.psi.Bijuli_Workspace.accounting.model;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -30,7 +31,7 @@ public class Account {
     private String name;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "type", nullable = false)
     private AccountType type;
 
     @Column(nullable = false)
