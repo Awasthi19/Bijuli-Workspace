@@ -21,6 +21,7 @@ import org.springframework.web.client.RestClient;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
+import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties.TenantConfig;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeQueryDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeTransactionRequestDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.GenerateQrResponse;
@@ -68,11 +69,11 @@ public class NepalPayService {
         try {
             logger.info("Generating new QR for customerId: {}, transactionAmount: {}", customerId, transactionAmount);
 
-            Map<String, Object> body = buildRequestBody();
+            Map<String, Object> body = buildRequestBody(tenant);
             String formattedAmount = formatAmount(transactionAmount);
             body.put("transactionAmount", formattedAmount);
 
-            String token = generateQrToken(formattedAmount);
+            String token = generateQrToken(formattedAmount, tenant);
             body.put("token", token);
 
             Map<String, Object> responseBody = sendQrGenerationRequest(body);
@@ -106,22 +107,26 @@ public class NepalPayService {
             AtomicReference<JsonNode> response = new AtomicReference<>();
             AtomicReference<String> error = new AtomicReference<>();
 
+            TenantConfig tenantConfig = nepalPayConfig.getTenantConfig(tenant);
+
             NepalPayWebSocketClient client = new NepalPayWebSocketClient(
-                    latch, response, error, requestId, nepalPayConfig);
+                    latch, response, error, requestId, tenantConfig);
 
             URI serverEndpointURI = new URI("wss://ws.nepalpay.com.np/nqrws");
             Session session = container.connectToServer(client, serverEndpointURI);
 
             // Wait for up to 3 minutes to receive the expected status
-            boolean responseReceived = latch.await(3, TimeUnit.MINUTES);
+            boolean responseReceived = latch.await(Long.parseLong(tenantConfig.getWebSocket().getConnectionTimeout()),
+                    TimeUnit.MINUTES);
 
             if (session.isOpen()) {
-                logger.info("Closing WebSocket session...");
+                System.out.println("Closing WebSocket session...");
                 session.close();
             }
 
             if (!responseReceived) {
-                throw new RuntimeException("Timeout waiting for expected status (ENTR, PARSED, COMPLETED, or FAILED)");
+                throw new RuntimeException(
+                        "Timeout waiting for expected status (ENTR, PARSED, COMPLETED, or FAILED)");
             }
 
             if (error.get() != null) {
@@ -130,18 +135,18 @@ public class NepalPayService {
 
             JsonNode jsonResponse = response.get();
 
-            if (jsonResponse != null && "COMPLETED".equalsIgnoreCase(jsonResponse.get("status").asText())) {
-                handleSuccessfulTransaction(jsonResponse.get("request_id").asText(), tenant);
-            }
-
             if (jsonResponse == null) {
                 throw new RuntimeException("No valid response received");
+            }
+
+            if ("COMPLETED".equalsIgnoreCase(jsonResponse.get("status").asText())) {
+                handleSuccessfulTransaction(requestId, tenant);
             }
 
             return jsonResponse;
 
         } catch (Exception e) {
-            logger.error("Error checking payment status via WebSocket: {}", e.getMessage(), e);
+            logger.error("WebSocket status check failed: {}", e.getMessage(), e);
             throw new RuntimeException("Failed to check payment status: " + e.getMessage(), e);
         }
     }
@@ -149,23 +154,37 @@ public class NepalPayService {
     /**
      * Gets single transaction report
      */
-    public TransactionReportResponseDto getSingleTransactionReport(String requestId, String tenant) {
+    public TransactionReportResponseDto getSingleTransactionReport(
+            String requestId,
+            String tenant) {
         try {
-            SingleTransactionQueryDto queryDto = buildSingleTransactionQuery(requestId);
+            if (requestId == null || requestId.isBlank()) {
+                throw new IllegalArgumentException("RequestId cannot be null or empty");
+            }
+
+            SingleTransactionQueryDto queryDto = buildSingleTransactionQuery(requestId, tenant);
 
             TransactionReportResponseDto response = restClient.post()
                     .uri(REPORT_API_ENDPOINT)
+                    .contentType(MediaType.APPLICATION_JSON)
                     .body(queryDto)
                     .retrieve()
                     .body(TransactionReportResponseDto.class);
 
-            if (response != null && response.getResponseStatus().equalsIgnoreCase("SUCCESS")) {
+            if (response == null) {
+                throw new RuntimeException("Empty response from NepalPay transaction report API");
+            }
+
+            // Centralized success handling
+            if ("SUCCESS".equalsIgnoreCase(response.getResponseStatus())) {
                 handleSuccessfulTransaction(requestId, tenant);
             }
 
             return response;
+
         } catch (Exception e) {
-            logger.error("Error getting single transaction report: {}", e.getMessage(), e);
+            logger.error("Failed to get single transaction report for requestId {}: {}",
+                    requestId, e.getMessage(), e);
             throw new RuntimeException("Failed to get transaction report: " + e.getMessage(), e);
         }
     }
@@ -173,9 +192,10 @@ public class NepalPayService {
     /**
      * Gets transaction report for a date range
      */
-    public TransactionReportResponseDto getDateRangeTransactionReport(DateRangeTransactionRequestDto requestDto) {
+    public TransactionReportResponseDto getDateRangeTransactionReport(DateRangeTransactionRequestDto requestDto,
+            String tenant) {
         try {
-            DateRangeQueryDto queryDto = buildDateRangeQuery(requestDto);
+            DateRangeQueryDto queryDto = buildDateRangeQuery(requestDto, tenant);
 
             TransactionReportResponseDto response = restClient.post()
                     .uri(REPORT_API_ENDPOINT)
@@ -198,25 +218,29 @@ public class NepalPayService {
                 .toPlainString();
     }
 
-    private String generateQrToken(String formattedAmount) {
+    private String generateQrToken(String formattedAmount, String tenant) {
         try {
+            NepalPayConfigurationProperties.TenantConfig tenantConfig = nepalPayConfig.getTenantConfig(tenant);
+            NepalPayConfigurationProperties.QrToken qrToken = tenantConfig.getQrToken();
+
             return qrTokenService.generateQrToken(
-                    nepalPayConfig.getMerchant().getAcquirerId(),
-                    nepalPayConfig.getMerchant().getMerchantId(),
-                    nepalPayConfig.getQrToken().getMerchantCategoryCode(),
-                    nepalPayConfig.getQrToken().getTransactionCurrency(),
+                    tenantConfig.getMerchant().getAcquirerId(),
+                    tenantConfig.getMerchant().getMerchantId(),
+                    qrToken.getMerchantCategoryCode(),
+                    qrToken.getTransactionCurrency(),
                     formattedAmount,
-                    nepalPayConfig.getQrToken().getConvenienceFee(),
-                    nepalPayConfig.getQrToken().getUserName());
+                    qrToken.getConvenienceFee(),
+                    qrToken.getUserName());
         } catch (Exception e) {
-            logger.error("Failed to generate QR token: {}", e.getMessage(), e);
+            logger.error("Failed to generate QR token for tenant {}: {}", tenant, e.getMessage(), e);
             throw new RuntimeException("Failed to generate QR token: " + e.getMessage(), e);
         }
     }
 
-    private Map<String, Object> buildRequestBody() {
+    private Map<String, Object> buildRequestBody(String tenant) {
         Map<String, Object> body = new HashMap<>();
-        NepalPayConfigurationProperties.Merchant merchant = nepalPayConfig.getMerchant();
+        NepalPayConfigurationProperties.TenantConfig tenantConfig = nepalPayConfig.getTenantConfig(tenant);
+        NepalPayConfigurationProperties.Merchant merchant = tenantConfig.getMerchant();
 
         body.put("pointOfInitialization", merchant.getPointOfInitialization());
         body.put("acquirerId", merchant.getAcquirerId());
@@ -292,42 +316,48 @@ public class NepalPayService {
         }
     }
 
-    private SingleTransactionQueryDto buildSingleTransactionQuery(String requestId) {
+    private SingleTransactionQueryDto buildSingleTransactionQuery(String requestId, String tenant) {
+        NepalPayConfigurationProperties.TenantConfig tenantConfig = nepalPayConfig.getTenantConfig(tenant);
+
         SingleTransactionQueryDto queryDto = new SingleTransactionQueryDto();
         queryDto.setValidationTraceId(requestId);
-        queryDto.setMerchantId("2501ELFDRY2"); // Consider moving to configuration
-        queryDto.setAcquirerId("00002501"); // Consider moving to configuration
+        queryDto.setMerchantId(tenantConfig.getMerchant().getMerchantId());
+        queryDto.setAcquirerId(tenantConfig.getMerchant().getAcquirerId());
         return queryDto;
     }
 
-    private DateRangeQueryDto buildDateRangeQuery(DateRangeTransactionRequestDto requestDto) {
+    private DateRangeQueryDto buildDateRangeQuery(
+            DateRangeTransactionRequestDto requestDto,
+            String tenant) {
+        NepalPayConfigurationProperties.TenantConfig tenantConfig = nepalPayConfig.getTenantConfig(tenant);
+
         DateRangeQueryDto queryDto = new DateRangeQueryDto();
         queryDto.setFromDate(requestDto.getFromDate());
         queryDto.setToDate(requestDto.getToDate());
-        queryDto.setMerchantId("2501ELFDRY2"); // Consider moving to configuration
-        queryDto.setAcquirerId("00002501"); // Consider moving to configuration
+        queryDto.setMerchantId(tenantConfig.getMerchant().getMerchantId());
+        queryDto.setAcquirerId(tenantConfig.getMerchant().getAcquirerId());
+
         return queryDto;
     }
 
-    private void handleSuccessfulTransaction(String validationTraceId, String tenant) throws JsonProcessingException {
+    private void handleSuccessfulTransaction(String validationTraceId, String tenant) {
         try {
             TenantContext.setTenant(tenant);
 
-            CustomerQR customerQR = customerQRRepository.findByValidationTraceId(validationTraceId)
+            CustomerQR customerQR = customerQRRepository
+                    .findByValidationTraceId(validationTraceId)
                     .orElseThrow(
                             () -> new RuntimeException("No QR found with validationTraceId: " + validationTraceId));
 
-            // If already paid, do nothing (extra safety)
+            // Fast exit if already fully processed
             if (customerQR.getStatus() == CustomerQR.QRStatus.PAID) {
                 return;
             }
 
-            customerQR.setStatus(CustomerQR.QRStatus.PAID);
-            customerQRRepository.save(customerQR);
-
-            // 🔑 Deterministic idempotency key
+            // Deterministic idempotency key
             String idempotencyKey = "NEPALPAY-" + validationTraceId;
 
+            // FIRST: credit money (idempotent & safe)
             paymentService.processPaymentIdempotent(
                     idempotencyKey,
                     "/nepalpay/confirm/" + validationTraceId,
@@ -336,6 +366,13 @@ public class NepalPayService {
                     "ONLINE",
                     "NEPALPAY");
 
+            // THEN: mark QR as PAID
+            customerQR.setStatus(CustomerQR.QRStatus.PAID);
+            customerQRRepository.save(customerQR);
+
+        } catch (JsonProcessingException e) {
+            logger.error("Failed to process payment: {}", e.getMessage(), e);
+            throw new RuntimeException("Payment processing failed", e);
         } finally {
             TenantContext.clear();
         }

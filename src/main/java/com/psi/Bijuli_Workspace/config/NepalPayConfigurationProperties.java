@@ -1,5 +1,8 @@
 package com.psi.Bijuli_Workspace.config;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -8,9 +11,16 @@ import org.springframework.stereotype.Component;
 public class NepalPayConfigurationProperties {
 
     private Api api = new Api();
-    private Merchant merchant = new Merchant();
-    private QrToken qrToken = new QrToken();
-    private WebSocket webSocket = new WebSocket();
+    private Map<String, TenantConfig> tenants = new HashMap<>();
+
+    // Get configuration for specific tenant
+    public TenantConfig getTenantConfig(String tenantId) {
+        TenantConfig config = tenants.get(tenantId);
+        if (config == null) {
+            throw new IllegalArgumentException("No configuration found for tenant: " + tenantId);
+        }
+        return config;
+    }
 
     // Getters and setters
     public Api getApi() {
@@ -21,30 +31,15 @@ public class NepalPayConfigurationProperties {
         this.api = api;
     }
 
-    public Merchant getMerchant() {
-        return merchant;
+    public Map<String, TenantConfig> getTenants() {
+        return tenants;
     }
 
-    public void setMerchant(Merchant merchant) {
-        this.merchant = merchant;
+    public void setTenants(Map<String, TenantConfig> tenants) {
+        this.tenants = tenants;
     }
 
-    public QrToken getQrToken() {
-        return qrToken;
-    }
-
-    public void setQrToken(QrToken qrToken) {
-        this.qrToken = qrToken;
-    }
-
-    public WebSocket getWebSocket() {
-        return webSocket;
-    }
-
-    public void setWebSocket(WebSocket webSocket) {
-        this.webSocket = webSocket;
-    }
-
+    // Nested static classes
     public static class Api {
         private String reportEndpoint;
         private String generateQrEndpoint;
@@ -66,6 +61,37 @@ public class NepalPayConfigurationProperties {
         }
     }
 
+    public static class TenantConfig {
+        private Merchant merchant = new Merchant();
+        private QrToken qrToken = new QrToken();
+        private WebSocket webSocket = new WebSocket(); // ADDED THIS
+
+        public Merchant getMerchant() {
+            return merchant;
+        }
+
+        public void setMerchant(Merchant merchant) {
+            this.merchant = merchant;
+        }
+
+        public QrToken getQrToken() {
+            return qrToken;
+        }
+
+        public void setQrToken(QrToken qrToken) {
+            this.qrToken = qrToken;
+        }
+
+        // ADDED THESE GETTER/SETTER
+        public WebSocket getWebSocket() {
+            return webSocket;
+        }
+
+        public void setWebSocket(WebSocket webSocket) {
+            this.webSocket = webSocket;
+        }
+    }
+
     public static class Merchant {
         private int pointOfInitialization;
         private String acquirerId;
@@ -83,7 +109,6 @@ public class NepalPayConfigurationProperties {
         private String terminalLabel;
         private String purposeOfTransaction;
 
-        // Getters and setters
         public int getPointOfInitialization() {
             return pointOfInitialization;
         }
@@ -272,7 +297,5 @@ public class NepalPayConfigurationProperties {
         public void setEncryptedApiToken(String encryptedApiToken) {
             this.encryptedApiToken = encryptedApiToken;
         }
-
     }
-
 }

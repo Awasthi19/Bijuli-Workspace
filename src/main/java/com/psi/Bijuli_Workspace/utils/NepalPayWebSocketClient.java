@@ -24,19 +24,19 @@ public class NepalPayWebSocketClient {
     private final AtomicReference<JsonNode> response;
     private final AtomicReference<String> error;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final NepalPayConfigurationProperties nepalPayConfig;
+    private final NepalPayConfigurationProperties.TenantConfig tenantConfig;
 
     private final String requestId;
 
     public NepalPayWebSocketClient(CountDownLatch latch,
             AtomicReference<JsonNode> response,
             AtomicReference<String> error,
-            String requestId, NepalPayConfigurationProperties nepalPayConfig) {
+            String requestId, NepalPayConfigurationProperties.TenantConfig tenantConfig) {
         this.latch = latch;
         this.response = response;
         this.error = error;
         this.requestId = requestId;
-        this.nepalPayConfig = nepalPayConfig;
+        this.tenantConfig = tenantConfig;
     }
 
     @OnOpen
@@ -58,9 +58,13 @@ public class NepalPayWebSocketClient {
 
             Thread.sleep(1000);
 
-            String merchantId = nepalPayConfig.getMerchant().getTerminalLabel();
-            String userName = nepalPayConfig.getWebSocket().getUserName();
-            String apiToken = nepalPayConfig.getWebSocket().getEncryptedApiToken();
+            // String merchantId = nepalPayConfig.getMerchant().getTerminalLabel();
+            // String userName = nepalPayConfig.getWebSocket().getUserName();
+            // String apiToken = nepalPayConfig.getWebSocket().getEncryptedApiToken();
+
+            String merchantId = tenantConfig.getMerchant().getMerchantId();
+            String userName = tenantConfig.getWebSocket().getUserName();
+            String apiToken = tenantConfig.getWebSocket().getEncryptedApiToken();
 
             // Payload
             Map<String, String> payload = new HashMap<>();

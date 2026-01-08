@@ -1,34 +1,32 @@
 package com.psi.Bijuli_Workspace.scheduler;
 
-import java.math.BigDecimal;
-import java.util.Arrays;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
-import com.psi.Bijuli_Workspace.dto.nepalpay.SingleTransactionQueryDto;
-import com.psi.Bijuli_Workspace.dto.nepalpay.TransactionReportResponseDto;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
 import com.psi.Bijuli_Workspace.repository.CustomerQRRepository;
 import com.psi.Bijuli_Workspace.service.PaymentService;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
+import com.psi.Bijuli_Workspace.utils.NepalPayReportUtil;
 
 @Component
 public class CustomerQRScheduler {
+
+    private static final Logger logger = LoggerFactory.getLogger(CustomerQRScheduler.class);
 
     private final CustomerQRRepository customerQRRepository;
     private final PaymentService paymentService;
     private final RestClient restClient;
     private final NepalPayConfigurationProperties nepalPayConfig;
 
-    private static final String REPORT_API_ENDPOINT = "/nQR/v1/merchanttxnreport";
-    private final List<String> tenantIds = Arrays.asList("tenant1");
-
-    // Manual constructor
-    public CustomerQRScheduler(CustomerQRRepository customerQRRepository,
+    public CustomerQRScheduler(
+            CustomerQRRepository customerQRRepository,
             PaymentService paymentService,
             RestClient restClient,
             NepalPayConfigurationProperties nepalPayConfig) {
@@ -38,67 +36,55 @@ public class CustomerQRScheduler {
         this.nepalPayConfig = nepalPayConfig;
     }
 
-    // Runs at midnight
+    // Runs every day at 12:00 AM for tenant1
     @Scheduled(cron = "0 0 0 * * *")
-    public void validateAndCleanPayments() {
-        System.out.println("🌙 Midnight Job: Starting validation for all tenants...");
-
-        tenantIds.forEach(tenantId -> {
-            try {
-                // Set the tenant context
-                TenantContext.setTenant(tenantId);
-
-                validateAndCleanPaymentsForCurrentTenant(tenantId);
-
-            } catch (Exception e) {
-                System.err.println("🚨 Error processing tenant " + tenantId + ": " + e.getMessage());
-            } finally {
-                // Clear tenant context after each tenant
-                TenantContext.clear();
-            }
-        });
+    public void runForTenant1() {
+        runForTenant("tenant1");
     }
 
-    private void validateAndCleanPaymentsForCurrentTenant(String tenantId) {
-        List<CustomerQR> unpaidList = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
+    // Runs every day at 12:30 AM for tenant2
+    @Scheduled(cron = "0 30 0 * * *")
+    public void runForTenant2() {
+        runForTenant("tenant2");
+    }
 
-        for (CustomerQR qr : unpaidList) {
+    private void runForTenant(String tenant) {
+        logger.info("Scheduler started for tenant {}", tenant);
+        try {
+            TenantContext.setTenant(tenant);
+            processTenantQrs(tenant);
+        } catch (Exception e) {
+            logger.error("Error processing tenant {}: {}", tenant, e.getMessage(), e);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private void processTenantQrs(String tenant) {
+        List<CustomerQR> unpaidQrs = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
+
+        logger.info("Tenant {}: Found {} unpaid QRs", tenant, unpaidQrs.size());
+
+        for (CustomerQR qr : unpaidQrs) {
             try {
-                SingleTransactionQueryDto queryDto = new SingleTransactionQueryDto();
-                queryDto.setValidationTraceId(qr.getValidationTraceId());
-                queryDto.setMerchantId(nepalPayConfig.getMerchant().getMerchantId());
-                queryDto.setAcquirerId(nepalPayConfig.getMerchant().getAcquirerId());
-
-                TransactionReportResponseDto response = restClient.post()
-                        .uri(REPORT_API_ENDPOINT)
-                        .body(queryDto)
-                        .retrieve()
-                        .body(TransactionReportResponseDto.class);
-
-                if (response != null && "SUCCESS".equalsIgnoreCase(response.getResponseStatus())) {
-
-                    String idempotencyKey = "NEPALPAY-" + qr.getValidationTraceId();
-
-                    paymentService.processPaymentIdempotent(
-                            idempotencyKey,
-                            "/scheduler/nepalpay/" + qr.getValidationTraceId(),
-                            qr.getCustomerId(),
-                            BigDecimal.valueOf(qr.getAmount()),
-                            "ONLINE",
-                            "NEPALPAY");
-
-                    qr.setStatus(CustomerQR.QRStatus.PAID);
-                    customerQRRepository.save(qr);
-
-                    System.out.println(
-                            "✅ Payment processed for QR: " + qr.getValidationTraceId() + " (Tenant: " + tenantId + ")");
-                }
+                NepalPayReportUtil.getSingleTransactionReport(
+                        qr.getValidationTraceId(),
+                        tenant,
+                        restClient,
+                        nepalPayConfig,
+                        customerQRRepository,
+                        paymentService);
             } catch (Exception e) {
-                System.err.println("🚨 Error validating QR: " + qr.getValidationTraceId() +
-                        " for tenant " + tenantId + " — " + e.getMessage());
+                logger.error(
+                        "Failed processing QR {} for tenant {}: {}",
+                        qr.getValidationTraceId(),
+                        tenant,
+                        e.getMessage(),
+                        e);
             }
         }
-        customerQRRepository.deleteAllByStatus(CustomerQR.QRStatus.PAID);
 
+        customerQRRepository.deleteAllByStatus(CustomerQR.QRStatus.PAID);
+        logger.info("Tenant {}: Cleaned PAID QRs", tenant);
     }
 }
