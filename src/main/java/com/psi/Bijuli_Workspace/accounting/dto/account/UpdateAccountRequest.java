@@ -9,14 +9,17 @@ public class UpdateAccountRequest {
 
     private Boolean active;
 
+    private Long parentAccountId;
+
     // -------- Constructors --------
 
     public UpdateAccountRequest() {
     }
 
-    public UpdateAccountRequest(String name, Boolean active) {
+    public UpdateAccountRequest(String name, Boolean active, Long parentAccountId) {
         this.name = name;
         this.active = active;
+        this.parentAccountId = parentAccountId;
     }
 
     // -------- Getters & Setters --------
@@ -35,5 +38,14 @@ public class UpdateAccountRequest {
 
     public void setActive(Boolean active) {
         this.active = active;
+    }
+
+    
+    public Long getParentAccountId() {
+        return parentAccountId;
+    }
+
+    public void setParentAccountId(Long parentAccountId) {
+        this.parentAccountId = parentAccountId;
     }
 }

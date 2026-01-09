@@ -6,20 +6,24 @@ import java.time.Year;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.psi.Bijuli_Workspace.accounting.dto.voucher.CreateVoucherRequest;
 import com.psi.Bijuli_Workspace.accounting.dto.voucher.UpdateVoucherRequest;
 import com.psi.Bijuli_Workspace.accounting.dto.voucher.VoucherDTO;
 import com.psi.Bijuli_Workspace.accounting.dto.voucher.VoucherEntryDTO;
 import com.psi.Bijuli_Workspace.accounting.dto.voucher.VoucherEntryRequest;
-import com.psi.Bijuli_Workspace.accounting.enums.AccountType;
+import com.psi.Bijuli_Workspace.accounting.enums.FinancialYearStatus;
 import com.psi.Bijuli_Workspace.accounting.enums.VoucherStatus;
 import com.psi.Bijuli_Workspace.accounting.model.Account;
+import com.psi.Bijuli_Workspace.accounting.model.FinancialYear;
 import com.psi.Bijuli_Workspace.accounting.model.Voucher;
 import com.psi.Bijuli_Workspace.accounting.model.VoucherEntry;
 import com.psi.Bijuli_Workspace.accounting.repository.AccountRepository;
+import com.psi.Bijuli_Workspace.accounting.repository.FinancialYearRepository;
 import com.psi.Bijuli_Workspace.accounting.repository.VoucherRepository;
 
 @Service
@@ -28,14 +32,21 @@ public class VoucherService {
     private final VoucherRepository voucherRepository;
     private final AccountRepository accountRepository;
     private final AccountService accountService;
+    private final FinancialYearRepository financialYearRepository;
 
     public VoucherService(VoucherRepository voucherRepository,
                           AccountRepository accountRepository,
-                          AccountService accountService) {
+                          AccountService accountService,
+                          FinancialYearRepository financialYearRepository) {
         this.voucherRepository = voucherRepository;
         this.accountRepository = accountRepository;
         this.accountService = accountService;
+        this.financialYearRepository = financialYearRepository;
     }
+
+    // ===========================
+    // READ OPERATIONS
+    // ===========================
 
     @Transactional(readOnly = true)
     public List<VoucherDTO> getAllVouchers() {
@@ -48,16 +59,20 @@ public class VoucherService {
     @Transactional(readOnly = true)
     public VoucherDTO getVoucherById(Long id) {
         Voucher voucher = voucherRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "Voucher not found with id: " + id));
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Voucher not found with id: " + id));
         return mapToDTO(voucher);
     }
 
     @Transactional(readOnly = true)
     public VoucherDTO getVoucherByNo(String voucherNo) {
         Voucher voucher = voucherRepository.findByVoucherNo(voucherNo)
-                .orElseThrow(() -> new RuntimeException(
-                        "Voucher not found with number: " + voucherNo));
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Voucher not found with number: " + voucherNo));
         return mapToDTO(voucher);
     }
 
@@ -70,8 +85,8 @@ public class VoucherService {
     }
 
     @Transactional(readOnly = true)
-    public List<VoucherDTO> getVouchersByDateRange(LocalDate startDate,
-                                                   LocalDate endDate) {
+    public List<VoucherDTO> getVouchersByDateRange(
+            LocalDate startDate, LocalDate endDate) {
         return voucherRepository.findByVoucherDateBetween(startDate, endDate)
                 .stream()
                 .map(this::mapToDTO)
@@ -86,15 +101,17 @@ public class VoucherService {
                 .collect(Collectors.toList());
     }
 
+    // ===========================
+    // WRITE OPERATIONS
+    // ===========================
+
     @Transactional
     public VoucherDTO createVoucher(CreateVoucherRequest request) {
 
         validateVoucherEntries(request.getEntries());
 
-        String voucherNo = generateVoucherNumber();
-
         Voucher voucher = new Voucher();
-        voucher.setVoucherNo(voucherNo);
+        voucher.setVoucherNo(generateVoucherNumber());
         voucher.setVoucherDate(request.getVoucherDate());
         voucher.setDescription(request.getDescription());
         voucher.setStatus(VoucherStatus.DRAFT);
@@ -102,8 +119,12 @@ public class VoucherService {
         for (VoucherEntryRequest entryRequest : request.getEntries()) {
 
             Account account = accountRepository.findById(entryRequest.getAccountId())
-                    .orElseThrow(() -> new RuntimeException(
-                            "Account not found with id: " + entryRequest.getAccountId()));
+                    .orElseThrow(() ->
+                            new ResponseStatusException(
+                                    HttpStatus.NOT_FOUND,
+                                    "Account not found with id: " + entryRequest.getAccountId()));
+
+            accountService.validateAccountIsLeaf(account);
 
             VoucherEntry entry = new VoucherEntry();
             entry.setAccount(account);
@@ -115,8 +136,7 @@ public class VoucherService {
         }
 
         voucher.calculateTotals();
-        voucher = voucherRepository.save(voucher);
-
+        voucherRepository.save(voucher);
         return mapToDTO(voucher);
     }
 
@@ -124,12 +144,19 @@ public class VoucherService {
     public VoucherDTO updateVoucher(Long id, UpdateVoucherRequest request) {
 
         Voucher voucher = voucherRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "Voucher not found with id: " + id));
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Voucher not found with id: " + id));
 
         if (voucher.getStatus() == VoucherStatus.POSTED) {
-            throw new RuntimeException("Cannot update posted voucher");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot update posted voucher");
         }
+
+        // 🔒 Block update if Financial Year is CLOSED
+        validateFinancialYearIsOpen(request.getVoucherDate());
 
         validateVoucherEntries(request.getEntries());
 
@@ -140,8 +167,12 @@ public class VoucherService {
         for (VoucherEntryRequest entryRequest : request.getEntries()) {
 
             Account account = accountRepository.findById(entryRequest.getAccountId())
-                    .orElseThrow(() -> new RuntimeException(
-                            "Account not found with id: " + entryRequest.getAccountId()));
+                    .orElseThrow(() ->
+                            new ResponseStatusException(
+                                    HttpStatus.NOT_FOUND,
+                                    "Account not found with id: " + entryRequest.getAccountId()));
+
+            accountService.validateAccountIsLeaf(account);
 
             VoucherEntry entry = new VoucherEntry();
             entry.setAccount(account);
@@ -153,8 +184,7 @@ public class VoucherService {
         }
 
         voucher.calculateTotals();
-        voucher = voucherRepository.save(voucher);
-
+        voucherRepository.save(voucher);
         return mapToDTO(voucher);
     }
 
@@ -162,31 +192,22 @@ public class VoucherService {
     public VoucherDTO postVoucher(Long id) {
 
         Voucher voucher = voucherRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "Voucher not found with id: " + id));
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Voucher not found with id: " + id));
 
         if (voucher.getStatus() == VoucherStatus.POSTED) {
-            throw new RuntimeException("Voucher already posted");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Voucher already posted");
         }
+
+        // Block posting if Financial Year is CLOSED
+        validateFinancialYearIsOpen(voucher.getVoucherDate());
 
         voucher.setStatus(VoucherStatus.POSTED);
-
-        for (VoucherEntry entry : voucher.getEntries()) {
-
-            Account account = entry.getAccount();
-            BigDecimal amount;
-
-            if (account.getType() == AccountType.ASSET ||
-                account.getType() == AccountType.EXPENSE) {
-                amount = entry.getDebit().subtract(entry.getCredit());
-            } else {
-                amount = entry.getCredit().subtract(entry.getDebit());
-            }
-
-            accountService.updateAccountBalance(account.getId(), amount);
-        }
-
-        voucher = voucherRepository.save(voucher);
+        voucherRepository.save(voucher);
         return mapToDTO(voucher);
     }
 
@@ -194,15 +215,47 @@ public class VoucherService {
     public void deleteVoucher(Long id) {
 
         Voucher voucher = voucherRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException(
-                        "Voucher not found with id: " + id));
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Voucher not found with id: " + id));
+
+        // 🔒 Block delete if Financial Year is CLOSED
+        validateFinancialYearIsOpen(voucher.getVoucherDate());
 
         if (voucher.getStatus() == VoucherStatus.POSTED) {
-            throw new RuntimeException("Cannot delete posted voucher");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot delete posted voucher");
         }
 
         voucherRepository.delete(voucher);
     }
+
+    // ===========================
+    // FINANCIAL YEAR VALIDATION
+    // ===========================
+
+    private void validateFinancialYearIsOpen(LocalDate voucherDate) {
+
+        FinancialYear fy = financialYearRepository
+                .findByStartDateAdLessThanEqualAndEndDateAdGreaterThanEqual(
+                        voucherDate, voucherDate)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "No financial year found for voucher date: " + voucherDate));
+
+        if (fy.getStatus() == FinancialYearStatus.CLOSED) {
+            throw new ResponseStatusException(
+                    HttpStatus.LOCKED,
+                    "Financial year is closed for date: " + voucherDate);
+        }
+    }
+
+    // ===========================
+    // HELPERS
+    // ===========================
 
     private void validateVoucherEntries(List<VoucherEntryRequest> entries) {
 
@@ -215,7 +268,9 @@ public class VoucherService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         if (totalDebit.compareTo(totalCredit) != 0) {
-            throw new RuntimeException("Total debit and credit must be equal");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Total debit and credit must be equal. Debit: " + totalDebit + ", Credit: " + totalCredit);
         }
     }
 

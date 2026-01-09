@@ -13,25 +13,27 @@ import com.psi.Bijuli_Workspace.accounting.model.Account;
 
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
-    
-    Optional<Account> findByCode(String code);
-    
-    boolean existsByCode(String code);
-    
-    List<Account> findByType(AccountType type);
-    
-    List<Account> findByActiveTrue();
-    
-    List<Account> findByTypeAndActiveTrue(AccountType type);
-    
-    @Query("SELECT a FROM Account a WHERE " +
-           "LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
-           "LOWER(a.code) LIKE LOWER(CONCAT('%', :search, '%'))")
-    List<Account> searchAccounts(@Param("search") String search);
-    
-    @Query("SELECT a FROM Account a WHERE a.type = :type AND " +
-           "(LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
-           "LOWER(a.code) LIKE LOWER(CONCAT('%', :search, '%')))")
-    List<Account> searchAccountsByType(@Param("type") AccountType type, 
-                                       @Param("search") String search);
+
+       Optional<Account> findByCode(String code);
+
+       boolean existsByCode(String code);
+
+       List<Account> findByType(AccountType type);
+
+       List<Account> findByActiveTrue();
+
+       List<Account> findByTypeAndActiveTrue(AccountType type);
+
+       @Query("SELECT a FROM Account a WHERE " +
+                     "LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+                     "LOWER(a.code) LIKE LOWER(CONCAT('%', :search, '%'))")
+       List<Account> searchAccounts(@Param("search") String search);
+
+       @Query("SELECT a FROM Account a WHERE a.type = :type AND " +
+                     "(LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+                     "LOWER(a.code) LIKE LOWER(CONCAT('%', :search, '%')))")
+       List<Account> searchAccountsByType(@Param("type") AccountType type,
+                     @Param("search") String search);
+
+       List<Account> findByTypeOrderByCodeAsc(AccountType type);
 }

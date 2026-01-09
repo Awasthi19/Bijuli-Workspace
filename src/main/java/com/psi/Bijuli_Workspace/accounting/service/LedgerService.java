@@ -12,9 +12,14 @@ import com.psi.Bijuli_Workspace.accounting.dto.account.AccountDTO;
 import com.psi.Bijuli_Workspace.accounting.dto.ledger.LedgerDTO;
 import com.psi.Bijuli_Workspace.accounting.dto.ledger.LedgerEntryDTO;
 import com.psi.Bijuli_Workspace.accounting.enums.AccountType;
+import com.psi.Bijuli_Workspace.accounting.enums.VoucherStatus;
 import com.psi.Bijuli_Workspace.accounting.model.Account;
+import com.psi.Bijuli_Workspace.accounting.model.AccountOpeningBalance;
+import com.psi.Bijuli_Workspace.accounting.model.FinancialYear;
 import com.psi.Bijuli_Workspace.accounting.model.VoucherEntry;
+import com.psi.Bijuli_Workspace.accounting.repository.AccountOpeningBalanceRepository;
 import com.psi.Bijuli_Workspace.accounting.repository.AccountRepository;
+import com.psi.Bijuli_Workspace.accounting.repository.FinancialYearRepository;
 import com.psi.Bijuli_Workspace.accounting.repository.VoucherEntryRepository;
 
 @Service
@@ -22,75 +27,80 @@ public class LedgerService {
 
     private final AccountRepository accountRepository;
     private final VoucherEntryRepository voucherEntryRepository;
+    private final AccountOpeningBalanceRepository openingBalanceRepository;
+    private final FinancialYearRepository financialYearRepository;
 
     public LedgerService(AccountRepository accountRepository,
-                         VoucherEntryRepository voucherEntryRepository) {
+                         VoucherEntryRepository voucherEntryRepository,
+                         AccountOpeningBalanceRepository openingBalanceRepository,
+                         FinancialYearRepository financialYearRepository) {
         this.accountRepository = accountRepository;
         this.voucherEntryRepository = voucherEntryRepository;
+        this.openingBalanceRepository = openingBalanceRepository;
+        this.financialYearRepository = financialYearRepository;
     }
+
+    // =========================
+    // PUBLIC APIs
+    // =========================
 
     @Transactional(readOnly = true)
     public LedgerDTO getLedger(Long accountId) {
-        Account account = accountRepository.findById(accountId)
-            .orElseThrow(() -> new RuntimeException("Account not found with id: " + accountId));
-
-        return generateLedger(account, null, null);
+        Account account = getAccount(accountId);
+        FinancialYear financialYear = getCurrentFinancialYear();
+        return generateLedger(account, financialYear, null, null);
     }
 
     @Transactional(readOnly = true)
     public LedgerDTO getLedgerByDateRange(Long accountId,
                                          LocalDate startDate,
                                          LocalDate endDate) {
-        Account account = accountRepository.findById(accountId)
-            .orElseThrow(() -> new RuntimeException("Account not found with id: " + accountId));
-
-        return generateLedger(account, startDate, endDate);
+        Account account = getAccount(accountId);
+        FinancialYear financialYear = getCurrentFinancialYear();
+        return generateLedger(account, financialYear, startDate, endDate);
     }
 
+    // =========================
+    // CORE LOGIC
+    // =========================
+
     private LedgerDTO generateLedger(Account account,
+                                     FinancialYear financialYear,
                                      LocalDate startDate,
                                      LocalDate endDate) {
+
+        // ---- Opening Balance ----
+        BigDecimal openingBalance = openingBalanceRepository
+                .findByAccountAndFinancialYear(account, financialYear)
+                .map(AccountOpeningBalance::getOpeningBalance)
+                .orElse(BigDecimal.ZERO);
 
         List<VoucherEntry> voucherEntries;
 
         if (startDate != null && endDate != null) {
             voucherEntries = voucherEntryRepository
-                .findByAccountIdAndDateRange(account.getId(), startDate, endDate);
+                    .findPostedByAccountAndDateRange(
+                            account.getId(),
+                            VoucherStatus.POSTED,
+                            startDate,
+                            endDate);
         } else {
             voucherEntries = voucherEntryRepository
-                .findByAccountIdOrderByDate(account.getId());
+                    .findPostedByAccount(
+                            account.getId(),
+                            VoucherStatus.POSTED);
         }
 
         List<LedgerEntryDTO> ledgerEntries = new ArrayList<>();
-        BigDecimal runningBalance;
+        BigDecimal runningBalance = openingBalance;
 
-        // Opening balance
-        BigDecimal openingBalance = account.getBalance();
+        // ---- Opening Entry ----
+        ledgerEntries.add(createOpeningEntry(account, openingBalance, startDate));
 
-        LedgerEntryDTO openingEntry = new LedgerEntryDTO();
-        openingEntry.setDate(startDate != null
-                ? startDate
-                : LocalDate.now().withDayOfMonth(1));
-        openingEntry.setVoucherNo("-");
-        openingEntry.setDescription("Opening Balance");
+        BigDecimal totalDebit = BigDecimal.ZERO;
+        BigDecimal totalCredit = BigDecimal.ZERO;
 
-        if (isDebitAccount(account.getType())) {
-            openingEntry.setDebit(openingBalance);
-            openingEntry.setCredit(BigDecimal.ZERO);
-        } else {
-            openingEntry.setDebit(BigDecimal.ZERO);
-            openingEntry.setCredit(openingBalance);
-        }
-
-        openingEntry.setBalance(openingBalance);
-
-        ledgerEntries.add(openingEntry);
-        runningBalance = openingBalance;
-
-        BigDecimal totalDebit = openingEntry.getDebit();
-        BigDecimal totalCredit = openingEntry.getCredit();
-
-        // Voucher entries
+        // ---- Voucher Entries ----
         for (VoucherEntry vEntry : voucherEntries) {
 
             if (isDebitAccount(account.getType())) {
@@ -117,24 +127,62 @@ public class LedgerService {
             totalCredit = totalCredit.add(vEntry.getCredit());
         }
 
+        // ---- Account DTO ----
         AccountDTO accountDTO = new AccountDTO();
         accountDTO.setId(account.getId());
         accountDTO.setCode(account.getCode());
         accountDTO.setName(account.getName());
         accountDTO.setType(account.getType());
         accountDTO.setFormNo(account.getFormNo());
-        accountDTO.setBalance(account.getBalance());
         accountDTO.setActive(account.getActive());
 
+        // ---- Ledger DTO ----
         LedgerDTO ledgerDTO = new LedgerDTO();
         ledgerDTO.setAccount(accountDTO);
         ledgerDTO.setEntries(ledgerEntries);
+        ledgerDTO.setOpeningBalance(openingBalance);
         ledgerDTO.setTotalDebit(totalDebit);
         ledgerDTO.setTotalCredit(totalCredit);
-        ledgerDTO.setOpeningBalance(openingBalance);
         ledgerDTO.setClosingBalance(runningBalance);
 
         return ledgerDTO;
+    }
+
+    // =========================
+    // HELPERS
+    // =========================
+
+    private LedgerEntryDTO createOpeningEntry(Account account,
+                                              BigDecimal openingBalance,
+                                              LocalDate startDate) {
+
+        LedgerEntryDTO entry = new LedgerEntryDTO();
+        entry.setDate(startDate != null ? startDate : LocalDate.now());
+        entry.setVoucherNo("-");
+        entry.setDescription("Opening Balance");
+
+        if (isDebitAccount(account.getType())) {
+            entry.setDebit(openingBalance);
+            entry.setCredit(BigDecimal.ZERO);
+        } else {
+            entry.setDebit(BigDecimal.ZERO);
+            entry.setCredit(openingBalance);
+        }
+
+        entry.setBalance(openingBalance);
+        return entry;
+    }
+
+    private Account getAccount(Long accountId) {
+        return accountRepository.findById(accountId)
+                .orElseThrow(() ->
+                        new RuntimeException("Account not found with id: " + accountId));
+    }
+
+    private FinancialYear getCurrentFinancialYear() {
+        return financialYearRepository.findCurrentFinancialYear()
+                .orElseThrow(() ->
+                        new RuntimeException("No active financial year found"));
     }
 
     private boolean isDebitAccount(AccountType type) {

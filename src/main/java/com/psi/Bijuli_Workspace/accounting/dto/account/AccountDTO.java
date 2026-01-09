@@ -4,49 +4,24 @@ import java.math.BigDecimal;
 
 import com.psi.Bijuli_Workspace.accounting.enums.AccountType;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-
 public class AccountDTO {
 
     private Long id;
-
-    @NotBlank(message = "Account code is required")
-    @Pattern(
-        regexp = "^[0-9A-Z-]+$",
-        message = "Account code must be alphanumeric"
-    )
     private String code;
-
-    @NotBlank(message = "Account name is required")
     private String name;
-
-    @NotNull(message = "Account type is required")
     private AccountType type;
-
-    @NotNull(message = "Form number is required")
     private Integer formNo;
-
     private BigDecimal balance;
-
     private Boolean active;
+
+    // -------- Hierarchy Info --------
+    private Long parentAccountId;
+    private String parentAccountName;
+    private Boolean hasSubAccounts;
 
     // -------- Constructors --------
 
     public AccountDTO() {
-    }
-
-    public AccountDTO(Long id, String code, String name,
-                      AccountType type, Integer formNo,
-                      BigDecimal balance, Boolean active) {
-        this.id = id;
-        this.code = code;
-        this.name = name;
-        this.type = type;
-        this.formNo = formNo;
-        this.balance = balance;
-        this.active = active;
     }
 
     // -------- Getters & Setters --------
@@ -105,5 +80,29 @@ public class AccountDTO {
 
     public void setActive(Boolean active) {
         this.active = active;
+    }
+
+    public Long getParentAccountId() {
+        return parentAccountId;
+    }
+
+    public void setParentAccountId(Long parentAccountId) {
+        this.parentAccountId = parentAccountId;
+    }
+
+    public String getParentAccountName() {
+        return parentAccountName;
+    }
+
+    public void setParentAccountName(String parentAccountName) {
+        this.parentAccountName = parentAccountName;
+    }
+
+    public Boolean getHasSubAccounts() {
+        return hasSubAccounts;
+    }
+
+    public void setHasSubAccounts(Boolean hasSubAccounts) {
+        this.hasSubAccounts = hasSubAccounts;
     }
 }

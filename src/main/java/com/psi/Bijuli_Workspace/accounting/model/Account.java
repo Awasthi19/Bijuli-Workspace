@@ -1,7 +1,8 @@
 package com.psi.Bijuli_Workspace.accounting.model;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.psi.Bijuli_Workspace.accounting.enums.AccountType;
 
@@ -9,9 +10,13 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -37,9 +42,6 @@ public class Account {
     @Column(nullable = false)
     private Integer formNo;
 
-    @Column(precision = 15, scale = 2)
-    private BigDecimal balance;
-
     @Column(nullable = false)
     private Boolean active;
 
@@ -48,10 +50,18 @@ public class Account {
 
     private LocalDateTime updatedAt;
 
+    // ---------- Hierarchy (Sub Accounts) ----------
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_account_id")
+    private Account parentAccount;
+
+    @OneToMany(mappedBy = "parentAccount")
+    private List<Account> subAccounts = new ArrayList<>();
+
     // -------- Constructors --------
 
     public Account() {
-        this.balance = BigDecimal.ZERO;
         this.active = true;
     }
 
@@ -60,7 +70,6 @@ public class Account {
         this.name = name;
         this.type = type;
         this.formNo = formNo;
-        this.balance = BigDecimal.ZERO;
         this.active = true;
     }
 
@@ -119,14 +128,6 @@ public class Account {
         this.formNo = formNo;
     }
 
-    public BigDecimal getBalance() {
-        return balance;
-    }
-
-    public void setBalance(BigDecimal balance) {
-        this.balance = balance;
-    }
-
     public Boolean getActive() {
         return active;
     }
@@ -145,5 +146,21 @@ public class Account {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Account getParentAccount() {
+        return parentAccount;
+    }
+
+    public void setParentAccount(Account parentAccount) {
+        this.parentAccount = parentAccount;
+    }
+
+    public List<Account> getSubAccounts() {
+        return subAccounts;
+    }
+
+    public void setSubAccounts(List<Account> subAccounts) {
+        this.subAccounts = subAccounts;
     }
 }
