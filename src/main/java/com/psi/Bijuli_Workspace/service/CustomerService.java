@@ -22,6 +22,7 @@ import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
+import com.psi.Bijuli_Workspace.repository.TransformerRepository;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 
 @Service
@@ -35,6 +36,9 @@ public class CustomerService {
 
     @Autowired
     private AmpereRatingRepository ampereRatingRepository;
+
+    @Autowired
+    private TransformerRepository transformerRepository;
 
     @Autowired
     private NumberGenerator numberGenerator;
@@ -73,6 +77,10 @@ public class CustomerService {
         if (request.getAmpereRatingId() != null) {
             ampereRatingRepository.findById(request.getAmpereRatingId())
                     .ifPresent(customer::setAmpereRating);
+        }
+        if (request.getTransformerId() != null) {
+            transformerRepository.findById(request.getTransformerId())
+                    .ifPresent(customer::setTransformer);
         }
 
         // Optional fields: only set if provided
@@ -324,6 +332,11 @@ public class CustomerService {
         if (request.getAmpereRatingId() != null) {
             ampereRatingRepository.findById(request.getAmpereRatingId())
                     .ifPresent(customer::setAmpereRating);
+        }
+
+        if (request.getTransformerId() != null) {
+            transformerRepository.findById(request.getTransformerId())
+                    .ifPresent(customer::setTransformer);
         }
 
         Optional.ofNullable(request.getMeterSerial())

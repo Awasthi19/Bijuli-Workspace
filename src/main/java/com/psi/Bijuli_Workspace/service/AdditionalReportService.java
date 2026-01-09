@@ -1,0 +1,220 @@
+package com.psi.Bijuli_Workspace.service;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
+import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
+import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
+import com.psi.Bijuli_Workspace.enums.ChargeDisplayType;
+import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
+import com.psi.Bijuli_Workspace.model.Charge;
+import com.psi.Bijuli_Workspace.model.ChargePayment;
+import com.psi.Bijuli_Workspace.model.Customer;
+import com.psi.Bijuli_Workspace.model.LedgerEntry;
+import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
+import com.psi.Bijuli_Workspace.model.PenaltyCharge;
+import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
+import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
+import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
+import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
+
+@Service
+public class AdditionalReportService {
+
+    @Autowired
+    private LedgerEntryRepository ledgerEntryRepository;
+
+    @Autowired
+    private ChargePaymentRepository chargePaymentRepository;
+
+    @Autowired
+    private ChargeReportRepository chargeReportRepository;
+
+    /**
+     * Generate a report of all paid bills within a date range
+     * 
+     * @param startDate Start date of the range
+     * @param endDate   End date of the range
+     * @return GeneralReportWithReceipts containing list of paid bills
+     */
+    @Transactional(readOnly = true)
+    public GeneralReportWithReceipts getGeneralReportWithReceipts(
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        // Convert LocalDate to LocalDateTime (start of day and end of day)
+        LocalDateTime start = startDate.atStartOfDay();
+        LocalDateTime end = endDate.atTime(23, 59, 59);
+
+        // Fetch all payment ledger entries in the date range
+        List<LedgerEntry> paymentLedgerEntries = ledgerEntryRepository
+                .findPaymentLedgerEntriesByReceiptInRange(start, end);
+
+        // OPTIMIZATION: Fetch all charge payments in bulk to avoid N+1
+        List<ChargePayment> allChargePayments = chargePaymentRepository
+                .findByReceiptNumberIn(
+                    paymentLedgerEntries.stream()
+                        .map(LedgerEntry::getReceiptNumber)
+                        .toList()
+                );
+
+        // Group charge payments by receipt number for quick lookup
+        Map<Long, List<ChargePayment>> chargePaymentsByReceipt = allChargePayments.stream()
+                .collect(Collectors.groupingBy(cp -> cp.getReceiptNumber().getId()));
+
+        // Build report with all paid bills
+        GeneralReportWithReceipts report = new GeneralReportWithReceipts();
+        List<PaidBillDTO> paidBills = new ArrayList<>();
+
+        for (LedgerEntry paymentEntry : paymentLedgerEntries) {
+            Customer customer = paymentEntry.getCustomer();
+            
+            // Get charge payments from in-memory map instead of database query
+            List<ChargePayment> chargePayments = chargePaymentsByReceipt
+                    .getOrDefault(paymentEntry.getReceiptNumber().getId(), List.of());
+
+            PaidBillDTO paidBill = buildBasePaidBill(paymentEntry, customer);
+            paidBill.setChargePayments(buildChargeRows(chargePayments));
+
+            paidBills.add(paidBill);
+        }
+
+        report.setPaidBills(paidBills);
+        report.setStartDate(startDate);
+        report.setEndDate(endDate);
+        report.setTotalReceipts(paidBills.size());
+        report.setTotalAmount(calculateTotalAmount(paidBills));
+
+        // Fetch additional report data
+        List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = chargeReportRepository
+                .getCollectorPaymentMethodSummary(startDate, endDate);
+        List<CancelledChargeDTO> cancelledCharges = chargeReportRepository
+                .findChargesInDateRange(startDate, endDate);
+        List<CancelledReceiptDTO> cancelledReceipts = chargeReportRepository
+                .findCancelledReceipts(startDate, endDate);
+        List<IndividualAdminChargesDTO> individualAdministrativeCharges = chargeReportRepository
+                .findIndividualAdministrativeCharges(startDate, endDate);
+
+        // Get the discount for the date range
+        BigDecimal discountAmount = chargeReportRepository.getDiscountSumAmountByDateBetween(startDate, endDate);
+
+        // Set all report data
+        report.setCollectorPaymentMethodReport(collectorPaymentMethodReport);
+        report.setCancelledCharges(cancelledCharges);
+        report.setCancelledReceipts(cancelledReceipts);
+        report.setIndividualAdministrativeCharges(individualAdministrativeCharges);
+        report.setDiscountAmount(discountAmount);
+
+        return report;
+    }
+
+    // ====================================================================
+    // ================== 🔥 HELPER METHODS ===============================
+    // ====================================================================
+
+    private PaidBillDTO buildBasePaidBill(LedgerEntry paymentEntry, Customer customer) {
+        PaidBillDTO paidBill = new PaidBillDTO();
+        paidBill.setReceiptNumber(paymentEntry.getReceiptNumber().getName());
+        paidBill.setTotalAmount(paymentEntry.getCredit());
+        paidBill.setCustomerId(customer.getId());
+        paidBill.setBalanceAfterPayment(paymentEntry.getBalance());
+        paidBill.setCustomerName(customer.getCustomersNameEnglish());
+        paidBill.setCustomerNo(customer.getCustomerNo());
+        paidBill.setMobileNumber(customer.getMobileNumber());
+        paidBill.setAddress(customer.getAddressEnglish());
+        paidBill.setReceivedBy(paymentEntry.getEntryBy());
+        paidBill.setPaymentDate(
+                DateFormatterUtil.formatToBSWithTime(paymentEntry.getDate()));
+        return paidBill;
+    }
+
+    private List<ChargePaymentDTO> buildChargeRows(List<ChargePayment> chargePayments) {
+
+        List<ChargePaymentDTO> rows = new ArrayList<>();
+        Map<ChargeDisplayType, BigDecimal> aggregation = new LinkedHashMap<>();
+
+        for (ChargePayment cp : chargePayments) {
+
+            Charge charge = cp.getCharge();
+            ChargeDisplayType type = resolveDisplayType(charge);
+
+            // ✅ Aggregate ALL charge types
+            boolean shouldAggregate = type == ChargeDisplayType.METER_READING ||
+                    type == ChargeDisplayType.ADMINISTRATIVE ||
+                    type == ChargeDisplayType.PENALTY;
+
+            if (shouldAggregate) {
+                aggregation.merge(type, cp.getAmount(), BigDecimal::add);
+                continue;
+            }
+
+            // ❌ NOT aggregated → per charge row (only for OTHER types)
+            ChargePaymentDTO dto = new ChargePaymentDTO();
+            dto.setChargeId(charge.getId());
+            dto.setAmountPaid(cp.getAmount());
+            dto.setChargeDescription("अन्य शुल्क");
+            rows.add(dto);
+        }
+
+        // ✅ Add aggregated rows (only 3 types will appear here)
+        aggregation.forEach((type, amount) -> {
+            ChargePaymentDTO dto = new ChargePaymentDTO();
+            dto.setChargeId(null);
+            dto.setChargeDescription(displayLabel(type));
+            dto.setAmountPaid(amount);
+            rows.add(dto);
+        });
+
+        return rows;
+    }
+
+    private ChargeDisplayType resolveDisplayType(Charge charge) {
+
+        // ✅ ALL penalties aggregated together
+        if (charge instanceof PenaltyCharge) {
+            return ChargeDisplayType.PENALTY;
+        }
+
+        // ✅ ALL meter reading charges aggregated together
+        if (charge instanceof MeterReadingCharge) {
+            return ChargeDisplayType.METER_READING;
+        }
+
+        // ✅ ALL administrative charges aggregated together
+        if (charge instanceof AdministrativeCharge) {
+            return ChargeDisplayType.ADMINISTRATIVE;
+        }
+
+        return ChargeDisplayType.OTHER;
+    }
+
+    private String displayLabel(ChargeDisplayType type) {
+        return switch (type) {
+            case METER_READING -> "विद्युत महसुल";
+            case ADMINISTRATIVE -> "विविध शुल्क";
+            case PENALTY -> "जरिवाना";
+            default -> "अन्य शुल्क";
+        };
+    }
+
+    private BigDecimal calculateTotalAmount(List<PaidBillDTO> paidBills) {
+        return paidBills.stream()
+                .map(PaidBillDTO::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+}

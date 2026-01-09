@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
+import com.psi.Bijuli_Workspace.dto.additional_report.MeterRankingFlatDTO;
 
 @Repository
 public interface MeterReadingChargeRepository extends JpaRepository<MeterReadingCharge, Long> {
@@ -104,4 +105,39 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
             """, nativeQuery = true)
     List<Object[]> findCustomersWithoutReadingForMonth(@Param("year") int year, @Param("month") int month);
 
+    @Query("""
+                SELECT new com.psi.Bijuli_Workspace.dto.additional_report.MeterRankingFlatDTO(
+                    c.customersNameEnglish,
+                    c.customerNo,
+                    ct.customerTypeName,
+                    ar.ampereRating,
+                    c.meterSerial,
+                    mrc.consumptionUnits,
+                    COALESCE(t.transformerName, 'UNASSIGNED')
+                )
+                FROM MeterReadingCharge mrc
+                JOIN mrc.customer c
+                JOIN c.customerType ct
+                JOIN c.ampereRating ar
+                LEFT JOIN c.transformer t
+                WHERE mrc.year = :year
+                  AND mrc.month = :month
+                  AND mrc.cancelled = false
+                  AND mrc.uploadDate = (
+                        SELECT MAX(m2.uploadDate)
+                        FROM MeterReadingCharge m2
+                        WHERE m2.customer = mrc.customer
+                          AND m2.year = :year
+                          AND m2.month = :month
+                          AND m2.cancelled = false
+                  )
+                ORDER BY
+                    COALESCE(t.transformerName, 'UNASSIGNED'),
+                    ct.customerTypeName,
+                    ar.ampereRating,
+                    mrc.consumptionUnits DESC
+            """)
+    List<MeterRankingFlatDTO> fetchRankingData(
+            @Param("year") int year,
+            @Param("month") int month);
 }

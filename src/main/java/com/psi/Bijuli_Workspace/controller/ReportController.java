@@ -2,6 +2,7 @@ package com.psi.Bijuli_Workspace.controller;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -22,22 +23,32 @@ import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingDTO;
+import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.OfficePhotos;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.Branch;
+import com.psi.Bijuli_Workspace.service.AdditionalReportService;
 import com.psi.Bijuli_Workspace.service.CustomerService;
 import com.psi.Bijuli_Workspace.service.ReportService;
+import com.psi.Bijuli_Workspace.service.MeterRankingService;
 
 @RestController
 @RequestMapping("/api/report")
 public class ReportController {
+
     @Autowired
     private ReportService reportService;
 
     @Autowired
+    private AdditionalReportService additionalReportService;
+
+    @Autowired
     private CustomerService customerService;
+
+    @Autowired
+    private MeterRankingService meterRankingService;
 
     @GetMapping("/meter-reading")
     public ResponseEntity<List<MeterReadingDTO>> getMeterReadings(@RequestParam Long customerId) {
@@ -122,6 +133,20 @@ public class ReportController {
             officePhotos.setTitlephoto(branch.getTitlephoto());
         }
         return ResponseEntity.ok(officePhotos);
+    }
+
+    @GetMapping("/general-report-with-receipts")
+    public ResponseEntity<GeneralReportWithReceipts> getGeneralReportWithReceipts(
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate) {
+        GeneralReportWithReceipts report = additionalReportService.getGeneralReportWithReceipts(startDate, endDate);
+        return ResponseEntity.ok(report);
+    }
+
+    @GetMapping("/unit-consumption-report")
+    public ResponseEntity<Map<String, Object>> getUnitConsumptionReport(@RequestParam int year,
+            @RequestParam int month) {
+         return ResponseEntity.ok(meterRankingService.getMeterRanking(year, month));
     }
 
 }

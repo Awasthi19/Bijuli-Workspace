@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.AmpereRatingDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.BillingSettingsDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.CustomerTypeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupChargeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupSubchargeDTO;
@@ -124,6 +125,52 @@ public class RateSetupController {
                 "Deleted customer type",
                 "0");
         billingSettingsService.deleteCustomerType(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // Transformer Endpoints
+    @GetMapping("/transformers")
+    public ResponseEntity<List<TransformerDTO>> getTransformers() {
+        return ResponseEntity.ok(billingSettingsService.getTransformers());
+    }
+
+    @PostMapping("/transformers")
+    public ResponseEntity<TransformerDTO> addTransformer(@RequestBody TransformerDTO dto) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        String username = authentication.getName();
+        ActivityLogger.log(
+                username,
+                0L,
+                "Added new transformer",
+                dto.getTransformerName());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(billingSettingsService.addTransformer(dto.getTransformerName()));
+    }
+
+    @PutMapping("/transformers/{id}")
+    public ResponseEntity<TransformerDTO> updateTransformer(@PathVariable Long id, @RequestBody TransformerDTO dto) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
+        String username = authentication.getName();
+        ActivityLogger.log(
+                username,
+                id,
+                "Updated transformer",
+                dto.getTransformerName());
+        return ResponseEntity.ok(billingSettingsService.updateTransformer(id, dto.getTransformerName()));
+    }
+
+    @DeleteMapping("/transformers/{id}")
+    public ResponseEntity<Void> deleteTransformer(@PathVariable Long id) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        ActivityLogger.log(
+                username,
+                id,
+                "Deleted transformer",
+                "0");
+        billingSettingsService.deleteTransformer(id);
         return ResponseEntity.noContent().build();
     }
 
@@ -245,8 +292,7 @@ public class RateSetupController {
                 username,
                 0L,
                 "Added new rate",
-                dto.getRateType().toString()
-        );
+                dto.getRateType().toString());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(billingSettingsService.addRate(dto));
     }

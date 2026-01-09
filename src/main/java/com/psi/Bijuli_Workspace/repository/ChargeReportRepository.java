@@ -211,6 +211,37 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
      * @param endDate   ending date for the range
      * @return List of IndividualAdminChargesDTO
      */
+    // @Query(value = """
+    // SELECT
+    // SUM(cp.amount) AS amount,
+    // ac.description AS description
+    // FROM
+    // charge_payment cp
+    // JOIN
+    // charge c ON cp.charge_id = c.id
+    // JOIN
+    // administrative_charge ac ON c.id = ac.id
+    // WHERE
+    // c.charge_type = 'A'
+    // AND cp.paid_date >= :startDate
+    // AND cp.paid_date <= DATE(:endDate) + INTERVAL '1 day'
+    // AND cp.cancelled = false
+    // GROUP BY
+    // ac.description
+    // ORDER BY
+    // ac.description
+    // """, nativeQuery = true)
+    // List<IndividualAdminChargesDTO> findIndividualAdministrativeCharges(
+    // @Param("startDate") LocalDate startDate,
+    // @Param("endDate") LocalDate endDate);
+
+    /**
+     * Find individual administrative charges within the given date range
+     * 
+     * @param startDate starting date for the range
+     * @param endDate   ending date for the range
+     * @return List of IndividualAdminChargesDTO
+     */
     @Query(value = """
             SELECT
                 SUM(cp.amount) AS amount,
@@ -226,6 +257,7 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                 AND cp.paid_date >= :startDate
                 AND cp.paid_date <= DATE(:endDate) + INTERVAL '1 day'
                 AND cp.cancelled = false
+                AND cp.receipt_number_id IS NOT NULL
             GROUP BY
                 ac.description
             ORDER BY

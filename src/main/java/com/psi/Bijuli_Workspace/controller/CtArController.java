@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.psi.Bijuli_Workspace.dto.AmpereRatingDTO;
 import com.psi.Bijuli_Workspace.dto.CustomerTypeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
 import com.psi.Bijuli_Workspace.service.CtArService;
 
 @RestController
@@ -27,9 +28,11 @@ public class CtArController {
         
         List<CustomerTypeDTO> customerTypes = ctArService.getAllCustomerTypes();
         List<AmpereRatingDTO> ampereRatings = ctArService.getAllAmpereRatings();
+        List<TransformerDTO> transformers = ctArService.getAllTransformers();
         
         response.put("customerTypes", customerTypes);
         response.put("ampereRatings", ampereRatings);
+        response.put("transformers", transformers);
         
         return ResponseEntity.ok(response);
     }

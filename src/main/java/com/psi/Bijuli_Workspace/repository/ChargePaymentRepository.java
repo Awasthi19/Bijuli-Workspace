@@ -106,4 +106,13 @@ public interface ChargePaymentRepository extends JpaRepository<ChargePayment, Lo
             """)
     BigDecimal sumPaidAmount(@Param("chargeId") Long chargeId);
 
+    @Query("""
+            SELECT cp
+            FROM ChargePayment cp
+            JOIN FETCH cp.charge c
+            JOIN FETCH cp.receiptNumber rn
+            WHERE rn IN :receiptNumbers
+            """)
+    List<ChargePayment> findByReceiptNumberIn(@Param("receiptNumbers") List<ReceiptNumber> receiptNumbers);
+
 }

@@ -14,7 +14,8 @@ public class DailyReceiptDetailDTO {
     public DailyReceiptDetailDTO() {
     }
 
-    public DailyReceiptDetailDTO(String receiptNumber, String receiptDate, BigDecimal creditAmount, String entryBy, String customerNo, String customerNameEnglish) {
+    public DailyReceiptDetailDTO(String receiptNumber, String receiptDate, BigDecimal creditAmount, String entryBy,
+            String customerNo, String customerNameEnglish) {
         this.receiptNumber = receiptNumber;
         this.receiptDate = receiptDate;
         this.creditAmount = creditAmount;
@@ -73,4 +74,3 @@ public class DailyReceiptDetailDTO {
         this.customerNameEnglish = customerNameEnglish;
     }
 }
-

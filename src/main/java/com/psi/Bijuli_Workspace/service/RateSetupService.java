@@ -10,11 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.AmpereRatingDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.BillingSettingsDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.CustomerTypeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupChargeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupSubchargeDTO;
 import com.psi.Bijuli_Workspace.model.AmpereRating;
 import com.psi.Bijuli_Workspace.model.CustomerType;
+import com.psi.Bijuli_Workspace.model.Transformer;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
 import com.psi.Bijuli_Workspace.model.SetupCharge;
@@ -24,6 +26,9 @@ import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.repository.SetupChargeRepository;
 import com.psi.Bijuli_Workspace.repository.SetupSubchargeRepository;
+import com.psi.Bijuli_Workspace.repository.TransformerRepository;
+
+
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -35,6 +40,9 @@ public class RateSetupService {
 
     @Autowired
     private CustomerTypeRepository customerTypeRepository;
+
+    @Autowired
+    private TransformerRepository transformerRepository;
 
     @Autowired
     private SetupChargeRepository setupChargeRepository;
@@ -54,6 +62,9 @@ public class RateSetupService {
                 .collect(Collectors.toList()));
         settings.setCustomerTypes(customerTypeRepository.findAll().stream()
                 .map(this::toCustomerTypeDTO)
+                .collect(Collectors.toList()));
+        settings.setTransformers(transformerRepository.findAll().stream()
+                .map(this::toTransformerDTO)
                 .collect(Collectors.toList()));
         settings.setSetupCharges(setupChargeRepository.findAll().stream()
                 .map(this::toSetupChargeDTO)
@@ -83,6 +94,14 @@ public class RateSetupService {
     public List<CustomerTypeDTO> getCustomerTypes() {
         return customerTypeRepository.findAll().stream()
                 .map(this::toCustomerTypeDTO)
+                .collect(Collectors.toList());
+    }
+
+    // Dedicated method for Transformers
+    @Transactional(readOnly = true)
+    public List<TransformerDTO> getTransformers() {
+        return transformerRepository.findAll().stream()
+                .map(this::toTransformerDTO)
                 .collect(Collectors.toList());
     }
 
@@ -158,6 +177,27 @@ public class RateSetupService {
     @Transactional
     public void deleteCustomerType(Long id) {
         customerTypeRepository.deleteById(id);
+    }
+
+    // Transformer Operations
+    @Transactional
+    public TransformerDTO addTransformer(String transformerName) {
+        Transformer entity = new Transformer();
+        entity.setTransformerName(transformerName);
+        return toTransformerDTO(transformerRepository.save(entity));
+    }
+
+    @Transactional
+    public TransformerDTO updateTransformer(Long id, String transformerName) {
+        Transformer entity = transformerRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Transformer not found"));
+        entity.setTransformerName(transformerName);
+        return toTransformerDTO(transformerRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteTransformer(Long id) {
+        transformerRepository.deleteById(id);
     }
 
     // Setup Charge Operations
@@ -278,6 +318,13 @@ public class RateSetupService {
         CustomerTypeDTO dto = new CustomerTypeDTO();
         dto.setId(entity.getId());
         dto.setCustomerTypeName(entity.getCustomerTypeName());
+        return dto;
+    }
+
+    private TransformerDTO toTransformerDTO(Transformer entity) {
+        TransformerDTO dto = new TransformerDTO();
+        dto.setId(entity.getId());
+        dto.setTransformerName(entity.getTransformerName());
         return dto;
     }
 

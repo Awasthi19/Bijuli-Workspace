@@ -2,9 +2,12 @@ package com.psi.Bijuli_Workspace.dto.ratesetupdto;
 
 import java.util.List;
 
+import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
+
 public class BillingSettingsDTO {
     private List<AmpereRatingDTO> ampereRatings;
     private List<CustomerTypeDTO> customerTypes;
+    private List<TransformerDTO> transformers;
     private List<SetupChargeDTO> setupCharges;
     private List<SetupSubchargeDTO> setupSubcharges;
     private List<RateDTO> consumptionRates;
@@ -58,4 +61,12 @@ public class BillingSettingsDTO {
     public void setPenaltyRates(List<RateDTO> penaltyRates) {
         this.penaltyRates = penaltyRates;
     }
+
+    public List<TransformerDTO> getTransformers() {
+        return transformers;
+    }
+    public void setTransformers(List<TransformerDTO> transformers) {
+        this.transformers = transformers;
+    }
+
 }

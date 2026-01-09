@@ -185,4 +185,19 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
                 AND cs.current_balance > 0
             """, nativeQuery = true)
     Page<Object[]> findCustomersWhoHaveNotPaidSinceMonths(@Param("monthsAgo") int monthsAgo, Pageable pageable);
+
+    @Query("""
+                SELECT le
+                FROM LedgerEntry le
+                JOIN FETCH le.receiptNumber rn
+                JOIN FETCH le.customer
+                WHERE le.credit > 0
+                  AND rn IS NOT NULL
+                  AND rn.cancelled = false
+                  AND le.date BETWEEN :start AND :end
+            """)
+    List<LedgerEntry> findPaymentLedgerEntriesByReceiptInRange(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
+
 }

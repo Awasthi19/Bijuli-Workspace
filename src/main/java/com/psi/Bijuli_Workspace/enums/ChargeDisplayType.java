@@ -6,5 +6,7 @@ public enum ChargeDisplayType {
     BIMA,
     METER_READING,
     METER_READING_PENALTY,
-    OTHER
+    OTHER,
+    ADMINISTRATIVE,
+    PENALTY
 }

@@ -16,6 +16,7 @@ public class CustomerRequest {
     private String mobileNumber;
     private Long customerTypeId;
     private Long ampereRatingId;
+    private Long transformerId;
     private String meterSerial;
     private String meterInitialReading;
     
@@ -56,6 +57,8 @@ public class CustomerRequest {
     public void setCustomerTypeId(Long customerTypeId) { this.customerTypeId = customerTypeId; }
     public Long getAmpereRatingId() { return ampereRatingId; }
     public void setAmpereRatingId(Long ampereRatingId) { this.ampereRatingId = ampereRatingId; }
+    public Long getTransformerId() { return transformerId; }
+    public void setTransformerId(Long transformerId) { this.transformerId = transformerId; }
     public String getMeterSerial() { return meterSerial; }
     public void setMeterSerial(String meterSerial) { this.meterSerial = meterSerial; }
     public String getMeterInitialReading() { return meterInitialReading; }

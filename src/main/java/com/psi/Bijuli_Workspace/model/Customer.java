@@ -45,60 +45,214 @@ public class Customer {
     @JoinColumn(name = "ampere_rating_id")
     private AmpereRating ampereRating;
 
+    @ManyToOne
+    @JoinColumn(name = "transformer_id")
+    private Transformer transformer;
+
     private String meterSerial;
     private BigDecimal meterInitialReading;
-    
+
     private boolean active = true;
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getCustomerNo() { return customerNo; }
-    public void setCustomerNo(String customerNo) { this.customerNo = customerNo; }
-    public LocalDate getRegistrationDate() { return registrationDate; }
-    public void setRegistrationDate(LocalDate registrationDate) { this.registrationDate = registrationDate; }
-    public String getCustomersNameEnglish() { return customersNameEnglish; }
-    public void setCustomersNameEnglish(String customersNameEnglish) { this.customersNameEnglish = customersNameEnglish; }
-    public String getCustomersNameNepali() { return customersNameNepali; }
-    public void setCustomersNameNepali(String customersNameNepali) { this.customersNameNepali = customersNameNepali; }
-    public String getCitizenshipNo() { return citizenshipNo; }
-    public void setCitizenshipNo(String citizenshipNo) { this.citizenshipNo = citizenshipNo; }
-    public LocalDate getCitizenshipIssueDate() { return citizenshipIssueDate; }
-    public void setCitizenshipIssueDate(LocalDate citizenshipIssueDate) { this.citizenshipIssueDate = citizenshipIssueDate; }
-    public String getCitizenshipIssueDistrict() { return citizenshipIssueDistrict; }
-    public void setCitizenshipIssueDistrict(String citizenshipIssueDistrict) { this.citizenshipIssueDistrict = citizenshipIssueDistrict; }
-    public String getAddressEnglish() { return addressEnglish; }
-    public void setAddressEnglish(String addressEnglish) { this.addressEnglish = addressEnglish; }
-    public String getAddressNepali() { return addressNepali; }
-    public void setAddressNepali(String addressNepali) { this.addressNepali = addressNepali; }
-    public String getMarga() { return marga; }
-    public void setMarga(String marga) { this.marga = marga; }
-    public String getMobileNumber() { return mobileNumber; }
-    public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
-    public CustomerType getCustomerType() { return customerType; }
-    public void setCustomerType(CustomerType customerType) { this.customerType = customerType; }
-    public String getMeterSerial() { return meterSerial; }
-    public void setMeterSerial(String meterSerial) { this.meterSerial = meterSerial; }
-    public BigDecimal getMeterInitialReading() { return meterInitialReading; }
-    public void setMeterInitialReading(BigDecimal meterInitialReading) { this.meterInitialReading = meterInitialReading; }
-    public String getNumberOfConsumers() { return numberOfConsumers; }
-    public void setNumberOfConsumers(String numberOfConsumers) { this.numberOfConsumers = numberOfConsumers; }
-    public String getGender() { return gender; }
-    public void setGender(String gender) { this.gender = gender; }
-    public String getSpouseName() { return spouseName; }
-    public void setSpouseName(String spouseName) { this.spouseName = spouseName; }
-    public String getFatherName() { return fatherName; }
-    public void setFatherName(String fatherName) { this.fatherName = fatherName; }
-    public String getGrandFatherName() { return grandFatherName; }
-    public void setGrandFatherName(String grandFatherName) { this.grandFatherName = grandFatherName; }
-    public String getNibedanDartaNumber() { return nibedanDartaNumber; }
-    public void setNibedanDartaNumber(String nibedanDartaNumber) { this.nibedanDartaNumber = nibedanDartaNumber; }
-    public LocalDate getDob() { return dob; }
-    public void setDob(LocalDate dob) { this.dob = dob; }
-    public boolean isActive() { return active; }
-    public void setActive(boolean active) { this.active = active; }
+    public Long getId() {
+        return id;
+    }
 
-    public AmpereRating getAmpereRating() { return ampereRating; }
-    public void setAmpereRating(AmpereRating ampereRating) { this.ampereRating = ampereRating; }
-    
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getCustomerNo() {
+        return customerNo;
+    }
+
+    public void setCustomerNo(String customerNo) {
+        this.customerNo = customerNo;
+    }
+
+    public LocalDate getRegistrationDate() {
+        return registrationDate;
+    }
+
+    public void setRegistrationDate(LocalDate registrationDate) {
+        this.registrationDate = registrationDate;
+    }
+
+    public String getCustomersNameEnglish() {
+        return customersNameEnglish;
+    }
+
+    public void setCustomersNameEnglish(String customersNameEnglish) {
+        this.customersNameEnglish = customersNameEnglish;
+    }
+
+    public String getCustomersNameNepali() {
+        return customersNameNepali;
+    }
+
+    public void setCustomersNameNepali(String customersNameNepali) {
+        this.customersNameNepali = customersNameNepali;
+    }
+
+    public String getCitizenshipNo() {
+        return citizenshipNo;
+    }
+
+    public void setCitizenshipNo(String citizenshipNo) {
+        this.citizenshipNo = citizenshipNo;
+    }
+
+    public LocalDate getCitizenshipIssueDate() {
+        return citizenshipIssueDate;
+    }
+
+    public void setCitizenshipIssueDate(LocalDate citizenshipIssueDate) {
+        this.citizenshipIssueDate = citizenshipIssueDate;
+    }
+
+    public String getCitizenshipIssueDistrict() {
+        return citizenshipIssueDistrict;
+    }
+
+    public void setCitizenshipIssueDistrict(String citizenshipIssueDistrict) {
+        this.citizenshipIssueDistrict = citizenshipIssueDistrict;
+    }
+
+    public String getAddressEnglish() {
+        return addressEnglish;
+    }
+
+    public void setAddressEnglish(String addressEnglish) {
+        this.addressEnglish = addressEnglish;
+    }
+
+    public String getAddressNepali() {
+        return addressNepali;
+    }
+
+    public void setAddressNepali(String addressNepali) {
+        this.addressNepali = addressNepali;
+    }
+
+    public String getMarga() {
+        return marga;
+    }
+
+    public void setMarga(String marga) {
+        this.marga = marga;
+    }
+
+    public String getMobileNumber() {
+        return mobileNumber;
+    }
+
+    public void setMobileNumber(String mobileNumber) {
+        this.mobileNumber = mobileNumber;
+    }
+
+    public CustomerType getCustomerType() {
+        return customerType;
+    }
+
+    public void setCustomerType(CustomerType customerType) {
+        this.customerType = customerType;
+    }
+
+    public String getMeterSerial() {
+        return meterSerial;
+    }
+
+    public void setMeterSerial(String meterSerial) {
+        this.meterSerial = meterSerial;
+    }
+
+    public BigDecimal getMeterInitialReading() {
+        return meterInitialReading;
+    }
+
+    public void setMeterInitialReading(BigDecimal meterInitialReading) {
+        this.meterInitialReading = meterInitialReading;
+    }
+
+    public String getNumberOfConsumers() {
+        return numberOfConsumers;
+    }
+
+    public void setNumberOfConsumers(String numberOfConsumers) {
+        this.numberOfConsumers = numberOfConsumers;
+    }
+
+    public String getGender() {
+        return gender;
+    }
+
+    public void setGender(String gender) {
+        this.gender = gender;
+    }
+
+    public String getSpouseName() {
+        return spouseName;
+    }
+
+    public void setSpouseName(String spouseName) {
+        this.spouseName = spouseName;
+    }
+
+    public String getFatherName() {
+        return fatherName;
+    }
+
+    public void setFatherName(String fatherName) {
+        this.fatherName = fatherName;
+    }
+
+    public String getGrandFatherName() {
+        return grandFatherName;
+    }
+
+    public void setGrandFatherName(String grandFatherName) {
+        this.grandFatherName = grandFatherName;
+    }
+
+    public String getNibedanDartaNumber() {
+        return nibedanDartaNumber;
+    }
+
+    public void setNibedanDartaNumber(String nibedanDartaNumber) {
+        this.nibedanDartaNumber = nibedanDartaNumber;
+    }
+
+    public LocalDate getDob() {
+        return dob;
+    }
+
+    public void setDob(LocalDate dob) {
+        this.dob = dob;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public AmpereRating getAmpereRating() {
+        return ampereRating;
+    }
+
+    public void setAmpereRating(AmpereRating ampereRating) {
+        this.ampereRating = ampereRating;
+    }
+
+    public Transformer getTransformer() {
+        return transformer;
+    }
+
+    public void setTransformer(Transformer transformer) {
+        this.transformer = transformer;
+    }
+
 }
