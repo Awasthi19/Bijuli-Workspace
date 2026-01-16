@@ -38,4 +38,6 @@ public interface FinancialYearRepository
     Optional<FinancialYear> findByStatus(FinancialYearStatus status);
 
     boolean existsByStatus(FinancialYearStatus status);
+
+    boolean existsByBsYear(Integer bsYear);
 }

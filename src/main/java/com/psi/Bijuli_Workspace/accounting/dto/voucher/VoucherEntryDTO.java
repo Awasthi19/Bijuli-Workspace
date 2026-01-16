@@ -12,6 +12,8 @@ public class VoucherEntryDTO {
     private BigDecimal credit;
     private String remarks;
 
+    private String accountTypeNepaliName;
+
     // -------- Constructors --------
 
     public VoucherEntryDTO() {
@@ -19,7 +21,7 @@ public class VoucherEntryDTO {
 
     public VoucherEntryDTO(Long id, Long accountId, String accountCode,
                            String accountName, BigDecimal debit,
-                           BigDecimal credit, String remarks) {
+                           BigDecimal credit, String remarks, String accountTypeNepaliName) {
         this.id = id;
         this.accountId = accountId;
         this.accountCode = accountCode;
@@ -27,6 +29,7 @@ public class VoucherEntryDTO {
         this.debit = debit;
         this.credit = credit;
         this.remarks = remarks;
+        this.accountTypeNepaliName = accountTypeNepaliName;
     }
 
     // -------- Getters & Setters --------
@@ -85,6 +88,14 @@ public class VoucherEntryDTO {
 
     public void setRemarks(String remarks) {
         this.remarks = remarks;
+    }
+
+    public String getAccountTypeNepaliName() {
+        return accountTypeNepaliName;
+    }
+
+    public void setAccountTypeNepaliName(String accountTypeNepaliName) {
+        this.accountTypeNepaliName = accountTypeNepaliName;
     }
 }
 

@@ -11,9 +11,8 @@ import java.util.List;
 
 public class CreateVoucherRequest {
 
-    @NotNull(message = "Voucher date is required")
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    private LocalDate voucherDate;
+    @NotBlank
+    private String voucherDate; // e.g. "2081-05-15"
 
     @NotBlank(message = "Description is required")
     private String description;
@@ -27,8 +26,8 @@ public class CreateVoucherRequest {
     public CreateVoucherRequest() {
     }
 
-    public CreateVoucherRequest(LocalDate voucherDate, String description,
-                                List<VoucherEntryRequest> entries) {
+    public CreateVoucherRequest(String voucherDate, String description,
+            List<VoucherEntryRequest> entries) {
         this.voucherDate = voucherDate;
         this.description = description;
         this.entries = entries;
@@ -36,11 +35,11 @@ public class CreateVoucherRequest {
 
     // -------- Getters & Setters --------
 
-    public LocalDate getVoucherDate() {
+    public String getVoucherDate() {
         return voucherDate;
     }
 
-    public void setVoucherDate(LocalDate voucherDate) {
+    public void setVoucherDate(String voucherDate) {
         this.voucherDate = voucherDate;
     }
 
@@ -60,4 +59,3 @@ public class CreateVoucherRequest {
         this.entries = entries;
     }
 }
-

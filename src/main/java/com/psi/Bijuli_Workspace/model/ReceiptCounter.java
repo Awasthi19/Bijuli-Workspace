@@ -16,7 +16,7 @@ public class ReceiptCounter {
 
     @Id
     @Column(name = "fiscal_year", nullable = false)
-    private int fiscalYear;
+    private int bsYear;
 
     @Id
     @Column(name = "payment_prefix", nullable = false, length = 1)
@@ -29,14 +29,14 @@ public class ReceiptCounter {
         // JPA
     }
 
-    public ReceiptCounter(int fiscalYear, String paymentPrefix) {
-        this.fiscalYear = fiscalYear;
+    public ReceiptCounter(int bsYear, String paymentPrefix) {
+        this.bsYear = bsYear;
         this.paymentPrefix = paymentPrefix;
         this.lastNumber = 0;
     }
 
-    public int getFiscalYear() {
-        return fiscalYear;
+    public int getBsYear() {
+        return bsYear;
     }
 
     public String getPaymentPrefix() {
@@ -56,13 +56,13 @@ public class ReceiptCounter {
      */
     static class ReceiptCounterId implements Serializable {
 
-        private int fiscalYear;
+        private int bsYear;
         private String paymentPrefix;
 
         public ReceiptCounterId() {}
 
-        public ReceiptCounterId(int fiscalYear, String paymentPrefix) {
-            this.fiscalYear = fiscalYear;
+        public ReceiptCounterId(int bsYear, String paymentPrefix) {
+            this.bsYear = bsYear;
             this.paymentPrefix = paymentPrefix;
         }
 
@@ -71,13 +71,13 @@ public class ReceiptCounter {
             if (this == o) return true;
             if (!(o instanceof ReceiptCounterId)) return false;
             ReceiptCounterId that = (ReceiptCounterId) o;
-            return fiscalYear == that.fiscalYear &&
+            return bsYear == that.bsYear &&
                    Objects.equals(paymentPrefix, that.paymentPrefix);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(fiscalYear, paymentPrefix);
+            return Objects.hash(bsYear, paymentPrefix);
         }
     }
 }

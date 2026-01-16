@@ -25,10 +25,10 @@ public class NepalPaySettlementScheduler {
     }
     
     // Runs every day at 23:55 PM for tenant2
-    @Scheduled(cron = "0 55 23 * * *")
-    public void runForTenant2() {
-        runForTenant("tenant2");
-    }
+    // @Scheduled(cron = "0 55 23 * * *")
+    // public void runForTenant2() {
+    //     runForTenant("tenant2");
+    // }
     
     private void runForTenant(String tenant) {
         logger.info("NepalPaySettlementScheduler started for tenant {}", tenant);

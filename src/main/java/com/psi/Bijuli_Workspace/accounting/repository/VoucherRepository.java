@@ -47,4 +47,24 @@ public interface VoucherRepository extends JpaRepository<Voucher, Long> {
             """)
     Integer findMaxVoucherNumber(@Param("prefix") String prefix);
 
+    @Query("""
+                SELECT v FROM Voucher v
+                WHERE v.financialYear.id = :financialYearId
+                  AND v.status = :status
+                  AND (
+                      LOWER(v.voucherNo) LIKE LOWER(CONCAT('%', :search, '%'))
+                      OR LOWER(v.description) LIKE LOWER(CONCAT('%', :search, '%'))
+                  )
+            """)
+    List<Voucher> searchVouchers(
+            @Param("financialYearId") Long financialYearId,
+            @Param("status") VoucherStatus status,
+            @Param("search") String search);
+
+    List<Voucher> findByFinancialYearId(Long financialYearId);
+
+    List<Voucher> findByStatusAndFinancialYearId(
+            VoucherStatus status,
+            Long financialYearId);
+
 }

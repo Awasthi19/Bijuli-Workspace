@@ -34,8 +34,13 @@ public class VoucherController {
         this.voucherService = voucherService;
     }
 
+    // ===========================
+    // READ
+    // ===========================
+
     @GetMapping
     public ResponseEntity<List<VoucherDTO>> getAllVouchers(
+            @RequestParam Long financialYearId,
             @RequestParam(required = false) VoucherStatus status,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
@@ -47,22 +52,25 @@ public class VoucherController {
 
         List<VoucherDTO> vouchers;
 
-        if (search != null && !search.isEmpty()) {
-            vouchers = voucherService.searchVouchers(search);
+        if (search != null && !search.isBlank()) {
+            vouchers = voucherService.searchVouchers(search, financialYearId);
         } else if (startDate != null && endDate != null) {
             vouchers = voucherService.getVouchersByDateRange(startDate, endDate);
         } else if (status != null) {
-            vouchers = voucherService.getVouchersByStatus(status);
+            vouchers = voucherService.getVouchersByStatus(status, financialYearId);
         } else {
-            vouchers = voucherService.getAllVouchers();
+            vouchers = voucherService.getAllVouchers(financialYearId);
         }
 
         return ResponseEntity.ok(vouchers);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<VoucherDTO> getVoucherById(@PathVariable Long id) {
-        VoucherDTO voucher = voucherService.getVoucherById(id);
+    public ResponseEntity<VoucherDTO> getVoucherById(
+            @PathVariable Long id,
+            @RequestParam Long financialYearId) {
+
+        VoucherDTO voucher = voucherService.getVoucherById(id, financialYearId);
         return ResponseEntity.ok(voucher);
     }
 
@@ -71,6 +79,10 @@ public class VoucherController {
         VoucherDTO voucher = voucherService.getVoucherByNo(voucherNo);
         return ResponseEntity.ok(voucher);
     }
+
+    // ===========================
+    // WRITE
+    // ===========================
 
     @PostMapping
     public ResponseEntity<VoucherDTO> createVoucher(
@@ -92,6 +104,12 @@ public class VoucherController {
     @PostMapping("/{id}/post")
     public ResponseEntity<VoucherDTO> postVoucher(@PathVariable Long id) {
         VoucherDTO voucher = voucherService.postVoucher(id);
+        return ResponseEntity.ok(voucher);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<VoucherDTO> cancelVoucher(@PathVariable Long id) {
+        VoucherDTO voucher = voucherService.cancelVoucher(id);
         return ResponseEntity.ok(voucher);
     }
 

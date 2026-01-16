@@ -21,6 +21,7 @@ import com.psi.Bijuli_Workspace.accounting.repository.AccountOpeningBalanceRepos
 import com.psi.Bijuli_Workspace.accounting.repository.AccountRepository;
 import com.psi.Bijuli_Workspace.accounting.repository.FinancialYearRepository;
 import com.psi.Bijuli_Workspace.accounting.repository.VoucherEntryRepository;
+import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 
 @Service
 public class LedgerService {
@@ -31,9 +32,9 @@ public class LedgerService {
     private final FinancialYearRepository financialYearRepository;
 
     public LedgerService(AccountRepository accountRepository,
-                         VoucherEntryRepository voucherEntryRepository,
-                         AccountOpeningBalanceRepository openingBalanceRepository,
-                         FinancialYearRepository financialYearRepository) {
+            VoucherEntryRepository voucherEntryRepository,
+            AccountOpeningBalanceRepository openingBalanceRepository,
+            FinancialYearRepository financialYearRepository) {
         this.accountRepository = accountRepository;
         this.voucherEntryRepository = voucherEntryRepository;
         this.openingBalanceRepository = openingBalanceRepository;
@@ -46,17 +47,30 @@ public class LedgerService {
 
     @Transactional(readOnly = true)
     public LedgerDTO getLedger(Long accountId) {
+        return getLedger(accountId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public LedgerDTO getLedger(Long accountId, Long financialYearId) {
         Account account = getAccount(accountId);
-        FinancialYear financialYear = getCurrentFinancialYear();
+        FinancialYear financialYear = resolveFinancialYear(financialYearId);
         return generateLedger(account, financialYear, null, null);
     }
 
     @Transactional(readOnly = true)
     public LedgerDTO getLedgerByDateRange(Long accountId,
-                                         LocalDate startDate,
-                                         LocalDate endDate) {
+            LocalDate startDate,
+            LocalDate endDate) {
+        return getLedgerByDateRange(accountId, startDate, endDate, null);
+    }
+
+    @Transactional(readOnly = true)
+    public LedgerDTO getLedgerByDateRange(Long accountId,
+            LocalDate startDate,
+            LocalDate endDate,
+            Long financialYearId) {
         Account account = getAccount(accountId);
-        FinancialYear financialYear = getCurrentFinancialYear();
+        FinancialYear financialYear = resolveFinancialYear(financialYearId);
         return generateLedger(account, financialYear, startDate, endDate);
     }
 
@@ -65,9 +79,9 @@ public class LedgerService {
     // =========================
 
     private LedgerDTO generateLedger(Account account,
-                                     FinancialYear financialYear,
-                                     LocalDate startDate,
-                                     LocalDate endDate) {
+            FinancialYear financialYear,
+            LocalDate startDate,
+            LocalDate endDate) {
 
         // ---- Opening Balance ----
         BigDecimal openingBalance = openingBalanceRepository
@@ -100,6 +114,12 @@ public class LedgerService {
         BigDecimal totalDebit = BigDecimal.ZERO;
         BigDecimal totalCredit = BigDecimal.ZERO;
 
+        if (isDebitAccount(account.getType())) {
+            totalDebit = totalDebit.add(openingBalance);
+        } else {
+            totalCredit = totalCredit.add(openingBalance);
+        }
+
         // ---- Voucher Entries ----
         for (VoucherEntry vEntry : voucherEntries) {
 
@@ -115,6 +135,7 @@ public class LedgerService {
 
             LedgerEntryDTO ledgerEntry = new LedgerEntryDTO();
             ledgerEntry.setDate(vEntry.getVoucher().getVoucherDate());
+            ledgerEntry.setDateBs(BSDateConverter.convertADToBSString(vEntry.getVoucher().getVoucherDate()));
             ledgerEntry.setVoucherNo(vEntry.getVoucher().getVoucherNo());
             ledgerEntry.setDescription(vEntry.getVoucher().getDescription());
             ledgerEntry.setDebit(vEntry.getDebit());
@@ -139,6 +160,7 @@ public class LedgerService {
         // ---- Ledger DTO ----
         LedgerDTO ledgerDTO = new LedgerDTO();
         ledgerDTO.setAccount(accountDTO);
+        ledgerDTO.setFiscalYearLabel(financialYear.getFiscalYearLabel());
         ledgerDTO.setEntries(ledgerEntries);
         ledgerDTO.setOpeningBalance(openingBalance);
         ledgerDTO.setTotalDebit(totalDebit);
@@ -153,8 +175,8 @@ public class LedgerService {
     // =========================
 
     private LedgerEntryDTO createOpeningEntry(Account account,
-                                              BigDecimal openingBalance,
-                                              LocalDate startDate) {
+            BigDecimal openingBalance,
+            LocalDate startDate) {
 
         LedgerEntryDTO entry = new LedgerEntryDTO();
         entry.setDate(startDate != null ? startDate : LocalDate.now());
@@ -175,11 +197,15 @@ public class LedgerService {
 
     private Account getAccount(Long accountId) {
         return accountRepository.findById(accountId)
-                .orElseThrow(() ->
-                        new RuntimeException("Account not found with id: " + accountId));
+                .orElseThrow(() -> new RuntimeException("Account not found with id: " + accountId));
     }
 
-    private FinancialYear getCurrentFinancialYear() {
+    private FinancialYear resolveFinancialYear(Long financialYearId) {
+        if (financialYearId != null) {
+            return financialYearRepository.findById(financialYearId)
+                    .orElseThrow(() ->
+                            new RuntimeException("Financial year not found with id: " + financialYearId));
+        }
         return financialYearRepository.findCurrentFinancialYear()
                 .orElseThrow(() ->
                         new RuntimeException("No active financial year found"));

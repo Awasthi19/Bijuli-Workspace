@@ -62,7 +62,7 @@ public class NepalPayReportUtil {
             return response;
 
         } catch (Exception e) {
-            logger.error("Failed to get single transaction report for requestId {}: {}", 
+            logger.error("Failed to get single transaction report for requestId {}: {}",
                     requestId, e.getMessage(), e);
             throw new RuntimeException("Failed to get transaction report: " + e.getMessage(), e);
         }
@@ -72,17 +72,17 @@ public class NepalPayReportUtil {
      * Builds the query DTO for single transaction report
      */
     private static SingleTransactionQueryDto buildSingleTransactionQuery(
-            String requestId, 
+            String requestId,
             String tenant,
             NepalPayConfigurationProperties nepalPayConfig) {
-        
+
         TenantConfig tenantConfig = nepalPayConfig.getTenantConfig(tenant);
 
         SingleTransactionQueryDto queryDto = new SingleTransactionQueryDto();
         queryDto.setValidationTraceId(requestId);
         queryDto.setMerchantId(tenantConfig.getMerchant().getMerchantId());
         queryDto.setAcquirerId(tenantConfig.getMerchant().getAcquirerId());
-        
+
         return queryDto;
     }
 
@@ -96,33 +96,33 @@ public class NepalPayReportUtil {
             CustomerQRRepository customerQRRepository,
             PaymentService paymentService) throws JsonProcessingException {
 
-            CustomerQR customerQR = customerQRRepository
-                    .findByValidationTraceId(validationTraceId)
-                    .orElseThrow(() -> new RuntimeException(
-                            "No QR found with validationTraceId: " + validationTraceId));
+        CustomerQR customerQR = customerQRRepository
+                .findByValidationTraceId(validationTraceId)
+                .orElseThrow(() -> new RuntimeException(
+                        "No QR found with validationTraceId: " + validationTraceId));
 
-            // Fast exit if already fully processed
-            if (customerQR.getStatus() == CustomerQR.QRStatus.PAID) {
-                logger.info("QR already processed for validationTraceId: {}", validationTraceId);
-                return;
-            }
+        // Fast exit if already fully processed
+        if (customerQR.getStatus() == CustomerQR.QRStatus.PAID) {
+            logger.info("QR already processed for validationTraceId: {}", validationTraceId);
+            return;
+        }
 
-            // Deterministic idempotency key
-            String idempotencyKey = "NEPALPAY-" + validationTraceId;
+        // Deterministic idempotency key
+        String idempotencyKey = "NEPALPAY-" + validationTraceId;
 
-            // FIRST: credit money (idempotent & safe)
-            paymentService.processPaymentIdempotent(
-                    idempotencyKey,
-                    "/nepalpay/confirm/" + validationTraceId,
-                    customerQR.getCustomerId(),
-                    BigDecimal.valueOf(customerQR.getAmount()),
-                    "ONLINE",
-                    "NEPALPAY");
+        // FIRST: credit money (idempotent & safe)
+        paymentService.processPaymentIdempotent(
+                idempotencyKey,
+                "/nepalpay/confirm/" + validationTraceId,
+                customerQR.getCustomerId(),
+                BigDecimal.valueOf(customerQR.getAmount()),
+                "ONLINE",
+                "NEPALPAY");
 
-            // THEN: mark QR as PAID
-            customerQR.setStatus(CustomerQR.QRStatus.PAID);
-            customerQRRepository.save(customerQR);
+        // THEN: mark QR as PAID
+        customerQR.setStatus(CustomerQR.QRStatus.PAID);
+        customerQRRepository.save(customerQR);
 
-            logger.info("Successfully processed payment for validationTraceId: {}", validationTraceId);
+        logger.info("Successfully processed payment for validationTraceId: {}", validationTraceId);
     }
 }

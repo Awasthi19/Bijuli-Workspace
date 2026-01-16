@@ -9,7 +9,7 @@ import com.psi.Bijuli_Workspace.accounting.enums.AccountType;
 public class AccountTypeReportDTO {
     private AccountType accountType;
     private String accountTypeName;
-    private Integer financialYearBs;
+    private String financialYearLabel;
     private LocalDate startDate;
     private LocalDate endDate;
     private List<AccountReportData> accounts;
@@ -24,8 +24,8 @@ public class AccountTypeReportDTO {
     public String getAccountTypeName() { return accountTypeName; }
     public void setAccountTypeName(String accountTypeName) { this.accountTypeName = accountTypeName; }
     
-    public Integer getFinancialYearBs() { return financialYearBs; }
-    public void setFinancialYearBs(Integer financialYearBs) { this.financialYearBs = financialYearBs; }
+    public String getFinancialYearLabel() { return financialYearLabel; }
+    public void setFinancialYearLabel(String financialYearLabel) { this.financialYearLabel = financialYearLabel; }
     
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }

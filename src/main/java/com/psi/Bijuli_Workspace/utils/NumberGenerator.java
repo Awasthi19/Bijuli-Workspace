@@ -66,12 +66,12 @@ public class NumberGenerator {
         boolean isAfterJuly15 = today.getMonthValue() > 7 ||
                 (today.getMonthValue() == 7 && today.getDayOfMonth() > 15);
 
-        int fiscalYear = isAfterJuly15 ? nepaliYear : nepaliYear - 1;
+        int bsYear = isAfterJuly15 ? nepaliYear : nepaliYear - 1;
 
-        String fiscalYearPrefix = "N-" + fiscalYear + "/" + (fiscalYear + 1) + "-";
+        String bsYearPrefix = "N-" + bsYear + "/" + (bsYear + 1) + "-";
 
         // Find the latest nibedanDartaNumber for this fiscal year
-        String latestNumber = customerRepository.findLatestNibedanDartaNumberByPrefix(fiscalYearPrefix);
+        String latestNumber = customerRepository.findLatestNibedanDartaNumberByPrefix(bsYearPrefix);
 
         int sequentialNumber = 1; // Default start with 001
 
@@ -91,7 +91,7 @@ public class NumberGenerator {
                 ? String.format("%03d", sequentialNumber)
                 : String.valueOf(sequentialNumber);
 
-        return fiscalYearPrefix + formattedNumber;
+        return bsYearPrefix + formattedNumber;
     }
 
     /**
@@ -119,12 +119,12 @@ public class NumberGenerator {
 
         // Calculate fiscal year and codes
         BSDate today = BSDateConverter.getCurrentBSDate();
-        int fiscalYear = today.getBsMonth() >= 4 ? today.getBsYear() : today.getBsYear() - 1;
-        String yearCode = convertYearToCode(fiscalYear);
+        int bsYear = today.getBsMonth() >= 4 ? today.getBsYear() : today.getBsYear() - 1;
+        String yearCode = convertYearToCode(bsYear);
         String paymentPrefix = paymentMethod.substring(0, 1).toUpperCase();
 
         // Create lock key for this fiscal year + payment prefix combination
-        String lockKey = fiscalYear + "-" + paymentPrefix;
+        String lockKey = bsYear + "-" + paymentPrefix;
         ReentrantLock lock = locks.computeIfAbsent(lockKey, k -> new ReentrantLock());
 
         // Acquire application-level lock for multi-instance safety
@@ -134,15 +134,15 @@ public class NumberGenerator {
             int attempt = 0;
             while (attempt < MAX_RETRIES) {
                 try {
-                    return generateReceiptNumberInternal(fiscalYear, paymentPrefix, yearCode);
+                    return generateReceiptNumberInternal(bsYear, paymentPrefix, yearCode);
                 } catch (DataAccessException e) {
                     attempt++;
                     log.warn("Receipt generation attempt {} failed for {}-{}: {}", 
-                            attempt, fiscalYear, paymentPrefix, e.getMessage());
+                            attempt, bsYear, paymentPrefix, e.getMessage());
                     
                     if (attempt >= MAX_RETRIES) {
                         log.error("Failed to generate receipt after {} retries for {}-{}", 
-                                MAX_RETRIES, fiscalYear, paymentPrefix, e);
+                                MAX_RETRIES, bsYear, paymentPrefix, e);
                         throw new RuntimeException("Failed to generate receipt number after " + 
                                                   MAX_RETRIES + " attempts", e);
                     }
@@ -169,9 +169,9 @@ public class NumberGenerator {
      * This method handles the actual database operations with FOR UPDATE locking
      */
     private ReceiptNumber generateReceiptNumberInternal(
-            int fiscalYear, String paymentPrefix, String yearCode) {
+            int bsYear, String paymentPrefix, String yearCode) {
         
-        log.debug("Generating receipt for fiscal year: {}, prefix: {}", fiscalYear, paymentPrefix);
+        log.debug("Generating receipt for fiscal year: {}, prefix: {}", bsYear, paymentPrefix);
 
         // Lock the counter row to prevent race conditions
         // NOWAIT prevents long waits - fails fast if row is locked
@@ -182,30 +182,30 @@ public class NumberGenerator {
                     FOR UPDATE NOWAIT
                 """,
                 rs -> rs.next() ? rs.getInt("last_number") : null,
-                fiscalYear, paymentPrefix);
+                bsYear, paymentPrefix);
 
         int nextNumber;
         
         if (lastNumber == null) {
             // First receipt for this fiscal year + prefix combination
             nextNumber = 1;
-            log.info("Creating new counter for fiscal year: {}, prefix: {}", fiscalYear, paymentPrefix);
+            log.info("Creating new counter for fiscal year: {}, prefix: {}", bsYear, paymentPrefix);
             
             jdbcTemplate.update("""
                         INSERT INTO receipt_counter (fiscal_year, payment_prefix, last_number)
                         VALUES (?, ?, 1)
-                    """, fiscalYear, paymentPrefix);
+                    """, bsYear, paymentPrefix);
         } else {
             // Increment existing counter (gapless)
             nextNumber = lastNumber + 1;
             log.debug("Incrementing counter from {} to {} for {}-{}", 
-                    lastNumber, nextNumber, fiscalYear, paymentPrefix);
+                    lastNumber, nextNumber, bsYear, paymentPrefix);
             
             jdbcTemplate.update("""
                         UPDATE receipt_counter
                         SET last_number = ?
                         WHERE fiscal_year = ? AND payment_prefix = ?
-                    """, nextNumber, fiscalYear, paymentPrefix);
+                    """, nextNumber, bsYear, paymentPrefix);
         }
 
         // Build receipt number string

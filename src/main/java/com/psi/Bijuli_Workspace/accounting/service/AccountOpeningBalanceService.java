@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.psi.Bijuli_Workspace.accounting.dto.account.AccountOpeningBalanceDTO;
 import com.psi.Bijuli_Workspace.accounting.dto.account.CreateOpeningBalanceRequest;
+import com.psi.Bijuli_Workspace.accounting.dto.account.UpdateOpeningBalanceRequest;
+import com.psi.Bijuli_Workspace.accounting.enums.FinancialYearStatus;
 import com.psi.Bijuli_Workspace.accounting.model.Account;
 import com.psi.Bijuli_Workspace.accounting.model.AccountOpeningBalance;
 import com.psi.Bijuli_Workspace.accounting.model.FinancialYear;
@@ -48,6 +50,11 @@ public class AccountOpeningBalanceService {
                 request.getFinancialYearId())
                 .orElseThrow(() -> new RuntimeException("Financial year not found"));
 
+        if (year.getStatus() == FinancialYearStatus.CLOSED) {
+            throw new IllegalStateException(
+                    "Cannot modify opening balance for a closed financial year");
+        }
+
         AccountOpeningBalance ob = new AccountOpeningBalance();
         ob.setAccount(account);
         ob.setFinancialYear(year);
@@ -55,33 +62,68 @@ public class AccountOpeningBalanceService {
 
         AccountOpeningBalance saved = repository.save(ob);
 
-        AccountOpeningBalanceDTO dto = new AccountOpeningBalanceDTO();
-        dto.setId(saved.getId());
-        dto.setAccountId(account.getId());
-        dto.setAccountName(account.getName());
-        dto.setFinancialYearId(year.getId());
-        dto.setBsYear(year.getBsYear());
-        dto.setOpeningBalance(saved.getOpeningBalance());
-
-        return dto;
+        return toDTO(saved);
     }
 
     @Transactional(readOnly = true)
     public List<AccountOpeningBalanceDTO> getAll() {
-
         return repository.findAll()
                 .stream()
-                .map(ob -> {
-                    AccountOpeningBalanceDTO dto = new AccountOpeningBalanceDTO();
-                    dto.setId(ob.getId());
-                    dto.setAccountId(ob.getAccount().getId());
-                    dto.setAccountName(ob.getAccount().getName());
-                    dto.setFinancialYearId(ob.getFinancialYear().getId());
-                    dto.setBsYear(ob.getFinancialYear().getBsYear());
-                    dto.setOpeningBalance(ob.getOpeningBalance());
-                    return dto;
-                })
+                .map(this::toDTO)
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<AccountOpeningBalanceDTO> getByFinancialYearId(Long yearId) {
+        if (!financialYearRepository.existsById(yearId)) {
+            throw new RuntimeException("Financial year not found");
+        }
+
+        return repository.findByFinancialYearId(yearId)
+                .stream()
+                .map(this::toDTO)
+                .toList();
+    }
+
+    @Transactional
+    public AccountOpeningBalanceDTO updateOpeningBalance(
+            Long id, UpdateOpeningBalanceRequest request) {
+
+        AccountOpeningBalance ob = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Opening balance not found"));
+
+        FinancialYear year = ob.getFinancialYear();
+        if (year.getStatus() == FinancialYearStatus.CLOSED) {
+            throw new IllegalStateException(
+                    "Cannot modify opening balance for a closed financial year");
+        }
+
+        ob.setOpeningBalance(request.getOpeningBalance());
+
+        AccountOpeningBalance saved = repository.save(ob);
+
+        return toDTO(saved);
+    }
+
+    @Transactional
+    public void deleteOpeningBalance(Long id) {
+        if (!repository.existsById(id)) {
+            throw new RuntimeException("Opening balance not found");
+        }
+        repository.deleteById(id);
+    }
+
+    private AccountOpeningBalanceDTO toDTO(AccountOpeningBalance ob) {
+        AccountOpeningBalanceDTO dto = new AccountOpeningBalanceDTO();
+        dto.setId(ob.getId());
+        dto.setAccountId(ob.getAccount().getId());
+        dto.setAccountName(ob.getAccount().getName());
+        dto.setFinancialYearId(ob.getFinancialYear().getId());
+        dto.setBsYear(ob.getFinancialYear().getBsYear());
+        dto.setOpeningBalance(ob.getOpeningBalance());
+
+        dto.setFiscalYearLabel(
+                ob.getFinancialYear().getFiscalYearLabel());
+        return dto;
+    }
 }

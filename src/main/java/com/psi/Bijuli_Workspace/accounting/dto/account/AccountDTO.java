@@ -11,13 +11,16 @@ public class AccountDTO {
     private String name;
     private AccountType type;
     private Integer formNo;
-    private BigDecimal balance;
     private Boolean active;
+    private BigDecimal balance;
 
     // -------- Hierarchy Info --------
     private Long parentAccountId;
     private String parentAccountName;
     private Boolean hasSubAccounts;
+
+    private String fiscalYearLabel;
+
 
     // -------- Constructors --------
 
@@ -66,14 +69,6 @@ public class AccountDTO {
         this.formNo = formNo;
     }
 
-    public BigDecimal getBalance() {
-        return balance;
-    }
-
-    public void setBalance(BigDecimal balance) {
-        this.balance = balance;
-    }
-
     public Boolean getActive() {
         return active;
     }
@@ -104,5 +99,20 @@ public class AccountDTO {
 
     public void setHasSubAccounts(Boolean hasSubAccounts) {
         this.hasSubAccounts = hasSubAccounts;
+    }
+
+    public BigDecimal getBalance() {
+        return balance;
+    }
+
+    public void setBalance(BigDecimal balance) {
+        this.balance = balance;
+    }
+
+    public String getFiscalYearLabel() {
+        return fiscalYearLabel;
+    }
+    public void setFiscalYearLabel(String fiscalYearLabel) {
+        this.fiscalYearLabel = fiscalYearLabel;
     }
 }

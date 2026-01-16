@@ -1,13 +1,10 @@
 package com.psi.Bijuli_Workspace.accounting.dto.account;
 
-import java.math.BigDecimal;
-
 import com.psi.Bijuli_Workspace.accounting.enums.AccountType;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.PositiveOrZero;
 
 public class CreateAccountRequest {
 
@@ -26,10 +23,7 @@ public class CreateAccountRequest {
 
     @NotNull(message = "Form number is required")
     private Integer formNo;
-
-    @PositiveOrZero(message = "Initial balance cannot be negative")
-    private BigDecimal initialBalance;
-
+    
     /**
      * Optional parent account (for account hierarchy)
      */
@@ -45,13 +39,11 @@ public class CreateAccountRequest {
             String name,
             AccountType type,
             Integer formNo,
-            BigDecimal initialBalance,
             Long parentAccountId) {
         this.code = code;
         this.name = name;
         this.type = type;
         this.formNo = formNo;
-        this.initialBalance = initialBalance;
         this.parentAccountId = parentAccountId;
     }
 
@@ -87,14 +79,6 @@ public class CreateAccountRequest {
 
     public void setFormNo(Integer formNo) {
         this.formNo = formNo;
-    }
-
-    public BigDecimal getInitialBalance() {
-        return initialBalance;
-    }
-
-    public void setInitialBalance(BigDecimal initialBalance) {
-        this.initialBalance = initialBalance;
     }
 
     public Long getParentAccountId() {

@@ -1,11 +1,11 @@
 package com.psi.Bijuli_Workspace.accounting.dto.voucher;
 
-import com.psi.Bijuli_Workspace.accounting.enums.VoucherStatus;
-import com.fasterxml.jackson.annotation.JsonFormat;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.psi.Bijuli_Workspace.accounting.enums.VoucherStatus;
 
 public class VoucherDTO {
 
@@ -15,11 +15,15 @@ public class VoucherDTO {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate voucherDate;
 
+    private String voucherDateBs;
+
     private String description;
     private List<VoucherEntryDTO> entries;
     private BigDecimal totalDebit;
     private BigDecimal totalCredit;
     private VoucherStatus status;
+
+    private String fiscalYearLabel;
 
     // -------- Constructors --------
 
@@ -27,9 +31,9 @@ public class VoucherDTO {
     }
 
     public VoucherDTO(Long id, String voucherNo, LocalDate voucherDate,
-                      String description, List<VoucherEntryDTO> entries,
-                      BigDecimal totalDebit, BigDecimal totalCredit,
-                      VoucherStatus status) {
+            String description, List<VoucherEntryDTO> entries,
+            BigDecimal totalDebit, BigDecimal totalCredit,
+            VoucherStatus status, String fiscalYearLabel) {
         this.id = id;
         this.voucherNo = voucherNo;
         this.voucherDate = voucherDate;
@@ -38,6 +42,7 @@ public class VoucherDTO {
         this.totalDebit = totalDebit;
         this.totalCredit = totalCredit;
         this.status = status;
+        this.fiscalYearLabel = fiscalYearLabel;
     }
 
     // -------- Getters & Setters --------
@@ -60,6 +65,14 @@ public class VoucherDTO {
 
     public LocalDate getVoucherDate() {
         return voucherDate;
+    }
+
+    public String getVoucherDateBs() {
+        return voucherDateBs;
+    }
+
+    public void setVoucherDateBs(String voucherDateBs) {
+        this.voucherDateBs = voucherDateBs;
     }
 
     public void setVoucherDate(LocalDate voucherDate) {
@@ -104,5 +117,13 @@ public class VoucherDTO {
 
     public void setStatus(VoucherStatus status) {
         this.status = status;
+    }
+
+    public String getFiscalYearLabel() {
+        return fiscalYearLabel;
+    }
+
+    public void setFiscalYearLabel(String fiscalYearLabel) {
+        this.fiscalYearLabel = fiscalYearLabel;
     }
 }

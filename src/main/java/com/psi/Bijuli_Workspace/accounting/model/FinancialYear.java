@@ -12,6 +12,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 @Entity
 @Table(name = "financial_years")
@@ -35,32 +36,50 @@ public class FinancialYear {
     public Long getId() {
         return id;
     }
+
     public void setId(Long id) {
         this.id = id;
     }
+
     public Integer getBsYear() {
         return bsYear;
     }
+
     public void setBsYear(Integer bsYear) {
         this.bsYear = bsYear;
     }
+
     public LocalDate getStartDateAd() {
         return startDateAd;
     }
+
     public void setStartDateAd(LocalDate startDateAd) {
         this.startDateAd = startDateAd;
     }
+
     public LocalDate getEndDateAd() {
         return endDateAd;
     }
+
     public void setEndDateAd(LocalDate endDateAd) {
         this.endDateAd = endDateAd;
     }
+
     public FinancialYearStatus getStatus() {
         return status;
     }
+
     public void setStatus(FinancialYearStatus status) {
         this.status = status;
     }
-    
+
+    @Transient
+    public String getFiscalYearLabel() {
+        if (bsYear == null) {
+            return null;
+        }
+        int nextYearTwoDigits = (bsYear + 1) % 100;
+        return bsYear + "/" + String.format("%02d", nextYearTwoDigits);
+    }
+
 }

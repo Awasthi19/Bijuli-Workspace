@@ -36,4 +36,5 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
                      @Param("search") String search);
 
        List<Account> findByTypeOrderByCodeAsc(AccountType type);
+
 }

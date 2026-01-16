@@ -10,6 +10,8 @@ public class LedgerEntryDTO {
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate date;
 
+    private String dateBs;
+
     private String voucherNo;
     private String description;
     private BigDecimal debit;
@@ -22,8 +24,8 @@ public class LedgerEntryDTO {
     }
 
     public LedgerEntryDTO(LocalDate date, String voucherNo, String description,
-                          BigDecimal debit, BigDecimal credit,
-                          BigDecimal balance) {
+            BigDecimal debit, BigDecimal credit,
+            BigDecimal balance) {
         this.date = date;
         this.voucherNo = voucherNo;
         this.description = description;
@@ -40,6 +42,14 @@ public class LedgerEntryDTO {
 
     public void setDate(LocalDate date) {
         this.date = date;
+    }
+
+    public String getDateBs() {
+        return dateBs;
+    }
+
+    public void setDateBs(String dateBs) {
+        this.dateBs = dateBs;
     }
 
     public String getVoucherNo() {

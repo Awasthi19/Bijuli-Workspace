@@ -47,7 +47,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
     @Query(value = """
                 SELECT * FROM ledger_entry l
                 WHERE l.customer_id = :customerId
-                ORDER BY l.date DESC
+                ORDER BY l.date DESC, l.id DESC
                 LIMIT 3
             """, nativeQuery = true)
     List<LedgerEntry> getTop3Transaction(@Param("customerId") Long customerId);
@@ -59,10 +59,11 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             "LIMIT 12", nativeQuery = true)
     List<LedgerEntry> getLedgerEntriesOfTheYear(@Param("customerId") Long customerId, @Param("year") int year);
 
-    @Query(value = "SELECT * FROM ledger_entry le " +
-            "WHERE le.customer_id = :customerId " +
-            "ORDER BY le.date DESC " +
-            "LIMIT 12", nativeQuery = true)
+    @Query(value = """
+                SELECT * FROM ledger_entry le
+                WHERE le.customer_id = :customerId
+                ORDER BY le.date DESC, le.id DESC
+            """, nativeQuery = true)
     List<LedgerEntry> getTop12LedgerEntries(@Param("customerId") Long customerId);
 
     @Query(value = """

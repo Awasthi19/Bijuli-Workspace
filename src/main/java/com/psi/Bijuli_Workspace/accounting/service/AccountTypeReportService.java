@@ -40,14 +40,21 @@ public class AccountTypeReportService {
 
     @Transactional(readOnly = true)
     public AccountTypeReportDTO generateAccountTypeReport(
-            AccountType accountType, 
+            AccountType accountType,
+            LocalDate startDate,
+            LocalDate endDate) {
+        return generateAccountTypeReport(accountType, null, startDate, endDate);
+    }
+
+    @Transactional(readOnly = true)
+    public AccountTypeReportDTO generateAccountTypeReport(
+            AccountType accountType,
             Long financialYearId,
-            LocalDate startDate, 
+            LocalDate startDate,
             LocalDate endDate) {
 
         // Get financial year
-        FinancialYear financialYear = financialYearRepository.findById(financialYearId)
-                .orElseThrow(() -> new RuntimeException("Financial year not found"));
+        FinancialYear financialYear = resolveFinancialYear(financialYearId);
 
         // Use financial year dates if not provided
         LocalDate reportStartDate = startDate != null ? startDate : financialYear.getStartDateAd();
@@ -59,7 +66,7 @@ public class AccountTypeReportService {
         AccountTypeReportDTO reportDTO = new AccountTypeReportDTO();
         reportDTO.setAccountType(accountType);
         reportDTO.setAccountTypeName(accountType.getNepaliName());
-        reportDTO.setFinancialYearBs(financialYear.getBsYear());
+        reportDTO.setFinancialYearLabel(financialYear.getFiscalYearLabel());
         reportDTO.setStartDate(reportStartDate);
         reportDTO.setEndDate(reportEndDate);
 
@@ -74,15 +81,13 @@ public class AccountTypeReportService {
             accountData.setAccountCode(account.getCode());
             accountData.setAccountName(account.getName());
             accountData.setParentAccountId(
-                account.getParentAccount() != null ? account.getParentAccount().getId() : null
-            );
+                    account.getParentAccount() != null ? account.getParentAccount().getId() : null);
             accountData.setParentAccountName(
-                account.getParentAccount() != null ? account.getParentAccount().getName() : null
-            );
+                    account.getParentAccount() != null ? account.getParentAccount().getName() : null);
             accountData.setHasSubAccounts(!account.getSubAccounts().isEmpty());
 
             // Get opening balance
-            BigDecimal openingBalance = getOpeningBalance(account.getId(), financialYearId);
+            BigDecimal openingBalance = getOpeningBalance(account.getId(), financialYear.getId());
             accountData.setOpeningBalance(openingBalance);
 
             // Get all entries for this account within date range
@@ -111,12 +116,10 @@ public class AccountTypeReportService {
 
                 // Calculate running balance based on account type
                 if (accountType == AccountType.ASSET || accountType == AccountType.EXPENSE) {
-                    // Debit increases, Credit decreases
                     runningBalance = runningBalance
                             .add(entry.getDebit() != null ? entry.getDebit() : BigDecimal.ZERO)
                             .subtract(entry.getCredit() != null ? entry.getCredit() : BigDecimal.ZERO);
                 } else {
-                    // LIABILITY and INCOME: Credit increases, Debit decreases
                     runningBalance = runningBalance
                             .add(entry.getCredit() != null ? entry.getCredit() : BigDecimal.ZERO)
                             .subtract(entry.getDebit() != null ? entry.getDebit() : BigDecimal.ZERO);
@@ -156,4 +159,16 @@ public class AccountTypeReportService {
                 .map(AccountOpeningBalance::getOpeningBalance)
                 .orElse(BigDecimal.ZERO);
     }
+
+    private FinancialYear resolveFinancialYear(Long financialYearId) {
+        if (financialYearId != null) {
+            return financialYearRepository.findById(financialYearId)
+                    .orElseThrow(() -> new RuntimeException("Financial year not found with id: " + financialYearId));
+        }
+        return financialYearRepository.findCurrentFinancialYear()
+                .orElseThrow(() -> new RuntimeException("No active financial year found"));
+    }
+
+
+    
 }

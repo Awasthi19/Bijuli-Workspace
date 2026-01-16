@@ -1,9 +1,6 @@
 package com.psi.Bijuli_Workspace.accounting.dto.voucher;
 
-import java.time.LocalDate;
 import java.util.List;
-
-import com.fasterxml.jackson.annotation.JsonFormat;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -13,8 +10,7 @@ import jakarta.validation.constraints.NotNull;
 public class UpdateVoucherRequest {
 
     @NotNull(message = "Voucher date is required")
-    @JsonFormat(pattern = "yyyy-MM-dd")
-    private LocalDate voucherDate;
+    private String voucherDate;
 
     @NotBlank(message = "Description is required")
     private String description;
@@ -28,7 +24,7 @@ public class UpdateVoucherRequest {
     public UpdateVoucherRequest() {
     }
 
-    public UpdateVoucherRequest(LocalDate voucherDate, String description,
+    public UpdateVoucherRequest(String voucherDate, String description,
                                 List<VoucherEntryRequest> entries) {
         this.voucherDate = voucherDate;
         this.description = description;
@@ -37,11 +33,11 @@ public class UpdateVoucherRequest {
 
     // -------- Getters & Setters --------
 
-    public LocalDate getVoucherDate() {
+    public String getVoucherDate() {
         return voucherDate;
     }
 
-    public void setVoucherDate(LocalDate voucherDate) {
+    public void setVoucherDate(String voucherDate) {
         this.voucherDate = voucherDate;
     }
 

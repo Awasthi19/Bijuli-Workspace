@@ -8,6 +8,7 @@ import com.psi.Bijuli_Workspace.accounting.dto.account.AccountDTO;
 public class LedgerDTO {
 
     private AccountDTO account;
+    private String fiscalYearLabel;
     private List<LedgerEntryDTO> entries;
     private BigDecimal totalDebit;
     private BigDecimal totalCredit;
@@ -78,6 +79,13 @@ public class LedgerDTO {
 
     public void setClosingBalance(BigDecimal closingBalance) {
         this.closingBalance = closingBalance;
+    }
+
+    public String getFiscalYearLabel() {
+        return fiscalYearLabel;
+    }
+    public void setFiscalYearLabel(String fiscalYearLabel) {
+        this.fiscalYearLabel = fiscalYearLabel;
     }
 }
 

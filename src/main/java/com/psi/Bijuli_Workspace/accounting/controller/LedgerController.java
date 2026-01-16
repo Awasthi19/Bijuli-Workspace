@@ -26,19 +26,16 @@ public class LedgerController {
     @GetMapping("/account/{accountId}")
     public ResponseEntity<LedgerDTO> getLedger(
             @PathVariable Long accountId,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate startDate,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate endDate) {
+            @RequestParam Long financialYearId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
 
         LedgerDTO ledger;
 
         if (startDate != null && endDate != null) {
             ledger = ledgerService.getLedgerByDateRange(accountId, startDate, endDate);
         } else {
-            ledger = ledgerService.getLedger(accountId);
+            ledger = ledgerService.getLedger(accountId, financialYearId);
         }
 
         return ResponseEntity.ok(ledger);

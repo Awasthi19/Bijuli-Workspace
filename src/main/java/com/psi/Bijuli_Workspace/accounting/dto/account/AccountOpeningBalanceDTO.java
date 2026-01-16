@@ -11,6 +11,8 @@ public class AccountOpeningBalanceDTO {
     private Integer bsYear;
     private BigDecimal openingBalance;
 
+    private String fiscalYearLabel;
+
     // getters & setters
 
     public Long getId() {
@@ -50,5 +52,14 @@ public class AccountOpeningBalanceDTO {
     public void setOpeningBalance(BigDecimal openingBalance) {
         this.openingBalance = openingBalance;
     }
+
+    public String getFiscalYearLabel() {
+        return fiscalYearLabel;
+    }
+
+    public void setFiscalYearLabel(String fiscalYearLabel) {
+        this.fiscalYearLabel = fiscalYearLabel;
+    }
+    
     
 }

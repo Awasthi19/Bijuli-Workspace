@@ -1,5 +1,6 @@
 package com.psi.Bijuli_Workspace.accounting.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,4 +20,6 @@ public interface AccountOpeningBalanceRepository
         boolean existsByAccountIdAndFinancialYearId(Long accountId, Long financialYearId);
 
         Optional<AccountOpeningBalance> findByAccountIdAndFinancialYearId(Long accountId, Long financialYearId);
+
+        List<AccountOpeningBalance> findByFinancialYearId(Long financialYearId);
 }

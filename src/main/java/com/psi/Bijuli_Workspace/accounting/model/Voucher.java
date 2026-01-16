@@ -1,13 +1,26 @@
 package com.psi.Bijuli_Workspace.accounting.model;
 
-import com.psi.Bijuli_Workspace.accounting.enums.VoucherStatus;
-import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.psi.Bijuli_Workspace.accounting.enums.VoucherStatus;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "vouchers")
@@ -26,11 +39,10 @@ public class Voucher {
     @Column(nullable = false, length = 500)
     private String description;
 
-    @OneToMany(
-        mappedBy = "voucher",
-        cascade = CascadeType.ALL,
-        orphanRemoval = true
-    )
+    @ManyToOne(optional = false)
+    private FinancialYear financialYear;
+
+    @OneToMany(mappedBy = "voucher", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<VoucherEntry> entries;
 
     @Column(precision = 15, scale = 2)
@@ -169,4 +181,13 @@ public class Voucher {
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
     }
+
+    public FinancialYear getFinancialYear() {
+        return financialYear;
+    }
+
+    public void setFinancialYear(FinancialYear financialYear) {
+        this.financialYear = financialYear;
+    }
+
 }
