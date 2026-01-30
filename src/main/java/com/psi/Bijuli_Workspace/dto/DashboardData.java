@@ -2,28 +2,57 @@
 package com.psi.Bijuli_Workspace.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public class DashboardData {
     private BigDecimal advance; // Positive balance
-    private BigDecimal due;     // Negative balance (as positive amount owed)
-    private Long customerNo; // Customer number
-    private String logo;        // Branch logo
-    private String photo;       // Branch photo
-    private String titlephoto;  // Branch title photo
+    private BigDecimal due; // Negative balance (as positive amount owed)
+    private Long totalCustomers;
+    private Long totalUnitConsumption;
+    private List<Long> monthlyUnitConsumption;
 
-    public BigDecimal getAdvance() { return advance; }
-    public BigDecimal getDue() { return due; }
-    public Long getCustomerNo() { return customerNo; }
-    public String getLogo() { return logo; }
-    public String getPhoto() { return photo; }
-    public String getTitlephoto() { return titlephoto; }
+    public DashboardData() {
+    }
+
+    public BigDecimal getAdvance() {
+        return advance;
+    }
+
+    public BigDecimal getDue() {
+        return due;
+    }
+
+    public Long getTotalCustomers() {
+        return totalCustomers;
+    }
+
     // Setters
-    public void setAdvance(BigDecimal advance) { this.advance = advance; }
-    public void setDue(BigDecimal due) { this.due = due; }
-    public void setCustomerNo(Long customerNo) { this.customerNo = customerNo;}
-    public void setLogo(String logo) { this.logo = logo; }
-    public void setPhoto(String photo) { this.photo = photo; }
-    public void setTitlephoto(String titlephoto) { this.titlephoto = titlephoto; }
-    
+    public void setAdvance(BigDecimal advance) {
+        this.advance = advance;
+    }
 
+    public void setDue(BigDecimal due) {
+        this.due = due;
+    }
+
+    public void setTotalCustomers(Long totalCustomers) {
+        this.totalCustomers = totalCustomers;
+    }
+
+    public Long getTotalUnitConsumption() {
+        return totalUnitConsumption;
+    }
+
+    public void setTotalUnitConsumption(Long totalUnitConsumption) {
+        this.totalUnitConsumption = totalUnitConsumption;
+    }
+
+    public List<Long> getMonthlyUnitConsumption() {
+        return monthlyUnitConsumption;
+    }
+
+    public void setMonthlyUnitConsumption(List<Long> monthlyUnitConsumption) {
+        this.monthlyUnitConsumption = monthlyUnitConsumption;
+    }
+    
 }

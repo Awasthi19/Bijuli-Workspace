@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -27,11 +28,13 @@ import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeTransactionRequestDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.GenerateQrResponse;
 import com.psi.Bijuli_Workspace.dto.nepalpay.SingleTransactionQueryDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.TransactionReportResponseDto;
+import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
 import com.psi.Bijuli_Workspace.repository.CustomerQRRepository;
-import com.psi.Bijuli_Workspace.tenant.TenantContext;
+import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.utils.NepalPayWebSocketClient;
 
+import jakarta.transaction.Transactional;
 import jakarta.websocket.ContainerProvider;
 import jakarta.websocket.Session;
 import jakarta.websocket.WebSocketContainer;
@@ -48,24 +51,35 @@ public class NepalPayService {
     private final NepalPayConfigurationProperties nepalPayConfig;
     private final QrTokenService qrTokenService;
     private final PaymentService paymentService;
+    private final CustomerRepository customerRepository;
 
     public NepalPayService(RestClientConfig restClientConfig,
             CustomerQRRepository customerQRRepository,
             NepalPayConfigurationProperties nepalPayConfig,
             QrTokenService qrTokenService,
-            PaymentService paymentService) {
+            PaymentService paymentService,
+            CustomerRepository customerRepository) {
         this.restClientConfig = restClientConfig;
         this.customerQRRepository = customerQRRepository;
         this.nepalPayConfig = nepalPayConfig;
         this.qrTokenService = qrTokenService;
         this.paymentService = paymentService;
+        this.customerRepository = customerRepository;
     }
 
     /**
      * Generates a QR code for payment
      */
+    @Transactional
     public GenerateQrResponse generateQR(String transactionAmount, Long customerId, String tenant) {
         LocalDate today = LocalDate.now();
+
+        Optional<Customer> customerOpt = customerRepository.findByCustomerNoNumeric(customerId);
+
+        Customer customer = customerOpt
+                .orElseThrow(() -> new RuntimeException("Customer not found with customer number: " + customerId));
+
+        Long actualCustomerId = customer.getId();
 
         try {
             logger.info("Generating new QR for customerId: {}, transactionAmount: {}", customerId, transactionAmount);
@@ -77,13 +91,13 @@ public class NepalPayService {
             String token = generateQrToken(formattedAmount, tenant);
             body.put("token", token);
 
-            Map<String, Object> responseBody = sendQrGenerationRequest(body,tenant);
+            Map<String, Object> responseBody = sendQrGenerationRequest(body, tenant);
             GenerateQrResponse response = buildQrResponse(responseBody);
 
             // Save to DB if successful
             if (isSuccessfulResponse(response)) {
                 Map<String, String> responseData = (Map<String, String>) responseBody.get("data");
-                saveCustomerQR(customerId, responseData, transactionAmount, today, tenant);
+                saveCustomerQR(actualCustomerId, responseData, transactionAmount, today);
             }
 
             return response;
@@ -141,7 +155,7 @@ public class NepalPayService {
             }
 
             if ("COMPLETED".equalsIgnoreCase(jsonResponse.get("status").asText())) {
-                handleSuccessfulTransaction(requestId, tenant);
+                handleSuccessfulTransaction(requestId);
             }
 
             return jsonResponse;
@@ -178,7 +192,7 @@ public class NepalPayService {
 
             // Centralized success handling
             if ("SUCCESS".equalsIgnoreCase(response.getResponseStatus())) {
-                handleSuccessfulTransaction(requestId, tenant);
+                handleSuccessfulTransaction(requestId);
             }
 
             return response;
@@ -279,7 +293,7 @@ public class NepalPayService {
         if (endpoint == null) {
             throw new IllegalStateException("Generate QR endpoint is not configured");
         }
-        
+
         @SuppressWarnings("unchecked")
         Map<String, Object> responseBody = restClientConfig.restClientForTenant(tenant).post()
                 .uri(endpoint)
@@ -313,22 +327,18 @@ public class NepalPayService {
     }
 
     private void saveCustomerQR(Long customerId, Map<String, String> responseData,
-            String transactionAmount, LocalDate today, String tenant) {
-        try {
-            TenantContext.setTenant(tenant);
+            String transactionAmount, LocalDate today) {
 
-            CustomerQR newQR = new CustomerQR();
-            newQR.setCustomerId(customerId);
-            newQR.setValidationTraceId(responseData.get("validationTraceId"));
-            newQR.setAmount(Integer.valueOf(transactionAmount));
-            newQR.setCreatedDate(today);
-            newQR.setStatus(CustomerQR.QRStatus.UNPAID);
+        CustomerQR newQR = new CustomerQR();
+        newQR.setCustomerId(customerId);
+        newQR.setValidationTraceId(responseData.get("validationTraceId"));
+        newQR.setAmount(Integer.valueOf(transactionAmount));
+        newQR.setCreatedDate(today);
+        newQR.setStatus(CustomerQR.QRStatus.UNPAID);
 
-            customerQRRepository.save(newQR);
-            logger.info("Successfully saved QR for customer: {}", customerId);
-        } finally {
-            TenantContext.clear();
-        }
+        customerQRRepository.save(newQR);
+        logger.info("Successfully saved QR for customer: {}", customerId);
+
     }
 
     private SingleTransactionQueryDto buildSingleTransactionQuery(String requestId, String tenant) {
@@ -355,42 +365,33 @@ public class NepalPayService {
         return queryDto;
     }
 
-    private void handleSuccessfulTransaction(String validationTraceId, String tenant) {
-        try {
-            TenantContext.setTenant(tenant);
+    private void handleSuccessfulTransaction(String validationTraceId) throws JsonProcessingException {
 
-            CustomerQR customerQR = customerQRRepository
-                    .findByValidationTraceId(validationTraceId)
-                    .orElseThrow(
-                            () -> new RuntimeException("No QR found with validationTraceId: " + validationTraceId));
+        CustomerQR customerQR = customerQRRepository
+                .findByValidationTraceId(validationTraceId)
+                .orElseThrow(
+                        () -> new RuntimeException("No QR found with validationTraceId: " + validationTraceId));
 
-            // Fast exit if already fully processed
-            if (customerQR.getStatus() == CustomerQR.QRStatus.PAID) {
-                return;
-            }
-
-            // Deterministic idempotency key
-            String idempotencyKey = "NEPALPAY-" + validationTraceId;
-
-            // FIRST: credit money (idempotent & safe)
-            paymentService.processPaymentIdempotent(
-                    idempotencyKey,
-                    "/nepalpay/confirm/" + validationTraceId,
-                    customerQR.getCustomerId(),
-                    BigDecimal.valueOf(customerQR.getAmount()),
-                    "ONLINE",
-                    "NEPALPAY");
-
-            // THEN: mark QR as PAID
-            customerQR.setStatus(CustomerQR.QRStatus.PAID);
-            customerQRRepository.save(customerQR);
-
-        } catch (JsonProcessingException e) {
-            logger.error("Failed to process payment: {}", e.getMessage(), e);
-            throw new RuntimeException("Payment processing failed", e);
-        } finally {
-            TenantContext.clear();
+        // Fast exit if already fully processed
+        if (customerQR.getStatus() == CustomerQR.QRStatus.PAID) {
+            return;
         }
+
+        // Deterministic idempotency key
+        String idempotencyKey = "NEPALPAY-" + validationTraceId;
+
+        // FIRST: credit money (idempotent & safe)
+        paymentService.processPaymentIdempotent(
+                idempotencyKey,
+                "/nepalpay/confirm/" + validationTraceId,
+                customerQR.getCustomerId(),
+                BigDecimal.valueOf(customerQR.getAmount()),
+                "ONLINE",
+                "NEPALPAY");
+
+        // THEN: mark QR as PAID
+        customerQR.setStatus(CustomerQR.QRStatus.PAID);
+        customerQRRepository.save(customerQR);
     }
 
     /**
@@ -403,4 +404,5 @@ public class NepalPayService {
         errorResponse.setResponseMessage("Failed to generate QR: " + errorMessage);
         return errorResponse;
     }
+
 }

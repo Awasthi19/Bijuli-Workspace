@@ -4,11 +4,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,7 @@ import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyChargeReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.UnitConsumptionData;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Branch;
@@ -73,9 +76,11 @@ public class ReportService {
 
     private static final DateTimeFormatter ISO_DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
 
-    public List<MeterReadingDTO> getMeterReadingDetails(Long customerId) {
-        List<MeterReadingCharge> readings = meterReadingChargeRepository.getTop12MeterReadings(customerId);
-        return convertToMeterReadingDTOList(readings);
+    public Page<MeterReadingDTO> getMeterReadingDetails(Long customerId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<MeterReadingCharge> readings = meterReadingChargeRepository.getMeterReadingsForCustomer(customerId,
+                pageable);
+        return readings.map(this::convertToMeterReadingDTO);
     }
 
     public List<MeterReadingDTO> getMeterReadingDetailsByYear(Long customerId, int year) {
@@ -89,46 +94,78 @@ public class ReportService {
     }
 
     /**
-     * Converts a list of MeterReadingCharge objects to MeterReadingDTO objects
+     * Converts a single MeterReadingCharge to MeterReadingDTO
      */
+    private MeterReadingDTO convertToMeterReadingDTO(MeterReadingCharge reading) {
+        MeterReadingDTO dto = new MeterReadingDTO();
+
+        // Set basic reading information
+        dto.setYear(reading.getYear());
+        dto.setMonth(reading.getMonth());
+        dto.setCurrentReading(reading.getReading());
+        // Previous reading = next item in list
+        if (reading.getConsumptionUnits() > 0) {
+            dto.setPreviousReading(
+                    reading.getReading() - reading.getConsumptionUnits());
+        } else {
+            dto.setPreviousReading(0);
+        }
+        dto.setConsumptionUnits(reading.getConsumptionUnits());
+
+        // Format dates
+        if (reading.getUploadDate() != null) {
+            dto.setUploadDate(reading.getUploadDate().toString());
+        }
+
+        if (reading.getVerifiedDate() != null) {
+            dto.setVerifiedDate(reading.getVerifiedDate().toString());
+        }
+
+        // Set charges
+        dto.setCharges(reading.getAmount().toString());
+
+        // Process payments
+        processMeterReadingPayments(dto, reading);
+
+        return dto;
+    }
+
     private List<MeterReadingDTO> convertToMeterReadingDTOList(List<MeterReadingCharge> readings) {
         List<MeterReadingDTO> dtoList = new ArrayList<>();
 
-        for (MeterReadingCharge reading : readings) {
+        // Assumes readings are sorted by date DESC (newest first)
+        for (int i = 0; i < readings.size(); i++) {
+            MeterReadingCharge reading = readings.get(i);
             MeterReadingDTO dto = new MeterReadingDTO();
 
-            // Set basic reading information
+            // Basic reading info
             dto.setYear(reading.getYear());
             dto.setMonth(reading.getMonth());
             dto.setCurrentReading(reading.getReading());
 
-            // If this is not the first reading, get previous reading from the next entry in
-            // the list
-            // Note: This assumes the list is sorted by date descending
-            if (readings.indexOf(reading) < readings.size() - 1) {
-                MeterReadingCharge prevReading = readings.get(readings.indexOf(reading) + 1);
-                dto.setPreviousReading(prevReading.getReading());
+            // Previous reading = next item in list
+            if (reading.getConsumptionUnits() > 0) {
+                dto.setPreviousReading(
+                        reading.getReading() - reading.getConsumptionUnits());
             } else {
-                // For the oldest reading in our list, we don't have previous data
-                dto.setPreviousReading(0); // Or handle this case differently as needed
+                dto.setPreviousReading(0);
             }
 
-            // Set consumption units
+            // Consumption units
             dto.setConsumptionUnits(reading.getConsumptionUnits());
 
-            // Format dates
+            // Dates
             if (reading.getUploadDate() != null) {
                 dto.setUploadDate(reading.getUploadDate().toString());
             }
-
             if (reading.getVerifiedDate() != null) {
                 dto.setVerifiedDate(reading.getVerifiedDate().toString());
             }
 
-            // Set charges
+            // Charges
             dto.setCharges(reading.getAmount().toString());
 
-            // Process payments
+            // Payments
             processMeterReadingPayments(dto, reading);
 
             dtoList.add(dto);
@@ -158,9 +195,55 @@ public class ReportService {
         dto.setPaid(paidAmount.toString());
     }
 
-    public List<LedgerReportDTO> getLedgerDetails(Long customerId) {
-        List<LedgerEntry> ledgerEntries = ledgerEntryRepository.getTop12LedgerEntries(customerId);
-        return convertToLedgerReportDTOList(ledgerEntries);
+    public Page<LedgerReportDTO> getLedgerDetails(Long customerId, Pageable pageable) {
+        Page<LedgerEntry> ledgerEntries = ledgerEntryRepository.findByCustomerId(customerId, pageable);
+
+        return ledgerEntries.map(this::convertToLedgerReportDTO);
+    }
+
+    /**
+     * Converts a single LedgerEntry object to LedgerReportDTO
+     */
+    private LedgerReportDTO convertToLedgerReportDTO(LedgerEntry entry) {
+        LedgerReportDTO dto = new LedgerReportDTO();
+
+        // Set date
+        if (entry.getDate() != null) {
+            dto.setDate(entry.getDate().toString());
+        }
+
+        // Set entry by
+        dto.setEntryBy(entry.getEntryBy());
+
+        // Set financial values
+        dto.setDebit(entry.getDebit().toString());
+        dto.setCredit(entry.getCredit().toString());
+        dto.setBalance(entry.getBalance().toString());
+
+        // Determine the type of ledger entry and set cancellation information
+        if (entry.getCharge() != null) {
+            // This is a charge entry
+            dto.setChargeId(entry.getCharge().getId());
+            dto.setIsCancelled(entry.getCharge().isCancelled());
+            dto.setCancellationDate(entry.getCharge().getCancelledDate());
+        } else if (entry.getReceiptNumber() != null) {
+            // This is a payment entry
+            dto.setReceiptId(entry.getReceiptNumber().getId());
+            dto.setIsCancelled(entry.getReceiptNumber().isCancelled());
+            dto.setCancellationDate(entry.getReceiptNumber().getCancelledDate());
+        } else {
+            // This is a discount entry - find the corresponding discount
+            Discount discount = discountRepository.findByLedgerEntryId(entry.getId());
+            if (discount != null) {
+                dto.setDiscountId(discount.getId());
+                dto.setDiscountReason(discount.getReason());
+            }
+        }
+
+        // Generate remarks
+        dto.setRemarks(generateLedgerRemarks(entry));
+
+        return dto;
     }
 
     /**
@@ -451,6 +534,35 @@ public class ReportService {
 
     public BalanceSummary getBalanceSummary() {
         return ledgerEntryRepository.getSumOfPositiveAndNegativeBalance();
+    }
+
+    public UnitConsumptionData getUnitConsumptionByYear(int year, int month) {
+
+        int fiscalStartYear = (month >= 4) ? year : year - 1;
+        int fiscalEndYear = fiscalStartYear + 1;
+
+        List<Object[]> monthlyData = meterReadingChargeRepository.getMonthlyUnitConsumptionForFiscalYear(
+                fiscalStartYear,
+                fiscalEndYear);
+
+        Long[] monthlyUnits = new Long[12];
+        Arrays.fill(monthlyUnits, 0L);
+
+        for (Object[] row : monthlyData) {
+            int m = (int) row[0];
+            Long units = (Long) row[1];
+
+            int index = (m >= 4) ? (m - 4) : (m + 8);
+            monthlyUnits[index] = units;
+        }
+
+        Long totalUnits = Arrays.stream(monthlyUnits).reduce(0L, (a, b) -> a + b);
+
+        UnitConsumptionData data = new UnitConsumptionData();
+        data.setTotalUnits(totalUnits);
+        data.setMonthlyConsumption(Arrays.asList(monthlyUnits));
+
+        return data;
     }
 
     public Branch getBranchDetails() {

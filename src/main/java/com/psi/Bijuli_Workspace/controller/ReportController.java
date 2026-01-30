@@ -9,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,21 +19,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.psi.Bijuli_Workspace.dto.DashboardData;
+import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingDTO;
-import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.OfficePhotos;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.UnitConsumptionData;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.Branch;
 import com.psi.Bijuli_Workspace.service.AdditionalReportService;
 import com.psi.Bijuli_Workspace.service.CustomerService;
-import com.psi.Bijuli_Workspace.service.ReportService;
 import com.psi.Bijuli_Workspace.service.MeterRankingService;
+import com.psi.Bijuli_Workspace.service.ReportService;
 
 @RestController
 @RequestMapping("/api/report")
@@ -51,8 +53,11 @@ public class ReportController {
     private MeterRankingService meterRankingService;
 
     @GetMapping("/meter-reading")
-    public ResponseEntity<List<MeterReadingDTO>> getMeterReadings(@RequestParam Long customerId) {
-        List<MeterReadingDTO> details = reportService.getMeterReadingDetails(customerId);
+    public ResponseEntity<Page<MeterReadingDTO>> getMeterReadings(
+            @RequestParam Long customerId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        Page<MeterReadingDTO> details = reportService.getMeterReadingDetails(customerId, page, size);
         return ResponseEntity.ok(details);
     }
 
@@ -64,9 +69,11 @@ public class ReportController {
     }
 
     @GetMapping("/ledger")
-    public ResponseEntity<List<LedgerReportDTO>> getLedger(@RequestParam Long customerId) {
-        List<LedgerReportDTO> details = reportService.getLedgerDetails(customerId);
-        return ResponseEntity.ok(details);
+    public ResponseEntity<Page<LedgerReportDTO>> getLedger(
+            @RequestParam Long customerId,
+            @PageableDefault(size = 12, sort = { "date", "id" }, direction = Sort.Direction.DESC) Pageable pageable) {
+        Page<LedgerReportDTO> page = reportService.getLedgerDetails(customerId, pageable);
+        return ResponseEntity.ok(page);
     }
 
     @GetMapping("/ledger/by-year")
@@ -114,12 +121,21 @@ public class ReportController {
     }
 
     @GetMapping("/dashboard")
-    public ResponseEntity<DashboardData> getBalanceSummaryDueAdvance() {
+    public ResponseEntity<DashboardData> getBalanceSummaryDueAdvance(@RequestParam int year, @RequestParam int month) {
+        // Get balance summary
         BalanceSummary balanceSummary = reportService.getBalanceSummary();
+
+        // Get unit consumption data for the specified year
+        UnitConsumptionData consumptionData = reportService.getUnitConsumptionByYear(year, month);
+
+        // Build response
         DashboardData dashboardData = new DashboardData();
         dashboardData.setAdvance(balanceSummary.getAdvance());
         dashboardData.setDue(balanceSummary.getDue());
-        dashboardData.setCustomerNo(customerService.getTotalCustomers());
+        dashboardData.setTotalCustomers(customerService.getTotalCustomers());
+        dashboardData.setTotalUnitConsumption(consumptionData.getTotalUnits());
+        dashboardData.setMonthlyUnitConsumption(consumptionData.getMonthlyConsumption());
+
         return ResponseEntity.ok(dashboardData);
     }
 
@@ -146,7 +162,7 @@ public class ReportController {
     @GetMapping("/unit-consumption-report")
     public ResponseEntity<Map<String, Object>> getUnitConsumptionReport(@RequestParam int year,
             @RequestParam int month) {
-         return ResponseEntity.ok(meterRankingService.getMeterRanking(year, month));
+        return ResponseEntity.ok(meterRankingService.getMeterRanking(year, month));
     }
 
 }

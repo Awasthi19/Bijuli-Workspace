@@ -315,7 +315,6 @@ public class PaymentService {
                 BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                     penaltyAmount = penaltyAmount.add(penalty);
-                    System.out.println("Penalty amount for charge #" + charge.getId() + ": " + penalty);
                 }
             }
         }
@@ -634,7 +633,7 @@ public class PaymentService {
 
             if (charge instanceof MeterReadingCharge mc) {
                 dto.setChargeDescription(
-                        "विद्युत महसुल : " + mc.getMonth() + "/" + mc.getYear());
+                        "विद्युत महसुल : " + mc.getMonth() + "/" + mc.getYear()+" [" + mc.getConsumptionUnits() + " युनिट]");
             } else if (charge instanceof AdministrativeCharge ac) {
                 dto.setChargeDescription(ac.getDescription());
             } else {

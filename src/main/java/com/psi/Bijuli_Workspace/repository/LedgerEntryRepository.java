@@ -66,6 +66,8 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             """, nativeQuery = true)
     List<LedgerEntry> getTop12LedgerEntries(@Param("customerId") Long customerId);
 
+    Page<LedgerEntry> findByCustomerId(Long customerId, Pageable pageable);
+
     @Query(value = """
             SELECT
                 SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END) AS positive_balance,

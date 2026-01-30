@@ -17,6 +17,7 @@ import com.psi.Bijuli_Workspace.dto.nepalpay.DateRangeTransactionRequestDto;
 import com.psi.Bijuli_Workspace.dto.nepalpay.GenerateQrResponse;
 import com.psi.Bijuli_Workspace.dto.nepalpay.TransactionReportResponseDto;
 import com.psi.Bijuli_Workspace.service.NepalPayService;
+import com.psi.Bijuli_Workspace.tenant.TenantContext;
 
 @RestController
 @RequestMapping("/api/onlinepay/nepalpay")
@@ -38,20 +39,27 @@ public class NepalPayController {
             @RequestParam String tenant) {
 
         try {
-            logger.info("Received request to generate QR for customerId: {}, amount: {}", customerId,
-                    transactionAmount);
+            TenantContext.setTenant(tenant);
+
+            logger.info("Received request to generate QR for customerId: {}, amount: {}",
+                    customerId, transactionAmount);
 
             GenerateQrResponse response = nepalPayService.generateQR(transactionAmount, customerId, tenant);
+
             return ResponseEntity.ok(response);
 
         } catch (IllegalArgumentException e) {
             logger.warn("Invalid request parameters: {}", e.getMessage());
             return ResponseEntity.badRequest()
                     .body(nepalPayService.createErrorResponse("Invalid parameters: " + e.getMessage()));
+
         } catch (Exception e) {
             logger.error("Failed to generate QR: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(nepalPayService.createErrorResponse(e.getMessage()));
+
+        } finally {
+            TenantContext.clear();
         }
     }
 
@@ -61,12 +69,21 @@ public class NepalPayController {
             @RequestParam String tenant) {
 
         try {
-            JsonNode response = nepalPayService.checkPaymentStatusViaWebSocket(requestId, tenant);
-            return ResponseEntity.ok(response);
+            TenantContext.setTenant(tenant);
 
-        } catch (RuntimeException e) {
+            try {
+                JsonNode response = nepalPayService.checkPaymentStatusViaWebSocket(requestId, tenant);
+                return ResponseEntity.ok(response);
+
+            } catch (RuntimeException e) {
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body(Map.of("error", e.getMessage()));
+            }
+        } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", e.getMessage()));
+        } finally {
+            TenantContext.clear();
         }
     }
 
@@ -75,13 +92,28 @@ public class NepalPayController {
             @RequestParam String requestId,
             @RequestParam String tenant) {
 
-        return nepalPayService.getSingleTransactionReport(requestId, tenant);
+        try {
+            TenantContext.setTenant(tenant);
+            return nepalPayService.getSingleTransactionReport(requestId, tenant);
+
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to set tenant context: " + e.getMessage(), e);
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     @PostMapping("/transaction-report/range")
     public TransactionReportResponseDto getDateRangeTransactionReport(
             @RequestBody DateRangeTransactionRequestDto requestDto,
             @RequestParam String tenant) {
-        return nepalPayService.getDateRangeTransactionReport(requestDto, tenant);
+        try {
+            TenantContext.setTenant(tenant);
+            return nepalPayService.getDateRangeTransactionReport(requestDto, tenant);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to set tenant context: " + e.getMessage(), e);
+        } finally {
+            TenantContext.clear();
+        }
     }
 }

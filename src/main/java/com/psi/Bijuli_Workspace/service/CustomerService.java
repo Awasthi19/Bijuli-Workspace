@@ -223,61 +223,70 @@ public class CustomerService {
         return new PageImpl<>(dtoList, pageable, results.getTotalElements());
     }
 
-    public List<SearchResponseCustomerDetailDTO> searchByIDWithAnyStatus(String customerNoQuery) {
-        if (customerNoQuery != null && !customerNoQuery.isEmpty()) {
-            List<Object[]> results = customerRepository
-                    .findCustomersByCustomerNoWithAnyStatus(customerNoQuery);
-            return results.stream()
-                    .map(row -> new SearchResponseCustomerDetailDTO(
-                            ((Number) row[0]).longValue(),
-                            (String) row[1],
-                            (String) row[2],
-                            (String) row[3],
-                            (String) row[4],
-                            ((Number) row[5]).longValue(),
-                            (String) row[6],
-                            ((Number) row[7]).longValue(),
-                            (String) row[8]))
-                    .collect(Collectors.toList());
+    public Page<SearchResponseCustomerDetailDTO> searchByIDWithAnyStatus(
+            String customerNoQuery, Pageable pageable) {
+
+        if (customerNoQuery == null || customerNoQuery.isEmpty()) {
+            return Page.empty(pageable);
         }
-        return Collections.emptyList();
+
+        Page<Object[]> results = customerRepository.findCustomersByCustomerNoWithAnyStatus(
+                customerNoQuery, pageable);
+
+        return results.map(row -> new SearchResponseCustomerDetailDTO(
+                ((Number) row[0]).longValue(),
+                (String) row[1],
+                (String) row[2],
+                (String) row[3],
+                (String) row[4],
+                ((Number) row[5]).longValue(),
+                (String) row[6],
+                ((Number) row[7]).longValue(),
+                (String) row[8]));
     }
 
-    public List<SearchResponseCustomerDetailDTO> searchByNameWithAnyStatus(String customerNameQuery) {
-        if (customerNameQuery != null && !customerNameQuery.isEmpty()) {
-            List<Object[]> results = customerRepository
-                    .findCustomersByCustomerNameWithAnyStatus(customerNameQuery);
-            return results.stream()
-                    .map(row -> new SearchResponseCustomerDetailDTO(
-                            ((Number) row[0]).longValue(),
-                            (String) row[1],
-                            (String) row[2],
-                            (String) row[3],
-                            (String) row[4],
-                            ((Number) row[5]).longValue(),
-                            (String) row[6],
-                            ((Number) row[7]).longValue(),
-                            (String) row[8]))
-                    .collect(Collectors.toList());
+    public Page<SearchResponseCustomerDetailDTO> searchByNameWithAnyStatus(
+            String customerNameQuery, Pageable pageable) {
+
+        if (customerNameQuery == null || customerNameQuery.isEmpty()) {
+            return Page.empty(pageable);
         }
-        return Collections.emptyList();
+
+        Page<Object[]> results = customerRepository.findCustomersByCustomerNameWithAnyStatus(
+                customerNameQuery, pageable);
+
+        return results.map(row -> new SearchResponseCustomerDetailDTO(
+                ((Number) row[0]).longValue(),
+                (String) row[1],
+                (String) row[2],
+                (String) row[3],
+                (String) row[4],
+                ((Number) row[5]).longValue(),
+                (String) row[6],
+                ((Number) row[7]).longValue(),
+                (String) row[8]));
     }
 
-    public List<Customer> searchByIDWithFullData(String customerNoQuery) {
-        if (customerNoQuery != null && !customerNoQuery.isEmpty()) {
-            List<Customer> results = customerRepository.findCustomerByCustomerNoFullData(customerNoQuery);
-            return results;
+    public Page<Customer> searchByIDWithFullData(
+            String customerNoQuery, Pageable pageable) {
+
+        if (customerNoQuery == null || customerNoQuery.isEmpty()) {
+            return Page.empty(pageable);
         }
-        return Collections.emptyList();
+
+        return customerRepository.findCustomerByCustomerNoFullData(
+                customerNoQuery, pageable);
     }
 
-    public List<Customer> searchByNameFullData(String customerNameQuery) {
-        if (customerNameQuery != null && !customerNameQuery.isEmpty()) {
-            List<Customer> results = customerRepository
-                    .findCustomerByCustomerNameFullData(customerNameQuery);
-            return results;
+    public Page<Customer> searchByNameFullData(
+            String customerNameQuery, Pageable pageable) {
+
+        if (customerNameQuery == null || customerNameQuery.isEmpty()) {
+            return Page.empty(pageable);
         }
-        return Collections.emptyList();
+
+        return customerRepository.findCustomerByCustomerNameFullData(
+                customerNameQuery, pageable);
     }
 
     public Customer updateCustomer(CustomerRequest request) {

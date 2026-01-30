@@ -115,4 +115,18 @@ public interface ChargePaymentRepository extends JpaRepository<ChargePayment, Lo
             """)
     List<ChargePayment> findByReceiptNumberIn(@Param("receiptNumbers") List<ReceiptNumber> receiptNumbers);
 
+    /**
+     * Batch fetch sum of paid amounts for multiple charges in a single query
+     * Returns a list of Object[] where:
+     * - Object[0] = chargeId (Long)
+     * - Object[1] = sum of amounts (BigDecimal)
+     */
+    @Query("""
+            SELECT cp.charge.id, COALESCE(SUM(cp.amount), 0)
+            FROM ChargePayment cp
+            WHERE cp.charge.id IN :chargeIds
+            AND cp.cancelled = false
+            GROUP BY cp.charge.id
+            """)
+    List<Object[]> sumPaidAmountsBatch(@Param("chargeIds") List<Long> chargeIds);
 }

@@ -20,6 +20,7 @@ import com.psi.Bijuli_Workspace.dto.CustomerTypeDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.posDownloadDataDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.posDownloadDataMiniDto;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
+import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.AmpereRating;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.Customer;
@@ -27,12 +28,12 @@ import com.psi.Bijuli_Workspace.model.CustomerType;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
+import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
-import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
@@ -109,8 +110,7 @@ public class posService {
                 .map(data -> ((Number) data[0]).longValue())
                 .collect(Collectors.toList());
 
-        // 2. Batch fetch customers with ampere rating and customer type (1 query with
-        // JOIN)
+        // 2. Batch fetch customers with ampere rating and customer type (1 query with JOIN)
         Map<Long, Customer> customerMap = customerRepository.findAllById(customerIds)
                 .stream()
                 .collect(Collectors.toMap(Customer::getId, c -> c));
@@ -121,7 +121,17 @@ public class posService {
         // 4. Batch fetch unpaid charges for all customers (1 query)
         Map<Long, List<Charge>> unpaidChargesMap = getUnpaidChargesByCustomers(customerIds);
 
-        // 5. Pre-load all customer types (1 query)
+        // 5. Batch fetch all charge IDs for payment totals
+        List<Long> allChargeIds = unpaidChargesMap.values().stream()
+                .flatMap(List::stream)
+                .map(Charge::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        // 6. Batch fetch payment totals for all charges (1 query)
+        Map<Long, BigDecimal> chargePaidAmountsMap = getChargePaidAmountsBatch(allChargeIds);
+
+        // 7. Pre-load all customer types (1 query)
         Set<Long> customerTypeIds = customerMap.values().stream()
                 .map(Customer::getCustomerType)
                 .filter(Objects::nonNull)
@@ -133,7 +143,7 @@ public class posService {
                 .stream()
                 .collect(Collectors.toMap(CustomerType::getId, ct -> ct));
 
-        // 6. Pre-load penalty rates (1-2 queries max)
+        // 8. Pre-load penalty rates (1-2 queries max)
         Map<Long, List<Rate>> penaltyRatesByCustomerType = new HashMap<>();
         for (Long typeId : customerTypeIds) {
             CustomerType ct = customerTypeMap.get(typeId);
@@ -190,6 +200,7 @@ public class posService {
             BigDecimal penaltyAmount = calculatePenaltyAmountOptimized(
                     customerId,
                     unpaidChargesMap,
+                    chargePaidAmountsMap,
                     customerType,
                     penaltyRatesByCustomerType,
                     generalPenaltyRates);
@@ -245,11 +256,30 @@ public class posService {
     }
 
     /**
+     * Batch fetch paid amounts for multiple charges (1 query)
+     */
+    private Map<Long, BigDecimal> getChargePaidAmountsBatch(List<Long> chargeIds) {
+        if (chargeIds.isEmpty()) {
+            return new HashMap<>();
+        }
+
+        List<Object[]> results = chargePaymentRepository.sumPaidAmountsBatch(chargeIds);
+
+        return results.stream()
+                .collect(Collectors.toMap(
+                        row -> ((Number) row[0]).longValue(),
+                        row -> (BigDecimal) row[1],
+                        (existing, replacement) -> existing)); // In case of duplicates, keep first
+    }
+
+    /**
      * Calculate penalty using pre-loaded data (NO database calls)
+     * Uses LedgerUtils approach for supporting both MeterReadingCharge and AdministrativeCharge
      */
     private BigDecimal calculatePenaltyAmountOptimized(
             Long customerId,
             Map<Long, List<Charge>> unpaidChargesMap,
+            Map<Long, BigDecimal> chargePaidAmountsMap,
             CustomerType customerType,
             Map<Long, List<Rate>> penaltyRatesByCustomerType,
             List<Rate> generalPenaltyRates) {
@@ -267,12 +297,18 @@ public class posService {
         }
 
         for (Charge charge : unpaidCharges) {
-            if (charge instanceof MeterReadingCharge) {
-                MeterReadingCharge mrc = (MeterReadingCharge) charge;
-                BigDecimal penalty = calculatePenaltyForCharge(mrc, penaltyRates);
-                if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-                    penaltyAmount = penaltyAmount.add(penalty);
-                }
+            // Check if penalty is applicable
+            if (!charge.isPenaltyApplicable()) {
+                continue;
+            }
+
+            BigDecimal penalty = calculatePenaltyForChargeOptimized(
+                    charge,
+                    chargePaidAmountsMap,
+                    penaltyRates);
+
+            if (penalty.compareTo(BigDecimal.ZERO) > 0) {
+                penaltyAmount = penaltyAmount.add(penalty);
             }
         }
 
@@ -280,17 +316,18 @@ public class posService {
     }
 
     /**
-     * Calculate penalty for a single charge using pre-loaded rates
+     * Calculate penalty for a single charge using pre-loaded data
+     * Supports both MeterReadingCharge and AdministrativeCharge
      */
-    private BigDecimal calculatePenaltyForCharge(
-            MeterReadingCharge charge,
+    private BigDecimal calculatePenaltyForChargeOptimized(
+            Charge charge,
+            Map<Long, BigDecimal> chargePaidAmountsMap,
             List<Rate> penaltyRates) {
 
-        if (charge.getVerifiedDate() == null) {
-            return BigDecimal.ZERO;
-        }
-
-        BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+        // Get total paid amount from cache
+        BigDecimal totalPaid = chargePaidAmountsMap.getOrDefault(
+                charge.getId(),
+                BigDecimal.ZERO);
 
         BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
 
@@ -298,10 +335,23 @@ public class posService {
             return BigDecimal.ZERO;
         }
 
-        long daysDuration = ChronoUnit.DAYS.between(
-                charge.getVerifiedDate(),
-                LocalDateTime.now()) + 1;
+        // Determine the reference date based on charge type
+        LocalDateTime referenceDate = null;
+        if (charge instanceof MeterReadingCharge) {
+            MeterReadingCharge mrc = (MeterReadingCharge) charge;
+            referenceDate = mrc.getVerifiedDate();
+        } else if (charge instanceof AdministrativeCharge) {
+            AdministrativeCharge ac = (AdministrativeCharge) charge;
+            referenceDate = ac.getCreatedDate();
+        }
 
+        if (referenceDate == null) {
+            return BigDecimal.ZERO;
+        }
+
+        long daysDuration = ChronoUnit.DAYS.between(referenceDate, LocalDateTime.now()) + 1;
+
+        // Find applicable penalty rate
         BigDecimal penaltyRate = BigDecimal.ZERO;
         for (Rate rate : penaltyRates) {
             boolean meetsMin = rate.getMinThreshold() == null

@@ -106,49 +106,51 @@ public class CustomerController {
     }
 
     @GetMapping("/search/any/by-number")
-    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByNumberWithAnyStatus(
-            @RequestParam(required = false) String cno) {
-        try {
-            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByIDWithAnyStatus(cno);
-            return ResponseEntity.ok(customers);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
-        }
+    public ResponseEntity<Page<SearchResponseCustomerDetailDTO>> searchCustomersByNumberWithAnyStatus(
+            @RequestParam(required = false) String cno,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<SearchResponseCustomerDetailDTO> customers = customerService.searchByIDWithAnyStatus(cno, pageable);
+
+        return ResponseEntity.ok(customers);
     }
 
     @GetMapping("/search/any/by-name")
-    public ResponseEntity<List<SearchResponseCustomerDetailDTO>> searchCustomersByNameFullData(
-            @RequestParam(required = false) String cname) {
-        try {
-            List<SearchResponseCustomerDetailDTO> customers = customerService.searchByIDWithAnyStatus(cname);
+    public ResponseEntity<Page<SearchResponseCustomerDetailDTO>> searchCustomersByNameWithAnyStatus(
+            @RequestParam(required = false) String cname,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
 
-            return ResponseEntity.ok(customers);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
-        }
+        Pageable pageable = PageRequest.of(page, size);
+        Page<SearchResponseCustomerDetailDTO> customers = customerService.searchByNameWithAnyStatus(cname, pageable);
+
+        return ResponseEntity.ok(customers);
     }
 
     @GetMapping("/search/full-data/by-number")
-    public ResponseEntity<List<Customer>> searchCustomersByNumberFullData(
-            @RequestParam(required = false) String cno) {
-        try {
-            List<Customer> customers = customerService.searchByIDWithFullData(cno);
-            return ResponseEntity.ok(customers);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
-        }
+    public ResponseEntity<Page<Customer>> searchCustomersByNumberFullData(
+            @RequestParam(required = false) String cno,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Customer> customers = customerService.searchByIDWithFullData(cno, pageable);
+
+        return ResponseEntity.ok(customers);
     }
 
     @GetMapping("/search/full-data/by-name")
-    public ResponseEntity<List<Customer>> searchCustomersByNameWithAnyStatus(
-            @RequestParam(required = false) String cname) {
-        try {
-            List<Customer> customers = customerService.searchByNameFullData(cname);
+    public ResponseEntity<Page<Customer>> searchCustomersByNameFullData(
+            @RequestParam(required = false) String cname,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
 
-            return ResponseEntity.ok(customers);
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.emptyList());
-        }
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Customer> customers = customerService.searchByNameFullData(cname, pageable);
+
+        return ResponseEntity.ok(customers);
     }
 
     @PatchMapping("/edit")

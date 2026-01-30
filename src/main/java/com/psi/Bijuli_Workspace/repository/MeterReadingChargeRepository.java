@@ -4,14 +4,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.psi.Bijuli_Workspace.dto.additional_report.MeterRankingFlatDTO;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
-import com.psi.Bijuli_Workspace.dto.additional_report.MeterRankingFlatDTO;
 
 @Repository
 public interface MeterReadingChargeRepository extends JpaRepository<MeterReadingCharge, Long> {
@@ -62,9 +64,8 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
               AND c.cancelled = false
               AND c.charge_type = 'M'
             ORDER BY mrc.upload_date DESC
-            LIMIT 12
             """, nativeQuery = true)
-    List<MeterReadingCharge> getTop12MeterReadings(@Param("customerId") Long customerId);
+    Page<MeterReadingCharge> getMeterReadingsForCustomer(@Param("customerId") Long customerId, Pageable pageable);
 
     @Query(value = """
             WITH latest_readings AS (
@@ -140,4 +141,20 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
     List<MeterRankingFlatDTO> fetchRankingData(
             @Param("year") int year,
             @Param("month") int month);
+
+    @Query("""
+                SELECT mrc.month, COALESCE(SUM(mrc.consumptionUnits), 0)
+                FROM MeterReadingCharge mrc
+                WHERE (
+                    (mrc.year = :startYear AND mrc.month >= 4) OR
+                    (mrc.year = :endYear AND mrc.month <= 3)
+                )
+                  AND mrc.cancelled = false
+                GROUP BY mrc.year, mrc.month
+                ORDER BY mrc.year, mrc.month
+            """)
+    List<Object[]> getMonthlyUnitConsumptionForFiscalYear(
+            @Param("startYear") int startYear,
+            @Param("endYear") int endYear);
+
 }

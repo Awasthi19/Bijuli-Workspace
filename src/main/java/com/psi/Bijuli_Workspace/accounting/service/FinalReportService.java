@@ -79,7 +79,7 @@ public class FinalReportService {
         // Initialize report DTO
         FinalReportDTO report = new FinalReportDTO();
         report.setAccountType(accountType);
-        report.setAccountTypeNepali(accountType.getNepaliName());
+        report.setAccountTypeNepali(accountType.getNepaliName()+"- Form "+accountType.getDefaultFormNo());
         report.setAccountTypeEnglish(accountType.getEnglishName());
         report.setFinancialYearId(financialYearId);
         report.setFiscalYearLabel(financialYear.getFiscalYearLabel());

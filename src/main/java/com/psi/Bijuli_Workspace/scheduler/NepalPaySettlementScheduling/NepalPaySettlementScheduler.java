@@ -9,27 +9,27 @@ import com.psi.Bijuli_Workspace.tenant.TenantContext;
 
 @Component
 public class NepalPaySettlementScheduler {
-    
+
     private static final Logger logger = LoggerFactory.getLogger(NepalPaySettlementScheduler.class);
-    
+
     private final NepalPaySettlementProcessingService nepalPaySettlementProcessingService;
-    
+
     public NepalPaySettlementScheduler(NepalPaySettlementProcessingService nepalPaySettlementProcessingService) {
         this.nepalPaySettlementProcessingService = nepalPaySettlementProcessingService;
     }
-    
+
     // Runs every day at 23:45 PM for tenant1
     @Scheduled(cron = "0 45 23 * * *")
     public void runForTenant1() {
         runForTenant("tenant1");
     }
-    
+
     // Runs every day at 23:55 PM for tenant2
-    // @Scheduled(cron = "0 55 23 * * *")
-    // public void runForTenant2() {
-    //     runForTenant("tenant2");
-    // }
-    
+    @Scheduled(cron = "0 55 23 * * *")
+    public void runForTenant2() {
+        runForTenant("tenant2");
+    }
+
     private void runForTenant(String tenant) {
         logger.info("NepalPaySettlementScheduler started for tenant {}", tenant);
         try {

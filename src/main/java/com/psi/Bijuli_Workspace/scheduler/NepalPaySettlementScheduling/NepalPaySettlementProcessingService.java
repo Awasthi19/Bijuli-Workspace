@@ -16,15 +16,14 @@ import com.psi.Bijuli_Workspace.utils.NepalPayReportUtil;
 
 @Service
 public class NepalPaySettlementProcessingService {
-    
+
     private static final Logger logger = LoggerFactory.getLogger(NepalPaySettlementProcessingService.class);
-    
+
     private final CustomerQRRepository customerQRRepository;
     private final PaymentService paymentService;
     private final RestClientConfig restClientConfig;
     private final NepalPayConfigurationProperties nepalPayConfig;
-    
-    
+
     public NepalPaySettlementProcessingService(
             CustomerQRRepository customerQRRepository,
             PaymentService paymentService,
@@ -35,12 +34,12 @@ public class NepalPaySettlementProcessingService {
         this.restClientConfig = restClientConfig;
         this.nepalPayConfig = nepalPayConfig;
     }
-    
+
     @Transactional
     public void processTenantQrs(String tenant) {
         List<CustomerQR> unpaidQrs = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
         logger.info("Tenant {}: Found {} unpaid QRs", tenant, unpaidQrs.size());
-        
+
         for (CustomerQR qr : unpaidQrs) {
             try {
                 NepalPayReportUtil.getSingleTransactionReport(
@@ -59,7 +58,7 @@ public class NepalPaySettlementProcessingService {
                         e);
             }
         }
-        
+
         customerQRRepository.deleteAllByStatus(CustomerQR.QRStatus.PAID);
         logger.info("Tenant {}: Cleaned PAID QRs", tenant);
     }
