@@ -30,9 +30,9 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
             "SELECT MAX(c2.id) FROM MeterReadingCharge c2 WHERE c2.customer.id IN :customerIds GROUP BY c2.customer.id)")
     List<Object[]> findLastChargesForCustomers(@Param("customerIds") Set<Long> customerIds);
 
-    boolean existsByCustomerAndYearGreaterThan(Customer customer, int year);
+    boolean existsByCustomerAndYearGreaterThanAndCancelledFalse(Customer customer, int year);
 
-    Optional<MeterReadingCharge> findTopByCustomerAndYearAndMonth(
+    Optional<MeterReadingCharge> findTopByCustomerAndYearAndMonthAndCancelledFalse(
             Customer customer, int year, int month);
 
     @Query(value = "SELECT * FROM charge c " +

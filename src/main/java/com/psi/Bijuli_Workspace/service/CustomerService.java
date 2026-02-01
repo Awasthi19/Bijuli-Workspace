@@ -166,7 +166,8 @@ public class CustomerService {
     }
 
     /*
-     * Search Customers by ID or Name [Normal, Any Status, Full Data] with Pagination
+     * Search Customers by ID or Name [Normal, Any Status, Full Data] with
+     * Pagination
      */
     public Page<SearchResponseCustomerDetailDTO> searchByID(String customerNoQuery, Pageable pageable) {
         if (customerNoQuery == null || customerNoQuery.isEmpty()) {
@@ -378,7 +379,7 @@ public class CustomerService {
         if (request.getMeterInitialReading() != null && !request.getMeterInitialReading().isEmpty()) {
 
             boolean hasOtherReadings = meterReadingChargeRepository
-                    .existsByCustomerAndYearGreaterThan(customer, 0);
+                    .existsByCustomerAndYearGreaterThanAndCancelledFalse(customer, 0);
 
             if (hasOtherReadings) {
                 throw new IllegalStateException(
@@ -391,7 +392,7 @@ public class CustomerService {
 
             // Also sync the INITIAL meter reading charge
             MeterReadingCharge initialCharge = meterReadingChargeRepository
-                    .findTopByCustomerAndYearAndMonth(customer, 0, 0)
+                    .findTopByCustomerAndYearAndMonthAndCancelledFalse(customer, 0, 0)
                     .orElseThrow(() -> new IllegalStateException("Initial meter reading record not found"));
 
             initialCharge.setReading(newInitialReading.intValue());
