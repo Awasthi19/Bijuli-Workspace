@@ -2,12 +2,9 @@ package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -16,7 +13,9 @@ import org.springframework.stereotype.Service;
 import com.psi.Bijuli_Workspace.dto.CustomerRequest;
 import com.psi.Bijuli_Workspace.dto.MeterInfo;
 import com.psi.Bijuli_Workspace.dto.SearchResponseCustomerDetailDTO;
+import com.psi.Bijuli_Workspace.model.AmpereRating;
 import com.psi.Bijuli_Workspace.model.Customer;
+import com.psi.Bijuli_Workspace.model.CustomerType;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
@@ -25,27 +24,39 @@ import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.TransformerRepository;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 
+import jakarta.transaction.Transactional;
+
 @Service
 public class CustomerService {
 
-    @Autowired
-    private CustomerRepository customerRepository;
+    private final CustomerRepository customerRepository;
+    private final CustomerTypeRepository customerTypeRepository;
+    private final AmpereRatingRepository ampereRatingRepository;
+    private final TransformerRepository transformerRepository;
+    private final NumberGenerator numberGenerator;
+    private final MeterReadingChargeRepository meterReadingChargeRepository;
 
-    @Autowired
-    private CustomerTypeRepository customerTypeRepository;
+    public CustomerService(
+            CustomerRepository customerRepository,
+            CustomerTypeRepository customerTypeRepository,
+            AmpereRatingRepository ampereRatingRepository,
+            TransformerRepository transformerRepository,
+            NumberGenerator numberGenerator,
+            MeterReadingChargeRepository meterReadingChargeRepository) {
 
-    @Autowired
-    private AmpereRatingRepository ampereRatingRepository;
+        this.customerRepository = customerRepository;
+        this.customerTypeRepository = customerTypeRepository;
+        this.ampereRatingRepository = ampereRatingRepository;
+        this.transformerRepository = transformerRepository;
+        this.numberGenerator = numberGenerator;
+        this.meterReadingChargeRepository = meterReadingChargeRepository;
+    }
 
-    @Autowired
-    private TransformerRepository transformerRepository;
+    /*
+     * Register a new Customer
+     */
 
-    @Autowired
-    private NumberGenerator numberGenerator;
-
-    @Autowired
-    private MeterReadingChargeRepository meterReadingChargeRepository;
-
+    @Transactional
     public Customer registerCustomer(CustomerRequest request) {
         Customer customer = new Customer();
 
@@ -62,28 +73,36 @@ public class CustomerService {
                         : null);
         customer.setCustomersNameEnglish(request.getCustomerNameEnglish());
         customer.setCustomersNameNepali(request.getCustomerNameNepali());
-        customer.setMeterSerial(request.getMeterSerial());
+        if (request.getCustomerTypeId() == null) {
+            throw new IllegalArgumentException("Customer Type is required");
+        }
+        CustomerType customerType = customerTypeRepository
+                .findById(request.getCustomerTypeId())
+                .orElseThrow(
+                        () -> new IllegalArgumentException("Invalid Customer Type ID: " + request.getCustomerTypeId()));
+        customer.setCustomerType(customerType);
+
+        if (request.getAmpereRatingId() == null) {
+            throw new IllegalArgumentException("Ampere Rating is required");
+        }
+        AmpereRating ampereRating = ampereRatingRepository
+                .findById(request.getAmpereRatingId())
+                .orElseThrow(
+                        () -> new IllegalArgumentException("Invalid Ampere Rating ID: " + request.getAmpereRatingId()));
+        customer.setAmpereRating(ampereRating);
+
         BigDecimal meterInitialReading = request.getMeterInitialReading() != null
                 && !request.getMeterInitialReading().isEmpty()
                         ? new BigDecimal(request.getMeterInitialReading())
-                        : BigDecimal.ZERO; // Default to 0 if not provided
+                        : BigDecimal.ZERO;
         customer.setMeterInitialReading(meterInitialReading);
 
-        // Set CustomerType and AmpereRating using IDs directly
-        if (request.getCustomerTypeId() != null) {
-            customerTypeRepository.findById(request.getCustomerTypeId())
-                    .ifPresent(customer::setCustomerType);
-        }
-        if (request.getAmpereRatingId() != null) {
-            ampereRatingRepository.findById(request.getAmpereRatingId())
-                    .ifPresent(customer::setAmpereRating);
-        }
+        // Optional fields: only set if provided
         if (request.getTransformerId() != null) {
             transformerRepository.findById(request.getTransformerId())
                     .ifPresent(customer::setTransformer);
         }
-
-        // Optional fields: only set if provided
+        customer.setMeterSerial(request.getMeterSerial());
         if (request.getCitizenshipNumber() != null && !request.getCitizenshipNumber().isEmpty()) {
             customer.setCitizenshipNo(request.getCitizenshipNumber());
         }
@@ -146,35 +165,9 @@ public class CustomerService {
         return customer;
     }
 
-    public Customer searchByCustomerNumberDirectly(String cno) {
-        if (cno != null && !cno.isEmpty()) {
-            Customer result = customerRepository.findByCustomerNo(cno)
-                    .orElseThrow(() -> new RuntimeException("Customer not found"));
-            return result;
-        }
-        return null;
-    }
-
-    public Page<SearchResponseCustomerDetailDTO> getAllCustomers(Pageable pageable) {
-
-        Page<Object[]> results = customerRepository.findAllActiveCustomers(pageable);
-
-        List<SearchResponseCustomerDetailDTO> dtoList = results.stream()
-                .map(row -> new SearchResponseCustomerDetailDTO(
-                        ((Number) row[0]).longValue(),
-                        (String) row[1],
-                        (String) row[2],
-                        (String) row[3],
-                        (String) row[4],
-                        ((Number) row[5]).longValue(),
-                        (String) row[6],
-                        ((Number) row[7]).longValue(),
-                        (String) row[8]))
-                .toList();
-
-        return new PageImpl<>(dtoList, pageable, results.getTotalElements());
-    }
-
+    /*
+     * Search Customers by ID or Name [Normal, Any Status, Full Data] with Pagination
+     */
     public Page<SearchResponseCustomerDetailDTO> searchByID(String customerNoQuery, Pageable pageable) {
         if (customerNoQuery == null || customerNoQuery.isEmpty()) {
             return Page.empty(pageable);
@@ -289,6 +282,36 @@ public class CustomerService {
                 customerNameQuery, pageable);
     }
 
+    public Customer searchByCustomerNumberDirectly(String cno) {
+        if (cno != null && !cno.isEmpty()) {
+            Customer result = customerRepository.findByCustomerNo(cno)
+                    .orElseThrow(() -> new RuntimeException("Customer not found"));
+            return result;
+        }
+        return null;
+    }
+
+    public Page<SearchResponseCustomerDetailDTO> getAllCustomers(Pageable pageable) {
+
+        Page<Object[]> results = customerRepository.findAllActiveCustomers(pageable);
+
+        List<SearchResponseCustomerDetailDTO> dtoList = results.stream()
+                .map(row -> new SearchResponseCustomerDetailDTO(
+                        ((Number) row[0]).longValue(),
+                        (String) row[1],
+                        (String) row[2],
+                        (String) row[3],
+                        (String) row[4],
+                        ((Number) row[5]).longValue(),
+                        (String) row[6],
+                        ((Number) row[7]).longValue(),
+                        (String) row[8]))
+                .toList();
+
+        return new PageImpl<>(dtoList, pageable, results.getTotalElements());
+    }
+
+    @Transactional
     public Customer updateCustomer(CustomerRequest request) {
         if (request.getCustomerNumber() == null || request.getCustomerNumber().trim().isEmpty()) {
             throw new IllegalArgumentException("Customer number is required");
@@ -353,7 +376,26 @@ public class CustomerService {
 
         // Meter Initial Reading - check if not null and not empty before parsing
         if (request.getMeterInitialReading() != null && !request.getMeterInitialReading().isEmpty()) {
-            customer.setMeterInitialReading(new BigDecimal(request.getMeterInitialReading()));
+
+            boolean hasOtherReadings = meterReadingChargeRepository
+                    .existsByCustomerAndYearGreaterThan(customer, 0);
+
+            if (hasOtherReadings) {
+                throw new IllegalStateException(
+                        "Initial meter reading cannot be modified after meter readings are created");
+            }
+
+            BigDecimal newInitialReading = new BigDecimal(request.getMeterInitialReading());
+
+            customer.setMeterInitialReading(newInitialReading);
+
+            // Also sync the INITIAL meter reading charge
+            MeterReadingCharge initialCharge = meterReadingChargeRepository
+                    .findTopByCustomerAndYearAndMonth(customer, 0, 0)
+                    .orElseThrow(() -> new IllegalStateException("Initial meter reading record not found"));
+
+            initialCharge.setReading(newInitialReading.intValue());
+            meterReadingChargeRepository.save(initialCharge);
         }
 
         Optional.ofNullable(request.getNumberOfConsumers())
