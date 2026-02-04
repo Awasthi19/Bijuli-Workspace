@@ -10,25 +10,23 @@ import org.springframework.transaction.annotation.Transactional;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.AmpereRatingDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.BillingSettingsDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.CustomerTypeDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupChargeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupSubchargeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
 import com.psi.Bijuli_Workspace.model.AmpereRating;
 import com.psi.Bijuli_Workspace.model.CustomerType;
-import com.psi.Bijuli_Workspace.model.Transformer;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
 import com.psi.Bijuli_Workspace.model.SetupCharge;
 import com.psi.Bijuli_Workspace.model.SetupSubcharge;
+import com.psi.Bijuli_Workspace.model.Transformer;
 import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.repository.SetupChargeRepository;
 import com.psi.Bijuli_Workspace.repository.SetupSubchargeRepository;
 import com.psi.Bijuli_Workspace.repository.TransformerRepository;
-
-
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -284,20 +282,23 @@ public class RateSetupService {
     public RateDTO updateRate(Long id, RateDTO dto) {
         Rate entity = rateRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Rate not found"));
+
         entity.setRateType(dto.getRateType());
         entity.setValue(dto.getValue());
-        if (dto.getMinThreshold() != null) {
-            entity.setMinThreshold(dto.getMinThreshold());
-        }
-        if (dto.getMaxThreshold() != null) {
-            entity.setMaxThreshold(dto.getMaxThreshold());
-        }
+
+        // Allow clearing thresholds
+        entity.setMinThreshold(dto.getMinThreshold());
+        entity.setMaxThreshold(dto.getMaxThreshold());
+
+        // Handle customer type safely
         if (dto.getCustomerType() != null) {
-            entity.setCustomerType(customerTypeRepository.findById(dto.getCustomerType())
-                    .orElseThrow(() -> new RuntimeException("Customer Type not found")));
+            entity.setCustomerType(
+                    customerTypeRepository.findById(dto.getCustomerType())
+                            .orElseThrow(() -> new RuntimeException("Customer Type not found")));
         } else {
-            entity.setCustomerType(null); // <= this line is important
+            entity.setCustomerType(null);
         }
+
         return toRateDTO(rateRepository.save(entity));
     }
 
