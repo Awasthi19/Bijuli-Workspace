@@ -10,4 +10,6 @@ public interface VerifiedMeterReadingDateRepository
         extends JpaRepository<VerifiedMeterReadingDate, Long> {
 
     VerifiedMeterReadingDate findFirstByOrderByIdAsc();
+
+    boolean existsBy();
 }

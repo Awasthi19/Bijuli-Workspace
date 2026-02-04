@@ -37,6 +37,7 @@ public class SecurityConfig {
                                                                                                               // session
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
+                        .requestMatchers("/").permitAll()
                         .requestMatchers("/api/auth/signup", "/api/auth/login").permitAll()
                         .requestMatchers("/api/branches/**").permitAll()
                         .requestMatchers("/api/onlinepay/**").permitAll()

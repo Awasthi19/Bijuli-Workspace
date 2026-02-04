@@ -138,7 +138,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
        // findCustomerByCustomerNameFullData that return Customer model
        @Query("SELECT c FROM Customer c " +
                      "WHERE c.customerNo LIKE CONCAT('C-', '%', :customerNo, '%') " +
-                     "AND c.active = true")
+                     "AND c.active = true " +
+                     "ORDER BY CAST(SUBSTRING(c.customerNo, 3) AS INTEGER)")
        Page<Customer> findCustomerByCustomerNoFullData(
                      @Param("customerNo") String customerNo,
                      Pageable pageable);
@@ -147,7 +148,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
        @Query("SELECT c FROM Customer c WHERE (" +
                      "LOWER(c.customersNameEnglish) LIKE LOWER(CONCAT('%', :customerName, '%')) " +
                      "OR LOWER(c.customersNameNepali) LIKE LOWER(CONCAT('%', :customerName, '%'))" +
-                     ") AND c.active = true")
+                     ") AND c.active = true" +
+                     " ORDER BY CAST(SUBSTRING(c.customerNo, 3) AS INTEGER)")
        Page<Customer> findCustomerByCustomerNameFullData(
                      @Param("customerName") String customerName,
                      Pageable pageable);

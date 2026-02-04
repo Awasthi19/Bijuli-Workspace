@@ -13,17 +13,19 @@ import com.psi.Bijuli_Workspace.model.RecurringRates;
 
 @Repository
 public interface RecurringRateSlabRepository
-        extends JpaRepository<RecurringRateSlab, Long> {
+                extends JpaRepository<RecurringRateSlab, Long> {
 
-    Optional<RecurringRateSlab> findByRecurringRateAndAmpereRatingAndCustomerType(
-            RecurringRates recurringRate,
-            AmpereRating ampereRating,
-            CustomerType customerType);
+        Optional<RecurringRateSlab> findByRecurringRateAndAmpereRatingAndCustomerType(
+                        RecurringRates recurringRate,
+                        AmpereRating ampereRating,
+                        CustomerType customerType);
 
-    /*
-     * ------------------------------
-     * Bulk preload for scheduler
-     * ------------------------------
-     */
-    List<RecurringRateSlab> findByRecurringRateIn(List<RecurringRates> recurringRates);
+        /*
+         * ------------------------------
+         * Bulk preload for scheduler
+         * ------------------------------
+         */
+        List<RecurringRateSlab> findByRecurringRateIn(List<RecurringRates> recurringRates);
+
+        List<RecurringRateSlab> findByRecurringRateId(Long recurringRateId);
 }

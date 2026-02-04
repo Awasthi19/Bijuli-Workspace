@@ -19,10 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.AmpereRatingDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.BillingSettingsDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.CustomerTypeDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupChargeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupSubchargeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
 import com.psi.Bijuli_Workspace.service.RateSetupService;
 import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
@@ -322,4 +322,6 @@ public class RateSetupController {
         billingSettingsService.deleteRate(id);
         return ResponseEntity.noContent().build();
     }
+
+    
 }
