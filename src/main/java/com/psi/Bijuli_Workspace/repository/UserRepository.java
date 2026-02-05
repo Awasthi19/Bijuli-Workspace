@@ -11,12 +11,15 @@ import com.psi.Bijuli_Workspace.model.User;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByUsername(String username);
 
-    // Add this native query method
     @Query(value = "SELECT username, password, title, photo, branch_id " +
             "FROM tenant1.users WHERE username = :username " +
             "UNION ALL " +
             "SELECT username, password, title, photo, branch_id " +
             "FROM tenant2.users WHERE username = :username " +
+            "UNION ALL " +
+            "SELECT username, password, title, photo, branch_id " +
+            "FROM tenant3.users WHERE username = :username " +
             "LIMIT 1", nativeQuery = true)
     Optional<Object[]> findByUsernameAcrossAllTenants(@Param("username") String username);
+
 }

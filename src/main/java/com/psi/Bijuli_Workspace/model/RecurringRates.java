@@ -24,7 +24,7 @@ public class RecurringRates {
     @Column(nullable = false)
     private String description;
 
-    @Column(name="base_amount", nullable = true)
+    @Column(name = "base_amount", nullable = true)
     private BigDecimal baseAmount;
 
     @Column(nullable = false)
@@ -32,6 +32,12 @@ public class RecurringRates {
 
     @Column(nullable = false)
     private boolean isPenaltyApplicable = false;
+
+    @Column(name = "interval_in_months", nullable = false)
+    private int intervalInMonths;
+
+    @Column(name = "bs_execution_day", nullable = false)
+    private int bsExecutionDay;
 
     @Column(name = "created_date", nullable = false, updatable = false)
     private LocalDateTime createdDate;
@@ -73,6 +79,22 @@ public class RecurringRates {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public int getIntervalInMonths() {
+        return intervalInMonths;
+    }
+
+    public void setIntervalInMonths(int intervalInMonths) {
+        this.intervalInMonths = intervalInMonths;
+    }
+
+    public int getBsExecutionDay() {
+        return bsExecutionDay;
+    }
+
+    public void setBsExecutionDay(int bsExecutionDay) {
+        this.bsExecutionDay = bsExecutionDay;
     }
 
     public LocalDateTime getCreatedDate() {

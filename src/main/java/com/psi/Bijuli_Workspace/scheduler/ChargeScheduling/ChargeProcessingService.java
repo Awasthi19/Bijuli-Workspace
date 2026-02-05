@@ -60,7 +60,7 @@ public class ChargeProcessingService {
      */
     @Transactional
     public void applyRecurringChargesForTenant(
-            String tenantId, int bsYear, int bsMonth) {
+            String tenantId, int bsYear, int bsMonth, int bsDay) {
 
         System.out.println(
                 " Applying recurring charges for tenant: " + tenantId);
@@ -69,12 +69,21 @@ public class ChargeProcessingService {
 
         List<RecurringRates> rates = recurringRatesRepository.findByActiveTrue();
 
+        List<RecurringRates> executableRates = rates.stream()
+                .filter(rate -> shouldExecuteRate(rate, bsYear, bsMonth, bsDay))
+                .toList();
+
+        if (executableRates.isEmpty()) {
+            System.out.println("No recurring rates to execute today.");
+            return;
+        }
+
         /*
          * ------------------------------
          * 1. Preload slabs
          * ------------------------------
          */
-        Map<String, BigDecimal> slabAmountMap = recurringRateSlabRepository.findByRecurringRateIn(rates)
+        Map<String, BigDecimal> slabAmountMap = recurringRateSlabRepository.findByRecurringRateIn(executableRates)
                 .stream()
                 .collect(Collectors.toMap(
                         s -> slabKey(
@@ -128,7 +137,7 @@ public class ChargeProcessingService {
          * ------------------------------
          */
         for (Customer customer : customers) {
-            for (RecurringRates rate : rates) {
+            for (RecurringRates rate : executableRates) {
 
                 BigDecimal amount = slabAmountMap.getOrDefault(
                         slabKey(
@@ -212,6 +221,20 @@ public class ChargeProcessingService {
      * Helpers
      * =====================================
      */
+
+    private boolean shouldExecuteRate(
+            RecurringRates rate,
+            int bsYear,
+            int bsMonth,
+            int bsDay) {
+
+        if (rate.getBsExecutionDay() != bsDay) {
+            return false;
+        }
+        int interval = rate.getIntervalInMonths();
+        return (bsMonth % interval) == 0;
+    }
+
     private String slabKey(Long rateId, String amp, String type) {
         return rateId + "|" + amp + "|" + type;
     }

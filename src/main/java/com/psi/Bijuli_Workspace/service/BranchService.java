@@ -1,15 +1,5 @@
 package com.psi.Bijuli_Workspace.service;
 
-import com.psi.Bijuli_Workspace.dto.BranchResponse;
-import com.psi.Bijuli_Workspace.model.Branch;
-import com.psi.Bijuli_Workspace.repository.BranchRepository;
-import com.psi.Bijuli_Workspace.tenant.TenantContext;
-import com.psi.Bijuli_Workspace.utils.ActivityLogger;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -19,13 +9,23 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.psi.Bijuli_Workspace.dto.BranchResponse;
+import com.psi.Bijuli_Workspace.model.Branch;
+import com.psi.Bijuli_Workspace.repository.BranchRepository;
+import com.psi.Bijuli_Workspace.utils.ActivityLogger;
+
 @Service
 public class BranchService {
 
     @Autowired
     private BranchRepository branchRepository;
 
-    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2");
+    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3");
 
     @Transactional(readOnly = true)
     public List<BranchResponse> getAllBranches() {

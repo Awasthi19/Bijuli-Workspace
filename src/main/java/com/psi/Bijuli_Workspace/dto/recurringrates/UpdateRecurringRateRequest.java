@@ -7,6 +7,8 @@ public class UpdateRecurringRateRequest {
     private BigDecimal baseAmount;
     private Boolean active;
     private Boolean penaltyApplicable;
+    private int intervalInMonths;
+    private int bsExecutionDay;
 
     // Getters and Setters
     public String getDescription() {
@@ -39,5 +41,21 @@ public class UpdateRecurringRateRequest {
 
     public void setPenaltyApplicable(Boolean penaltyApplicable) {
         this.penaltyApplicable = penaltyApplicable;
+    }
+
+    public int getIntervalInMonths() {
+        return intervalInMonths;
+    }
+
+    public void setIntervalInMonths(int intervalInMonths) {
+        this.intervalInMonths = intervalInMonths;
+    }
+
+    public int getBsExecutionDay() {
+        return bsExecutionDay;
+    }
+
+    public void setBsExecutionDay(int bsExecutionDay) {
+        this.bsExecutionDay = bsExecutionDay;
     }
 }

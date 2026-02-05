@@ -18,16 +18,22 @@ public class NepalPaySettlementScheduler {
         this.nepalPaySettlementProcessingService = nepalPaySettlementProcessingService;
     }
 
-    // Runs every day at 23:45 PM for tenant1
-    @Scheduled(cron = "0 45 23 * * *")
+    // Runs every day at 23:35 PM for tenant1
+    @Scheduled(cron = "0 35 23 * * *")
     public void runForTenant1() {
         runForTenant("tenant1");
     }
 
-    // Runs every day at 23:55 PM for tenant2
-    @Scheduled(cron = "0 55 23 * * *")
+    // Runs every day at 23:45 PM for tenant2
+    @Scheduled(cron = "0 45 23 * * *")
     public void runForTenant2() {
         runForTenant("tenant2");
+    }
+
+    // Runs every day at 23:55 PM for tenant3
+    @Scheduled(cron = "0 55 23 * * *")
+    public void runForTenant3() {
+        runForTenant("tenant3");
     }
 
     private void runForTenant(String tenant) {

@@ -24,14 +24,20 @@ public class ChargeScheduler {
 
     // Tenant 1 → 1:00 AM daily
     @Scheduled(cron = "0 0 1 * * *")
-    public void applyMonthlyRecurringChargesTenant1() {
+    public void applyRecurringChargesTenant1() {
         runForTenant("tenant1");
     }
 
     // Tenant 2 → 1:15 AM daily
     @Scheduled(cron = "0 15 1 * * *")
-    public void applyMonthlyRecurringChargesTenant2() {
+    public void applyRecurringChargesTenant2() {
         runForTenant("tenant2");
+    }
+
+    // Tenant 3 → 1:30 AM daily
+    @Scheduled(cron = "0 30 1 * * *")
+    public void applyRecurringChargesTenant3() {
+        runForTenant("tenant3");
     }
 
     /*
@@ -41,22 +47,18 @@ public class ChargeScheduler {
      */
     private void runForTenant(String tenantId) {
 
-        System.out.println(" Monthly Recurring Charge Job started for " + tenantId);
+        System.out.println("Recurring Charge Job started for " + tenantId);
 
         try {
             BSDate bsDate = BSDateConverter.getCurrentBSDate();
-
-            // Run only on BS day 22
-            if (bsDate.getBsDay() != 22) {
-                return;
-            }
 
             try {
                 TenantContext.setTenant(tenantId);
                 chargeProcessingService.applyRecurringChargesForTenant(
                         tenantId,
                         bsDate.getBsYear(),
-                        bsDate.getBsMonth());
+                        bsDate.getBsMonth(),
+                        bsDate.getBsDay());
             } finally {
                 TenantContext.clear();
             }

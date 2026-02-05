@@ -60,6 +60,8 @@ public class RecurringRatesService {
         recurringRate.setBaseAmount(request.getBaseAmount());
         recurringRate.setActive(request.getActive());
         recurringRate.setPenaltyApplicable(request.getPenaltyApplicable());
+        recurringRate.setIntervalInMonths(request.getIntervalInMonths());
+        recurringRate.setBsExecutionDay(request.getBsExecutionDay());
         recurringRate.setCreatedDate(LocalDateTime.now());
 
         RecurringRates saved = recurringRatesRepository.save(recurringRate);
@@ -76,12 +78,14 @@ public class RecurringRatesService {
             recurringRate.setDescription(request.getDescription());
         }
         recurringRate.setBaseAmount(request.getBaseAmount());
+        recurringRate.setIntervalInMonths(request.getIntervalInMonths());
         if (request.getActive() != null) {
             recurringRate.setActive(request.getActive());
         }
         if (request.getPenaltyApplicable() != null) {
             recurringRate.setPenaltyApplicable(request.getPenaltyApplicable());
         }
+        recurringRate.setBsExecutionDay(request.getBsExecutionDay());
         recurringRate.setUpdatedDate(LocalDateTime.now());
 
         RecurringRates updated = recurringRatesRepository.save(recurringRate);
@@ -154,6 +158,8 @@ public class RecurringRatesService {
         dto.setBaseAmount(recurringRate.getBaseAmount());
         dto.setActive(recurringRate.isActive());
         dto.setPenaltyApplicable(recurringRate.isPenaltyApplicable());
+        dto.setIntervalInMonths(recurringRate.getIntervalInMonths());
+        dto.setBsExecutionDay(recurringRate.getBsExecutionDay());
         dto.setCreatedDate(recurringRate.getCreatedDate());
         dto.setUpdatedDate(recurringRate.getUpdatedDate());
         return dto;
