@@ -199,9 +199,8 @@ public class ChargeCreationService {
         charge.setAmount(dto.getAmount());
 
         // Set penalty applicable if provided in DTO, default to false
-        if (dto.isPenaltyApplicable() != null) {
-            charge.setPenaltyApplicable(dto.isPenaltyApplicable());
-        }
+        charge.setPenaltyApplicable(
+                dto.isPenaltyApplicable() != null ? dto.isPenaltyApplicable() : false);
 
         chargeRepository.save(charge);
         ledgerUtils.addChargeToLedger(charge, entryBy);
@@ -226,9 +225,8 @@ public class ChargeCreationService {
             charge.setDescription(dto.getDescription());
             charge.setAmount(dto.getAmount());
 
-            if (dto.isPenaltyApplicable() != null) {
-                charge.setPenaltyApplicable(dto.isPenaltyApplicable());
-            }
+            charge.setPenaltyApplicable(
+                    dto.isPenaltyApplicable() != null ? dto.isPenaltyApplicable() : false);
 
             chargesToSave.add(charge);
         }

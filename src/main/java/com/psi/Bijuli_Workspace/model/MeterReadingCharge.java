@@ -31,7 +31,7 @@ public class MeterReadingCharge extends Charge {
     // Constructor to set penalty applicable by default
     public MeterReadingCharge() {
         super();
-        this.setPenaltyApplicable(true); // Meter reading charges have penalties
+        this.setPenaltyApplicable(true);
     }
 
     // Getters and Setters (unchanged)

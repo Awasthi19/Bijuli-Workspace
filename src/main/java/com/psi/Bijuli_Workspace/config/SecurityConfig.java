@@ -42,6 +42,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/branches/**").permitAll()
                         .requestMatchers("/api/onlinepay/**").permitAll()
                         .requestMatchers("/api/charges/topay-online").permitAll()
+                        .requestMatchers("/api/charges/topay-online/khalti").permitAll()
                         .requestMatchers("/api/charges/pay-online/khalti").permitAll()
                         .requestMatchers("/api/charges/public/receipt").permitAll()
                         .requestMatchers("/api/test").permitAll()

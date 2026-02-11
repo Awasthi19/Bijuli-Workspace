@@ -16,11 +16,12 @@ public class DataSourceConfig {
     public DataSource dataSource() {
         MultiTenantDataSource multiTenantDataSource = new MultiTenantDataSource();
 
-        // Hardcoded tenants for simplicity (tenant1, tenant2)
+        // Hardcoded tenants for simplicity (tenant1, tenant2, tenant3, test)
         Map<Object, Object> dataSourceMap = new HashMap<>();
         dataSourceMap.put("tenant1", createDataSource("tenant1"));
         dataSourceMap.put("tenant2", createDataSource("tenant2"));
         dataSourceMap.put("tenant3", createDataSource("tenant3"));
+        dataSourceMap.put("test", createDataSource("test"));
 
         multiTenantDataSource.setTargetDataSources(dataSourceMap);
         multiTenantDataSource.setDefaultTargetDataSource(createDataSource("public")); // Default schema

@@ -20,10 +20,8 @@ public class AdministrativeCharge extends Charge {
     @Column(name = "dedup_key", length = 255)
     private String dedupKey;
 
-    // Constructor - set penalty applicable if needed
     public AdministrativeCharge() {
         super();
-        this.setPenaltyApplicable(true); // Set to true if admin charges have penalties
     }
 
     // Getters and Setters

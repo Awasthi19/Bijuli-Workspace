@@ -22,6 +22,7 @@ import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
+import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePaymentForKhalti;
 import com.psi.Bijuli_Workspace.dto.WalletPaymentRequest;
 import com.psi.Bijuli_Workspace.service.ChargeService;
 import com.psi.Bijuli_Workspace.service.PaymentService;
@@ -139,6 +140,30 @@ public class ChargeController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
         } finally {
             TenantContext.clear(); // Clear it in finally
+        }
+    }
+
+    @GetMapping("/topay-online/khalti")
+    public ResponseEntity<PaymentDetailsForOnlinePaymentForKhalti> getOnlinePaymentDetailsForKhalti(
+            @RequestParam Long customerId,
+            @RequestParam String tenant) {
+
+        if (customerId == null || tenant == null || tenant.isEmpty()) {
+            return ResponseEntity.badRequest().body(null);
+        }
+
+        try {
+            TenantContext.setTenant(tenant);
+
+            PaymentDetailsForOnlinePaymentForKhalti paymentDetail = paymentService
+                    .getPaymentDetailsForOnlinePaymentForKhalti(
+                            customerId,
+                            tenant);
+            return ResponseEntity.ok(paymentDetail);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
+        } finally {
+            TenantContext.clear();
         }
     }
 

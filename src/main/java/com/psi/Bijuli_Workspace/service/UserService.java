@@ -29,7 +29,7 @@ public class UserService {
     @Autowired
     private JwtUtil jwtUtil;
 
-    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3");
+    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3","test");
 
     // Checks if username exists in current single database
     @Transactional(readOnly = true)

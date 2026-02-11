@@ -25,6 +25,7 @@ import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
+import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePaymentForKhalti;
 import com.psi.Bijuli_Workspace.dto.TransactionDTO;
 import com.psi.Bijuli_Workspace.enums.ChargeDisplayType;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
@@ -500,6 +501,82 @@ public class PaymentService {
     }
 
     /**
+     * Get payment details for online payment - KHALTI
+     */
+    @Transactional
+    public PaymentDetailsForOnlinePaymentForKhalti getPaymentDetailsForOnlinePaymentForKhalti(Long searchId,
+            String tenant)
+            throws JsonProcessingException {
+
+        Optional<Customer> customerOpt = customerRepository.findByCustomerNoNumeric(searchId);
+
+        Customer customer = customerOpt
+                .orElseThrow(() -> new RuntimeException("Customer not found with customer number: " + searchId));
+
+        Long customerId = customer.getId();
+
+        // Get unpaid charges
+        List<Charge> unpaidCharges = chargeRepository
+                .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
+
+        List<PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail> chargeDetails = new ArrayList<>();
+        BigDecimal totalAmount = BigDecimal.ZERO;
+
+        // Process unpaid charges (matching payment logic)
+        for (Charge charge : unpaidCharges) {
+
+            BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+            BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
+
+            if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
+                continue;
+
+            // Build charge description
+            String description = buildChargeDescription(charge);
+            BigDecimal chargeAmount = unpaidAmount;
+
+            // Add main charge detail
+            PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail detail = new PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail();
+            detail.setId(String.valueOf(charge.getId()));
+            detail.setDescription(description);
+            detail.setAmount(chargeAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
+            chargeDetails.add(detail);
+
+            totalAmount = totalAmount.add(chargeAmount);
+
+            // Calculate and add dynamic penalty if applicable
+            if (charge.isPenaltyApplicable()) {
+                BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
+
+                if (penalty.compareTo(BigDecimal.ZERO) > 0) {
+                    String penaltyDescription = buildPenaltyDescription(charge);
+
+                    PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail();
+                    penaltyDetail.setId("penalty_" + charge.getId());
+                    penaltyDetail.setDescription(penaltyDescription);
+                    penaltyDetail.setAmount(penalty.setScale(2, RoundingMode.HALF_UP).doubleValue());
+                    chargeDetails.add(penaltyDetail);
+
+                    totalAmount = totalAmount.add(penalty);
+                }
+            }
+        }
+
+        // Build final response
+        PaymentDetailsForOnlinePaymentForKhalti result = new PaymentDetailsForOnlinePaymentForKhalti();
+        result.setCustomerId(customerId);
+        result.setCustomerNo(customer.getCustomerNo());
+        result.setCustomerName(customer.getCustomersNameEnglish());
+        result.setAddress(customer.getAddressEnglish());
+        result.setMeterSerialNumber(customer.getMeterSerial());
+        result.setCustomerType(customer.getCustomerType().getCustomerTypeName());
+        result.setBillAmount(totalAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
+        result.setCharges(chargeDetails);
+
+        return result;
+    }
+
+    /**
      * Helper method to build charge description
      */
     private String buildChargeDescription(Charge charge) {
@@ -633,7 +710,8 @@ public class PaymentService {
 
             if (charge instanceof MeterReadingCharge mc) {
                 dto.setChargeDescription(
-                        "विद्युत महसुल : " + mc.getMonth() + "/" + mc.getYear()+" [" + mc.getConsumptionUnits() + " युनिट]");
+                        "विद्युत महसुल : " + mc.getMonth() + "/" + mc.getYear() + " [" + mc.getConsumptionUnits()
+                                + " युनिट]");
             } else if (charge instanceof AdministrativeCharge ac) {
                 dto.setChargeDescription(ac.getDescription());
             } else {
