@@ -9,6 +9,7 @@ public class SearchResponseCustomerDetailDTO {
     private String mobileNumber;
     private CustomerTypeInfoDTO customerTypeInfo;
     private AmpereRatingInfoDTO ampereRatingInfo;
+    private boolean active;
 
     // --- Inner DTOs ---
 
@@ -67,9 +68,9 @@ public class SearchResponseCustomerDetailDTO {
     // --- Constructor ---
 
     public SearchResponseCustomerDetailDTO(Long customerId, String customerNo, String customersNameEnglish,
-                                           String addressEnglish, String mobileNumber,
-                                           Long customerTypeId, String customerTypeName,
-                                           Long ampereRatingId, String ampereRating) {
+            String addressEnglish, String mobileNumber,
+            Long customerTypeId, String customerTypeName,
+            Long ampereRatingId, String ampereRating, boolean active) {
         this.customerId = customerId;
         this.customerNo = customerNo;
         this.customersNameEnglish = customersNameEnglish;
@@ -77,6 +78,7 @@ public class SearchResponseCustomerDetailDTO {
         this.mobileNumber = mobileNumber;
         this.customerTypeInfo = new CustomerTypeInfoDTO(customerTypeId, customerTypeName);
         this.ampereRatingInfo = new AmpereRatingInfoDTO(ampereRatingId, ampereRating);
+        this.active = active;
     }
 
     // --- Getters and Setters ---
@@ -135,5 +137,13 @@ public class SearchResponseCustomerDetailDTO {
 
     public void setAmpereRatingInfo(AmpereRatingInfoDTO ampereRatingInfo) {
         this.ampereRatingInfo = ampereRatingInfo;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 }

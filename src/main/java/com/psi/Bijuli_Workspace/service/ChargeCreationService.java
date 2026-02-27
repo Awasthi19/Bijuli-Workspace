@@ -255,16 +255,11 @@ public class ChargeCreationService {
         customer.setMeterInitialReading(BigDecimal.valueOf(meterInfoDTO.getNewMeterInitialReading()));
         customerRepository.save(customer);
 
-        // create the meter reading charge using
-        // ChargeCreationService.createMeterReadingCharge
-        // prepare dto for charge creation of meter
         MeterReadingChargeDTO meterReadingChargeDTO = new MeterReadingChargeDTO();
         meterReadingChargeDTO.setCustomerId(customer.getId());
         meterReadingChargeDTO.setReading(meterInfoDTO.getPreviousMeterCurrentReading());
         createMeterReadingCharge(meterReadingChargeDTO);
 
-        // now set new meter reading
-        // get previous reading from the last charge
         MeterReadingCharge lastCharge = meterReadingChargeRepository
                 .findTopByCustomerAndCancelledFalseOrderByIdDesc(customer);
         int prevYear = lastCharge.getYear();

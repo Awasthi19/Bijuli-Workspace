@@ -32,7 +32,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      SELECT c.id, c.customer_no, c.customers_name_english,
                             c.address_english, c.mobile_number,
                             ct.id, ct.customer_type_name,
-                            ar.id, ar.ampere_rating
+                            ar.id, ar.ampere_rating,
+                            c.active
                      FROM customer c
                      JOIN customer_type ct ON c.customer_type_id = ct.id
                      JOIN ampere_rating ar ON c.ampere_rating_id = ar.id
@@ -40,7 +41,6 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                          LOWER(c.customers_name_english) LIKE LOWER(CONCAT('%', :customerName, '%'))
                          OR LOWER(c.customers_name_nepali) LIKE LOWER(CONCAT('%', :customerName, '%'))
                      )
-                     AND c.active = true
                      """, countQuery = """
                      SELECT COUNT(*)
                      FROM customer c
@@ -48,7 +48,6 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                          LOWER(c.customers_name_english) LIKE LOWER(CONCAT('%', :customerName, '%'))
                          OR LOWER(c.customers_name_nepali) LIKE LOWER(CONCAT('%', :customerName, '%'))
                      )
-                     AND c.active = true
                      """, nativeQuery = true)
        Page<Object[]> findCustomersByCustomerName(
                      @Param("customerName") String customerName,
@@ -58,18 +57,17 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      SELECT c.id, c.customer_no, c.customers_name_english,
                             c.address_english, c.mobile_number,
                             ct.id, ct.customer_type_name,
-                            ar.id, ar.ampere_rating
+                            ar.id, ar.ampere_rating,
+                            c.active
                      FROM customer c
                      JOIN customer_type ct ON c.customer_type_id = ct.id
                      JOIN ampere_rating ar ON c.ampere_rating_id = ar.id
                      WHERE c.customer_no LIKE CONCAT('C-', '%', :customerNo, '%')
-                     AND c.active = true
                      ORDER BY CAST(SUBSTRING(c.customer_no FROM 3) AS INTEGER)
                      """, countQuery = """
                      SELECT COUNT(*)
                      FROM customer c
                      WHERE c.customer_no LIKE CONCAT('C-', '%', :customerNo, '%')
-                     AND c.active = true
                      """, nativeQuery = true)
        Page<Object[]> findCustomersByCustomerNo(
                      @Param("customerNo") String customerNo,
@@ -79,7 +77,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      SELECT c.id, c.customer_no, c.customers_name_english,
                             c.address_english, c.mobile_number,
                             ct.id, ct.customer_type_name,
-                            ar.id, ar.ampere_rating
+                            ar.id, ar.ampere_rating, 
+                            c.active
                      FROM customer c
                      JOIN customer_type ct ON c.customer_type_id = ct.id
                      JOIN ampere_rating ar ON c.ampere_rating_id = ar.id
@@ -96,7 +95,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      SELECT c.id, c.customer_no, c.customers_name_english,
                             c.address_english, c.mobile_number,
                             ct.id, ct.customer_type_name,
-                            ar.id, ar.ampere_rating
+                            ar.id, ar.ampere_rating,
+                            c.active
                      FROM customer c
                      JOIN customer_type ct ON c.customer_type_id = ct.id
                      JOIN ampere_rating ar ON c.ampere_rating_id = ar.id
@@ -120,7 +120,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      SELECT c.id, c.customer_no, c.customers_name_english,
                             c.address_english, c.mobile_number,
                             ct.id, ct.customer_type_name,
-                            ar.id, ar.ampere_rating
+                            ar.id, ar.ampere_rating,
+                            c.active
                      FROM customer c
                      JOIN customer_type ct ON c.customer_type_id = ct.id
                      JOIN ampere_rating ar ON c.ampere_rating_id = ar.id

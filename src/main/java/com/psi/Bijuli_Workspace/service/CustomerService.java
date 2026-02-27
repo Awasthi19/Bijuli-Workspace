@@ -189,7 +189,8 @@ public class CustomerService {
                                                 ((Number) row[5]).longValue(),
                                                 (String) row[6],
                                                 ((Number) row[7]).longValue(),
-                                                (String) row[8]))
+                                                (String) row[8],
+                                                (Boolean) row[9]))
                                 .toList();
 
                 return new PageImpl<>(dtoList, pageable, results.getTotalElements());
@@ -213,7 +214,8 @@ public class CustomerService {
                                                 ((Number) row[5]).longValue(),
                                                 (String) row[6],
                                                 ((Number) row[7]).longValue(),
-                                                (String) row[8]))
+                                                (String) row[8],
+                                                (Boolean) row[9]))
                                 .toList();
 
                 return new PageImpl<>(dtoList, pageable, results.getTotalElements());
@@ -229,16 +231,21 @@ public class CustomerService {
                 Page<Object[]> results = customerRepository.findCustomersByCustomerNoWithAnyStatus(
                                 customerNoQuery, pageable);
 
-                return results.map(row -> new SearchResponseCustomerDetailDTO(
-                                ((Number) row[0]).longValue(),
-                                (String) row[1],
-                                (String) row[2],
-                                (String) row[3],
-                                (String) row[4],
-                                ((Number) row[5]).longValue(),
-                                (String) row[6],
-                                ((Number) row[7]).longValue(),
-                                (String) row[8]));
+                List<SearchResponseCustomerDetailDTO> dtoList = results.stream()
+                                .map(row -> new SearchResponseCustomerDetailDTO(
+                                                ((Number) row[0]).longValue(),
+                                                (String) row[1],
+                                                (String) row[2],
+                                                (String) row[3],
+                                                (String) row[4],
+                                                ((Number) row[5]).longValue(),
+                                                (String) row[6],
+                                                ((Number) row[7]).longValue(),
+                                                (String) row[8],
+                                                (Boolean) row[9]))
+                                .toList();
+
+                return new PageImpl<>(dtoList, pageable, results.getTotalElements());
         }
 
         public Page<SearchResponseCustomerDetailDTO> searchByNameWithAnyStatus(
@@ -251,16 +258,21 @@ public class CustomerService {
                 Page<Object[]> results = customerRepository.findCustomersByCustomerNameWithAnyStatus(
                                 customerNameQuery, pageable);
 
-                return results.map(row -> new SearchResponseCustomerDetailDTO(
-                                ((Number) row[0]).longValue(),
-                                (String) row[1],
-                                (String) row[2],
-                                (String) row[3],
-                                (String) row[4],
-                                ((Number) row[5]).longValue(),
-                                (String) row[6],
-                                ((Number) row[7]).longValue(),
-                                (String) row[8]));
+                List<SearchResponseCustomerDetailDTO> dtoList = results.stream()
+                                .map(row -> new SearchResponseCustomerDetailDTO(
+                                                ((Number) row[0]).longValue(),
+                                                (String) row[1],
+                                                (String) row[2],
+                                                (String) row[3],
+                                                (String) row[4],
+                                                ((Number) row[5]).longValue(),
+                                                (String) row[6],
+                                                ((Number) row[7]).longValue(),
+                                                (String) row[8],
+                                                (Boolean) row[9]))
+                                .toList();
+
+                return new PageImpl<>(dtoList, pageable, results.getTotalElements());
         }
 
         public Page<Customer> searchByIDWithFullData(
@@ -308,7 +320,8 @@ public class CustomerService {
                                                 ((Number) row[5]).longValue(),
                                                 (String) row[6],
                                                 ((Number) row[7]).longValue(),
-                                                (String) row[8]))
+                                                (String) row[8],
+                                                (Boolean) row[9]))
                                 .toList();
 
                 return new PageImpl<>(dtoList, pageable, results.getTotalElements());
