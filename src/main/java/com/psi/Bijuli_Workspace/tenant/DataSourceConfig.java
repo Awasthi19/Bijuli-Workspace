@@ -1,13 +1,18 @@
 package com.psi.Bijuli_Workspace.tenant;
 
-import java.util.HashMap;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.sql.DataSource;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+import com.zaxxer.hikari.HikariDataSource;
 
 @Configuration
 public class DataSourceConfig {
@@ -17,7 +22,7 @@ public class DataSourceConfig {
         MultiTenantDataSource multiTenantDataSource = new MultiTenantDataSource();
 
         // Hardcoded tenants for simplicity (tenant1, tenant2, tenant3, test)
-        Map<Object, Object> dataSourceMap = new HashMap<>();
+        Map<Object, Object> dataSourceMap = new ConcurrentHashMap<>();
         dataSourceMap.put("tenant1", createDataSource("tenant1"));
         dataSourceMap.put("tenant2", createDataSource("tenant2"));
         dataSourceMap.put("tenant3", createDataSource("tenant3"));
@@ -30,10 +35,33 @@ public class DataSourceConfig {
     }
 
     private DataSource createDataSource(String schema) {
-        DriverManagerDataSource dataSource = new DriverManagerDataSource();
-        dataSource.setUrl("jdbc:postgresql://localhost:5432/bijuliDB?currentSchema=" + schema);
-        dataSource.setUsername("psi"); // Replace with your DB username
-        dataSource.setPassword("1234"); // Replace with your DB password
+
+        if (!List.of("public", "tenant1", "tenant2", "tenant3", "test").contains(schema)) {
+            throw new RuntimeException("Invalid schema: " + schema);
+        }
+
+        HikariDataSource dataSource = new HikariDataSource() {
+
+            @Override
+            public Connection getConnection() throws SQLException {
+                Connection connection = super.getConnection();
+
+                try (Statement stmt = connection.createStatement()) {
+                    stmt.execute("SET search_path TO " + schema + ", public");
+                }
+
+                return connection;
+            }
+        };
+
+        dataSource.setJdbcUrl("jdbc:postgresql://localhost:5432/bijuliDB");
+        dataSource.setUsername("psi");
+        dataSource.setPassword("1234");
+
+        dataSource.setMaximumPoolSize(5);
+        dataSource.setMinimumIdle(1);
+
         return dataSource;
     }
+
 }

@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.config;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -40,20 +41,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String username = jwtUtil.extractUsername(token);
                 String tenant = jwtUtil.extractBranchId(token);
 
-                // ✅ SET tenant here for ALL JWT based endpoints
                 if (tenant != null) {
+                    if (!isValidTenant(tenant)) {
+                        throw new RuntimeException("Invalid tenant: " + tenant);
+                    }
                     TenantContext.setTenant(tenant);
                 }
 
                 if (username != null &&
                         SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                    User userDetails =
-                            new User(username, "", java.util.Collections.emptyList());
+                    User userDetails = new User(username, "", java.util.Collections.emptyList());
 
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    userDetails, null, userDetails.getAuthorities());
+                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                            userDetails, null, userDetails.getAuthorities());
 
                     authentication.setDetails(
                             new WebAuthenticationDetailsSource().buildDetails(request));
@@ -64,5 +65,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isValidTenant(String tenant) {
+        return Arrays.asList("tenant1", "tenant2", "tenant3", "test").contains(tenant);
     }
 }

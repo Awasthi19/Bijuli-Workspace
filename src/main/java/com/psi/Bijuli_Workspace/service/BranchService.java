@@ -15,8 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.psi.Bijuli_Workspace.dto.BranchResponse;
+import com.psi.Bijuli_Workspace.dto.PosSettingsResponse;
 import com.psi.Bijuli_Workspace.model.Branch;
 import com.psi.Bijuli_Workspace.repository.BranchRepository;
+import com.psi.Bijuli_Workspace.tenant.TenantContext;
 import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
 @Service
@@ -25,7 +27,7 @@ public class BranchService {
     @Autowired
     private BranchRepository branchRepository;
 
-    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3","test");
+    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3", "test");
 
     @Transactional(readOnly = true)
     public List<BranchResponse> getAllBranches() {
@@ -233,6 +235,57 @@ public class BranchService {
         dto.setAddress(branch.getAddress());
         dto.setEmail(branch.getEmail());
         dto.setMobile(branch.getMobile());
+        return dto;
+    }
+
+    private Branch getSingleBranch() throws Exception {
+        Optional<Branch> branch = branchRepository.findTopByOrderByIdAsc();
+        if (!branch.isPresent()) {
+            throw new Exception("No branch found");
+        }
+        return branch.get();
+    }
+
+    @Transactional(readOnly = true)
+    public PosSettingsResponse getPosSettings() throws Exception {
+        return convertToPosDTO(getSingleBranch());
+    }
+
+    @Transactional
+    public PosSettingsResponse updateAllPosSettings(
+            String footerNote,
+            String phoneNumber,
+            MultipartFile receiptLogoFile) throws Exception {
+
+        Branch branch = getSingleBranch();
+
+        if (receiptLogoFile != null && !receiptLogoFile.isEmpty())
+            branch.setReceiptLogo(uploadFile(receiptLogoFile, "receiptlogo", branch.getName()));
+
+        if (footerNote != null)
+            branch.setFooterNote(footerNote);
+
+        if (phoneNumber != null)
+            branch.setPhoneNumber(phoneNumber);
+
+        Branch updated = branchRepository.save(branch);
+
+        ActivityLogger.log(
+                TenantContext.getTenant(),
+                null,
+                "POS Settings Updated: " + branch.getName(),
+                "");
+
+        return convertToPosDTO(updated);
+    }
+
+    private PosSettingsResponse convertToPosDTO(Branch branch) {
+        PosSettingsResponse dto = new PosSettingsResponse();
+        dto.setBranchId(branch.getId());
+        dto.setBranchName(branch.getName());
+        dto.setReceiptLogo(branch.getReceiptLogo());
+        dto.setFooterNote(branch.getFooterNote());
+        dto.setPhoneNumber(branch.getPhoneNumber());
         return dto;
     }
 }
