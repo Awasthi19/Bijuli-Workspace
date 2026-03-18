@@ -33,19 +33,34 @@ pass 1234
     > `mvn spring-boot:run` to run server
 
 
--- =========================
--- DROP OLD TABLES (ORDER MATTERS: child -> parent)
--- =========================
 
-DROP TABLE IF EXISTS tenant1.document_records;
-DROP TABLE IF EXISTS tenant1.document_templates;
 
-DROP TABLE IF EXISTS tenant2.document_records;
-DROP TABLE IF EXISTS tenant2.document_templates;
+CREATE TABLE document_templates (
+    id               BIGSERIAL PRIMARY KEY,
+    template_name    VARCHAR(255) NOT NULL,
+    fields_json      TEXT         NOT NULL,
+    header_image_url TEXT,  -- ✅ NEW COLUMN
+    active           BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at       TIMESTAMP,
+    updated_at       TIMESTAMP
+);
 
-DROP TABLE IF EXISTS tenant3.document_records;
-DROP TABLE IF EXISTS tenant3.document_templates;
+CREATE TABLE document_records (
+    id                BIGSERIAL PRIMARY KEY,
+    title             VARCHAR(255) NOT NULL,
+    template_id       BIGINT       NOT NULL,
+    field_values_json TEXT         NOT NULL,
+    status            VARCHAR(20)  NOT NULL DEFAULT 'DRAFT',
+    created_at        TIMESTAMP,
+    updated_at        TIMESTAMP,
 
+    CONSTRAINT fk_record_template
+        FOREIGN KEY (template_id)
+        REFERENCES document_templates (id),
+
+    CONSTRAINT chk_status
+        CHECK (status IN ('DRAFT', 'FINAL'))
+);
 
 -- =========================
 -- TENANT 1
@@ -137,6 +152,38 @@ CREATE TABLE tenant3.document_records (
     CONSTRAINT fk_record_template
         FOREIGN KEY (template_id)
         REFERENCES tenant3.document_templates (id),
+
+    CONSTRAINT chk_status
+        CHECK (status IN ('DRAFT', 'FINAL'))
+);
+
+
+-- =========================
+-- TEST
+-- =========================
+
+CREATE TABLE test.document_templates (
+    id BIGSERIAL PRIMARY KEY,
+    template_name VARCHAR(255) NOT NULL,
+    fields_json TEXT NOT NULL,
+    header_image_url TEXT,  -- ✅ NEW COLUMN
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP,
+    updated_at TIMESTAMP
+);
+
+CREATE TABLE test.document_records (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    template_id BIGINT NOT NULL,
+    field_values_json TEXT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+    created_at TIMESTAMP,
+    updated_at TIMESTAMP,
+
+    CONSTRAINT fk_record_template
+        FOREIGN KEY (template_id)
+        REFERENCES test.document_templates (id),
 
     CONSTRAINT chk_status
         CHECK (status IN ('DRAFT', 'FINAL'))
