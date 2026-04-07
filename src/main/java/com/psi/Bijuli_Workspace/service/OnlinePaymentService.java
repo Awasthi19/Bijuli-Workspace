@@ -10,19 +10,29 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePaymentForKhalti;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.Customer;
+import com.psi.Bijuli_Workspace.model.IdempotencyKey;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
+import com.psi.Bijuli_Workspace.repository.IdempotencyKeyRepository;
+import com.psi.Bijuli_Workspace.service.OnlinePaymentService.ReceiptNotFoundException;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
 public class OnlinePaymentService {
+
+    @Autowired
+    private IdempotencyKeyRepository idempotencyKeyRepository;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     // =====================================================
     // EXCEPTION
@@ -265,6 +275,29 @@ public class OnlinePaymentService {
                 amount,
                 "KHALTI",
                 "WALLET");
+    }
+
+    @Transactional(readOnly = true)
+    public PaidBillDTO getPaymentStatusByIdempotencyKey(String idempotencyKey) {
+        IdempotencyKey record = idempotencyKeyRepository.findByIdempotencyKey(idempotencyKey)
+                .orElseThrow(() -> new ReceiptNotFoundException(
+                        "No payment found for idempotency key: " + idempotencyKey));
+
+        if (record.getResponseBody() == null) {
+            throw new IllegalStateException("Payment is still in progress");
+        }
+
+        // Check if it was a failed payment (non-200 status)
+        if (record.getResponseStatus() != 200) {
+            throw new ReceiptNotFoundException(
+                    "Payment failed for idempotency key: " + idempotencyKey);
+        }
+
+        try {
+            return objectMapper.readValue(record.getResponseBody(), PaidBillDTO.class);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to parse payment response", e);
+        }
     }
 
     // =====================================================

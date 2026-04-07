@@ -264,4 +264,14 @@ public class BSDateConverter {
                 bsDate.getBsDay());
     }
 
+    /**
+     * Main method for testing AD to BS conversion with current date.
+     */
+    public static void main(String[] args) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        System.out.println("Today's AD date: " + today);
+        BSDate bsDate = convertToBS(today.getYear(), today.getMonthValue(), today.getDayOfMonth());
+        System.out.println("Converted to BS: " + bsDate.getBsYear() + "-" + String.format("%02d", bsDate.getBsMonth()) + "-" + String.format("%02d", bsDate.getBsDay()));
+    }
+
 }

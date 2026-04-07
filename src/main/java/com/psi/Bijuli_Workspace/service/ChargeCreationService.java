@@ -65,11 +65,14 @@ public class ChargeCreationService {
 
         // Fetch verified meter reading config (example: first record)
         VerifiedMeterReadingDate config = verifiedMeterReadingDateRepository.findFirstByOrderByIdAsc();
-        int finalMonth = newMonth + config.getNextMonth();
-        int day = config.getDay();
+        int verifiedMonth = newMonth + config.getNextMonth();
+        int verifiedYear = newYear;
+        if (verifiedMonth > 12) {
+            verifiedMonth = verifiedMonth % 12;
+            verifiedYear += 1;
+        }
 
-        // get new bs date with the newYear and newMonth and day as 25
-        LocalDate vdate = BSDateConverter.convertToAD(newYear, finalMonth, day);
+        LocalDate vdate = BSDateConverter.convertToAD(verifiedYear, verifiedMonth, config.getDay());
         LocalDateTime verifiedDate = vdate.atStartOfDay();
 
         int consumption_units = currentReading - previousReading;
@@ -107,15 +110,14 @@ public class ChargeCreationService {
 
         // Verified date config
         VerifiedMeterReadingDate config = verifiedMeterReadingDateRepository.findFirstByOrderByIdAsc();
-
-        int finalMonth = newMonth + config.getNextMonth();
-        if (finalMonth > 12) {
-            finalMonth = finalMonth % 12;
-            newYear += 1;
+        int verifiedMonth = newMonth + config.getNextMonth();
+        int verifiedYear = newYear;
+        if (verifiedMonth > 12) {
+            verifiedMonth = verifiedMonth % 12;
+            verifiedYear += 1;
         }
-        int day = config.getDay();
 
-        LocalDate vdate = BSDateConverter.convertToAD(newYear, finalMonth, day);
+        LocalDate vdate = BSDateConverter.convertToAD(verifiedYear, verifiedMonth, config.getDay());
         LocalDateTime verifiedDate = vdate.atStartOfDay();
 
         List<MeterReadingCharge> chargesToLedger = new ArrayList<>();

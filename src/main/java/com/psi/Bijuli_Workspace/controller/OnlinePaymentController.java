@@ -231,6 +231,44 @@ public class OnlinePaymentController {
         }
     }
 
+    @GetMapping("/khalti/status")
+    public ResponseEntity<ApiResponse<?>> getKhaltiPaymentStatus(
+            @RequestParam String idempotencyKey,
+            @RequestParam String tenant,
+            @RequestHeader(value = "X-API-Key", required = false) String apiKey) {
+
+        if (isApiKeyInvalid(apiKey))
+            return unauthorizedResponse();
+
+        if (idempotencyKey == null || idempotencyKey.isEmpty() || tenant == null || tenant.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(new ApiResponse<>(400, "ERROR", null, "idempotencyKey and tenant are required"));
+        }
+
+        try {
+            TenantContext.setTenant(tenant);
+
+            PaidBillDTO bill = onlinePaymentService.getPaymentStatusByIdempotencyKey(idempotencyKey);
+
+            return ResponseEntity.ok(new ApiResponse<>(200, "SUCCESS", bill, null));
+
+        } catch (OnlinePaymentService.ReceiptNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(new ApiResponse<>(404, "ERROR", null, e.getMessage()));
+
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new ApiResponse<>(409, "ERROR", null, "Payment is still in progress, retry shortly"));
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiResponse<>(500, "ERROR", null, "An unexpected error occurred"));
+
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
     // =====================================================
     // Add similar endpoints for other payment gateways following the same pattern
     // =====================================================
