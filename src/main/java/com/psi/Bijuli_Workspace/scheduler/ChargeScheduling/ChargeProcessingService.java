@@ -231,8 +231,7 @@ public class ChargeProcessingService {
         if (rate.getBsExecutionDay() != bsDay) {
             return false;
         }
-        int interval = rate.getIntervalInMonths();
-        return (bsMonth % interval) == 0;
+        return rate.getExecutionMonthSet().contains(bsMonth);
     }
 
     private String slabKey(Long rateId, String amp, String type) {

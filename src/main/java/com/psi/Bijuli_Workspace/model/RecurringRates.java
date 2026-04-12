@@ -2,7 +2,9 @@ package com.psi.Bijuli_Workspace.model;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -33,8 +35,8 @@ public class RecurringRates {
     @Column(nullable = false)
     private boolean isPenaltyApplicable = false;
 
-    @Column(name = "interval_in_months", nullable = false)
-    private int intervalInMonths;
+    @Column(name = "execution_months", nullable = false)
+    private String executionMonths; // e.g. "1,2,3,4,5,6,7,8,9,10,11,12"
 
     @Column(name = "bs_execution_day", nullable = false)
     private int bsExecutionDay;
@@ -81,12 +83,24 @@ public class RecurringRates {
         this.active = active;
     }
 
-    public int getIntervalInMonths() {
-        return intervalInMonths;
+    public String getExecutionMonths() {
+        return executionMonths;
     }
 
-    public void setIntervalInMonths(int intervalInMonths) {
-        this.intervalInMonths = intervalInMonths;
+    public void setExecutionMonths(String executionMonths) {
+        this.executionMonths = executionMonths;
+    }
+
+    public Set<Integer> getExecutionMonthSet() {
+        if (executionMonths == null || executionMonths.isBlank())
+            return Set.of();
+        Set<Integer> set = new HashSet<>();
+        for (String part : executionMonths.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty())
+                set.add(Integer.valueOf(trimmed));
+        }
+        return set;
     }
 
     public int getBsExecutionDay() {

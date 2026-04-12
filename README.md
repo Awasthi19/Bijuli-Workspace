@@ -35,146 +35,109 @@ pass 1234
     > `mvn spring-boot:run` to run server
 
 
-CREATE TABLE payment_methods (
-    id                      BIGSERIAL       PRIMARY KEY,
-    name                    VARCHAR(255)    NOT NULL,
-    prefix                  CHAR(1)         NOT NULL,
-    is_counter_default      BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_online_default       BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_available_at_counter BOOLEAN         NOT NULL DEFAULT TRUE
-);
 
-CREATE TABLE tenant1.payment_methods (
-    id                      BIGSERIAL       PRIMARY KEY,
-    name                    VARCHAR(255)    NOT NULL,
-    prefix                  CHAR(1)         NOT NULL,
-    is_counter_default      BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_online_default       BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_available_at_counter BOOLEAN         NOT NULL DEFAULT TRUE
-);
+-- Step 1: Add the new column
+ALTER TABLE recurring_rates
+    ADD COLUMN execution_months VARCHAR(50);
 
-CREATE TABLE tenant2.payment_methods (
-    id                      BIGSERIAL       PRIMARY KEY,
-    name                    VARCHAR(255)    NOT NULL,
-    prefix                  CHAR(1)         NOT NULL,
-    is_counter_default      BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_online_default       BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_available_at_counter BOOLEAN         NOT NULL DEFAULT TRUE
-);
+-- Step 2: Backfill from old interval values
+UPDATE recurring_rates
+    SET execution_months = '1,2,3,4,5,6,7,8,9,10,11,12'
+    WHERE interval_in_months = 1;
 
-CREATE TABLE tenant3.payment_methods (
-    id                      BIGSERIAL       PRIMARY KEY,
-    name                    VARCHAR(255)    NOT NULL,
-    prefix                  CHAR(1)         NOT NULL,
-    is_counter_default      BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_online_default       BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_available_at_counter BOOLEAN         NOT NULL DEFAULT TRUE
-);
+UPDATE recurring_rates
+    SET execution_months = '3,9'
+    WHERE interval_in_months = 6;
 
-CREATE TABLE test.payment_methods (
-    id                      BIGSERIAL       PRIMARY KEY,
-    name                    VARCHAR(255)    NOT NULL,
-    prefix                  CHAR(1)         NOT NULL,
-    is_counter_default      BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_online_default       BOOLEAN         NOT NULL DEFAULT FALSE,
-    is_available_at_counter BOOLEAN         NOT NULL DEFAULT TRUE
-);
+-- Step 3: Set NOT NULL now that data is filled
+ALTER TABLE recurring_rates
+    ALTER COLUMN execution_months SET NOT NULL;
 
-INSERT INTO tenant1.payment_methods (name, prefix, is_counter_default, is_online_default, is_available_at_counter)
-VALUES
-('FonePay',  'F', FALSE, TRUE,  FALSE),
-('NepalPay', 'N', FALSE, FALSE, FALSE),
-('Cash',     'C', TRUE,  FALSE, TRUE),
-('Bank',     'B', FALSE, FALSE, TRUE);
+-- Step 4: Drop the old column
+ALTER TABLE recurring_rates
+    DROP COLUMN interval_in_months;
 
-INSERT INTO tenant2.payment_methods (name, prefix, is_counter_default, is_online_default, is_available_at_counter)
-VALUES
-('NepalPay', 'N', FALSE, TRUE,  FALSE),
-('Cash',     'C', TRUE,  FALSE, TRUE),
-('Bank',     'B', FALSE, FALSE, TRUE);
+-- Step 1: Add the new column
+ALTER TABLE tenant1.recurring_rates
+    ADD COLUMN execution_months VARCHAR(50);
 
-INSERT INTO tenant3.payment_methods (name, prefix, is_counter_default, is_online_default, is_available_at_counter)
-VALUES
-('Cash', 'C', TRUE,  FALSE, TRUE),
-('Bank', 'B', FALSE, FALSE, TRUE);
+-- Step 2: Backfill from old interval values
+UPDATE tenant1.recurring_rates
+    SET execution_months = '1,2,3,4,5,6,7,8,9,10,11,12'
+    WHERE interval_in_months = 1;
 
-INSERT INTO test.payment_methods (name, prefix, is_counter_default, is_online_default, is_available_at_counter)
-VALUES
-('Cash', 'C', TRUE,  FALSE, TRUE),
-('Bank', 'B', FALSE, FALSE, TRUE);
+UPDATE tenant1.recurring_rates
+    SET execution_months = '3,9'
+    WHERE interval_in_months = 6;
+
+-- Step 3: Set NOT NULL now that data is filled
+ALTER TABLE tenant1.recurring_rates
+    ALTER COLUMN execution_months SET NOT NULL;
+
+-- Step 4: Drop the old column
+ALTER TABLE tenant1.recurring_rates
+    DROP COLUMN interval_in_months;
 
 
-ALTER TABLE customer_qr ADD COLUMN expires_at TIMESTAMP;
-ALTER TABLE customer_qr ADD COLUMN payment_method VARCHAR(20);
-ALTER TABLE customer_qr ADD CONSTRAINT uq_customer_qr_prn UNIQUE (validation_trace_id);
-ALTER TABLE customer_qr DROP CONSTRAINT customer_qr_status_check;
-ALTER TABLE customer_qr ADD CONSTRAINT customer_qr_status_check CHECK (status IN ('PAID','UNPAID', 'EXPIRED'));
+-- Step 1: Add the new column
+ALTER TABLE tenant2.recurring_rates
+    ADD COLUMN execution_months VARCHAR(50);
 
-ALTER TABLE tenant1.customer_qr ADD COLUMN expires_at TIMESTAMP;
-ALTER TABLE tenant1.customer_qr ADD COLUMN payment_method VARCHAR(20);
-ALTER TABLE tenant1.customer_qr ADD CONSTRAINT uq_customer_qr_prn UNIQUE (validation_trace_id);
-ALTER TABLE tenant1.customer_qr DROP CONSTRAINT customer_qr_status_check;
-ALTER TABLE tenant1.customer_qr ADD CONSTRAINT customer_qr_status_check CHECK (status IN ('PAID','UNPAID', 'EXPIRED'));
+-- Step 2: Backfill from old interval values
+UPDATE tenant2.recurring_rates
+    SET execution_months = '1,2,3,4,5,6,7,8,9,10,11,12'
+    WHERE interval_in_months = 1;
 
-ALTER TABLE tenant2.customer_qr ADD COLUMN expires_at TIMESTAMP;
-ALTER TABLE tenant2.customer_qr ADD COLUMN payment_method VARCHAR(20);
-ALTER TABLE tenant2.customer_qr ADD CONSTRAINT uq_customer_qr_prn UNIQUE (validation_trace_id);
-ALTER TABLE tenant2.customer_qr DROP CONSTRAINT customer_qr_status_check;
-ALTER TABLE tenant2.customer_qr ADD CONSTRAINT customer_qr_status_check CHECK (status IN ('PAID','UNPAID', 'EXPIRED'));
+UPDATE tenant2.recurring_rates
+    SET execution_months = '3,9'
+    WHERE interval_in_months = 6;
 
-ALTER TABLE tenant3.customer_qr ADD COLUMN expires_at TIMESTAMP;
-ALTER TABLE tenant3.customer_qr ADD COLUMN payment_method VARCHAR(20);
-ALTER TABLE tenant3.customer_qr ADD CONSTRAINT uq_customer_qr_prn UNIQUE (validation_trace_id);
-ALTER TABLE tenant3.customer_qr DROP CONSTRAINT customer_qr_status_check;
-ALTER TABLE tenant3.customer_qr ADD CONSTRAINT customer_qr_status_check CHECK (status IN ('PAID','UNPAID', 'EXPIRED'));
+-- Step 3: Set NOT NULL now that data is filled
+ALTER TABLE tenant2.recurring_rates
+    ALTER COLUMN execution_months SET NOT NULL;
 
-ALTER TABLE test.customer_qr ADD COLUMN expires_at TIMESTAMP;
-ALTER TABLE test.customer_qr ADD COLUMN payment_method VARCHAR(20);
-ALTER TABLE test.customer_qr ADD CONSTRAINT uq_customer_qr_prn UNIQUE (validation_trace_id);
-ALTER TABLE test.customer_qr DROP CONSTRAINT customer_qr_status_check;
-ALTER TABLE test.customer_qr ADD CONSTRAINT customer_qr_status_check CHECK (status IN ('PAID','UNPAID', 'EXPIRED'));
+-- Step 4: Drop the old column
+ALTER TABLE tenant2.recurring_rates
+    DROP COLUMN interval_in_months;
 
+-- Step 1: Add the new column
+ALTER TABLE tenant3.recurring_rates
+    ADD COLUMN execution_months VARCHAR(50);
 
--- 1. All existing QRs were NepalPay — backfill payment method
-UPDATE customer_qr
-SET payment_method = 'NEPALPAY'
-WHERE payment_method IS NULL;
+-- Step 2: Backfill from old interval values
+UPDATE tenant3.recurring_rates
+    SET execution_months = '1,2,3,4,5,6,7,8,9,10,11,12'
+    WHERE interval_in_months = 1;
 
--- 2. Backfill expires_at as created_date + 7 days for rows that don't have it yet
-UPDATE customer_qr
-SET expires_at = created_date + INTERVAL '7 days'
-WHERE expires_at IS NULL;
+UPDATE tenant3.recurring_rates
+    SET execution_months = '3,9'
+    WHERE interval_in_months = 6;
 
+-- Step 3: Set NOT NULL now that data is filled
+ALTER TABLE tenant3.recurring_rates
+    ALTER COLUMN execution_months SET NOT NULL;
 
-UPDATE tenant1.customer_qr
-SET payment_method = 'NEPALPAY'
-WHERE payment_method IS NULL;
+-- Step 4: Drop the old column
+ALTER TABLE tenant3.recurring_rates
+    DROP COLUMN interval_in_months;
 
-UPDATE tenant1.customer_qr
-SET expires_at = created_date + INTERVAL '7 days'
-WHERE expires_at IS NULL;
+-- Step 1: Add the new column
+ALTER TABLE test.recurring_rates
+    ADD COLUMN execution_months VARCHAR(50);
 
-UPDATE tenant2.customer_qr
-SET payment_method = 'NEPALPAY'
-WHERE payment_method IS NULL;
+-- Step 2: Backfill from old interval values
+UPDATE test.recurring_rates
+    SET execution_months = '1,2,3,4,5,6,7,8,9,10,11,12'
+    WHERE interval_in_months = 1;
 
-UPDATE tenant2.customer_qr
-SET expires_at = created_date + INTERVAL '7 days'
-WHERE expires_at IS NULL;
+UPDATE test.recurring_rates
+    SET execution_months = '3,9'
+    WHERE interval_in_months = 6;
 
-UPDATE tenant3.customer_qr
-SET payment_method = 'NEPALPAY'
-WHERE payment_method IS NULL;
+-- Step 3: Set NOT NULL now that data is filled
+ALTER TABLE test.recurring_rates
+    ALTER COLUMN execution_months SET NOT NULL;
 
-UPDATE tenant3.customer_qr
-SET expires_at = created_date + INTERVAL '7 days'
-WHERE expires_at IS NULL;
-
-UPDATE test.customer_qr
-SET payment_method = 'NEPALPAY'
-WHERE payment_method IS NULL;
-
-UPDATE test.customer_qr
-SET expires_at = created_date + INTERVAL '7 days'
-WHERE expires_at IS NULL;
-
+-- Step 4: Drop the old column
+ALTER TABLE test.recurring_rates
+    DROP COLUMN interval_in_months;

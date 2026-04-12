@@ -10,7 +10,7 @@ public class RecurringRateDTO {
     private BigDecimal baseAmount;
     private boolean active;
     private boolean penaltyApplicable;
-    private int intervalInMonths;
+    private String executionMonths;
     private int bsExecutionDay;
     private LocalDateTime createdDate;
     private LocalDateTime updatedDate;
@@ -57,12 +57,12 @@ public class RecurringRateDTO {
         this.penaltyApplicable = penaltyApplicable;
     }
 
-    public int getIntervalInMonths() {
-        return intervalInMonths;
+    public String getExecutionMonths() {
+        return executionMonths;
     }
 
-    public void setIntervalInMonths(int intervalInMonths) {
-        this.intervalInMonths = intervalInMonths;
+    public void setExecutionMonths(String executionMonths) {
+        this.executionMonths = executionMonths;
     }
 
     public int getBsExecutionDay() {

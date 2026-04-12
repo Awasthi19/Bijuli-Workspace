@@ -17,8 +17,8 @@ public class CreateRecurringRateRequest {
     @NotNull(message = "Penalty applicable status is required")
     private Boolean penaltyApplicable = false;
 
-    @NotNull(message = "Interval in months is required")
-    private int intervalInMonths;
+    @NotBlank(message = "Execution months is required")
+    private String executionMonths;
 
     @NotNull(message = "BS execution day is required")
     private int bsExecutionDay;
@@ -56,12 +56,12 @@ public class CreateRecurringRateRequest {
         this.penaltyApplicable = penaltyApplicable;
     }
 
-    public int getIntervalInMonths() {
-        return intervalInMonths;
+    public String getExecutionMonths() {
+        return executionMonths;
     }
 
-    public void setIntervalInMonths(int intervalInMonths) {
-        this.intervalInMonths = intervalInMonths;
+    public void setExecutionMonths(String executionMonths) {
+        this.executionMonths = executionMonths;
     }
 
     public int getBsExecutionDay() {
