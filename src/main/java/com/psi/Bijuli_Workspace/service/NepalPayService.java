@@ -97,7 +97,9 @@ public class NepalPayService {
             // Save to DB if successful
             if (isSuccessfulResponse(response)) {
                 Map<String, String> responseData = (Map<String, String>) responseBody.get("data");
-                saveCustomerQR(actualCustomerId, responseData, transactionAmount, today);
+                saveCustomerQR(actualCustomerId, responseData, transactionAmount, today,
+                        CustomerQR.PaymentMethod.NEPALPAY,
+                        LocalDateTime.now().plusDays(3));
             }
 
             return response;
@@ -327,14 +329,17 @@ public class NepalPayService {
     }
 
     private void saveCustomerQR(Long customerId, Map<String, String> responseData,
-            String transactionAmount, LocalDate today) {
+            String transactionAmount, LocalDate today, CustomerQR.PaymentMethod paymentMethod,
+            LocalDateTime expiresAt) {
 
         CustomerQR newQR = new CustomerQR();
         newQR.setCustomerId(customerId);
         newQR.setValidationTraceId(responseData.get("validationTraceId"));
-        newQR.setAmount(Integer.valueOf(transactionAmount));
+        newQR.setAmount(new BigDecimal(transactionAmount).intValue());
         newQR.setCreatedDate(today);
         newQR.setStatus(CustomerQR.QRStatus.UNPAID);
+        newQR.setPaymentMethod(paymentMethod);
+        newQR.setExpiresAt(expiresAt);
 
         customerQRRepository.save(newQR);
         logger.info("Successfully saved QR for customer: {}", customerId);

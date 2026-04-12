@@ -1,5 +1,7 @@
 package com.psi.Bijuli_Workspace.scheduler.NepalPaySettlementScheduling;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -37,9 +39,11 @@ public class NepalPaySettlementProcessingService {
 
     @Transactional
     public void processTenantQrs(String tenant) {
+
         List<CustomerQR> unpaidQrs = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
         logger.info("Tenant {}: Found {} unpaid QRs", tenant, unpaidQrs.size());
 
+        // 1. Check payment status for all unpaid QRs first
         for (CustomerQR qr : unpaidQrs) {
             try {
                 NepalPayReportUtil.getSingleTransactionReport(
@@ -50,15 +54,31 @@ public class NepalPaySettlementProcessingService {
                         customerQRRepository,
                         paymentService);
             } catch (Exception e) {
-                logger.error(
-                        "Failed processing QR {} for tenant {}: {}",
-                        qr.getValidationTraceId(),
-                        tenant,
-                        e.getMessage(),
-                        e);
+                logger.error("Failed processing QR {} for tenant {}: {}",
+                        qr.getValidationTraceId(), tenant, e.getMessage(), e);
             }
         }
 
+        // 2. Re-fetch still unpaid QRs and mark expired ones
+        List<CustomerQR> stillUnpaidQrs = customerQRRepository.findAllByStatus(CustomerQR.QRStatus.UNPAID);
+
+        LocalDateTime now = LocalDateTime.now();
+        List<CustomerQR> expiredQrs = new ArrayList<>();
+
+        for (CustomerQR qr : stillUnpaidQrs) {
+            if (qr.getExpiresAt() != null && qr.getExpiresAt().isBefore(now)) {
+                qr.setStatus(CustomerQR.QRStatus.EXPIRED);
+                expiredQrs.add(qr);
+                logger.info("Tenant {}: Marking QR {} as EXPIRED", tenant, qr.getValidationTraceId());
+            }
+        }
+
+        if (!expiredQrs.isEmpty()) {
+            customerQRRepository.saveAll(expiredQrs);
+            logger.info("Tenant {}: Marked {} QRs as EXPIRED", tenant, expiredQrs.size());
+        }
+
+        // 3. Cleanup paid QRs
         customerQRRepository.deleteAllByStatus(CustomerQR.QRStatus.PAID);
         logger.info("Tenant {}: Cleaned PAID QRs", tenant);
     }

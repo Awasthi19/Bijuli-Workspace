@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.model;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,9 +14,16 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "customer_qr")
 public class CustomerQR {
+
+    public enum PaymentMethod {
+        FONEPAY,
+        NEPALPAY
+    }
+
     public enum QRStatus {
         PAID,
-        UNPAID
+        UNPAID, 
+        EXPIRED
     }
 
     @Id
@@ -26,6 +34,10 @@ public class CustomerQR {
     private String validationTraceId;
     private Integer amount;
     private LocalDate createdDate;
+
+    private LocalDateTime expiresAt;
+    @Enumerated(EnumType.STRING)
+    private PaymentMethod paymentMethod;
 
     @Enumerated(EnumType.STRING)
     private QRStatus status;
@@ -78,7 +90,20 @@ public class CustomerQR {
     public void setStatus(QRStatus status) {
         this.status = status;
     }
+
+    public LocalDateTime getExpiresAt() {
+        return expiresAt;
+    }
+
+    public void setExpiresAt(LocalDateTime expiresAt) {
+        this.expiresAt = expiresAt;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
 }
-
-
-

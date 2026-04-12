@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +20,9 @@ import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentRawDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.PaymentMethodEntry;
 import com.psi.Bijuli_Workspace.enums.ChargeDisplayType;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Charge;
@@ -31,6 +34,7 @@ import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
+import com.psi.Bijuli_Workspace.repository.PaymentMethodRepository;
 import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
 
 @Service
@@ -44,6 +48,53 @@ public class AdditionalReportService {
 
     @Autowired
     private ChargeReportRepository chargeReportRepository;
+
+    @Autowired
+    private PaymentMethodRepository paymentMethodRepository;
+
+    private List<CollectorPaymentMethodReportDTO> buildCollectorReport(
+            List<CollectorPaymentRawDTO> rawRows) {
+
+        // Build prefix -> name map from DB (single query)
+        Map<String, String> prefixToName = paymentMethodRepository.findAll()
+                .stream()
+                .collect(Collectors.toMap(
+                        pm -> String.valueOf(pm.getPrefix()), // ensure String key
+                        pm -> String.valueOf(pm.getName()) // ensure String value
+                ));
+
+        // Group raw rows by collector
+        Map<String, List<CollectorPaymentRawDTO>> byCollector = rawRows.stream()
+                .collect(Collectors.groupingBy(CollectorPaymentRawDTO::getCollector));
+
+        return byCollector.entrySet().stream()
+                .map(entry -> {
+                    CollectorPaymentMethodReportDTO dto = new CollectorPaymentMethodReportDTO();
+                    dto.setCollector(entry.getKey());
+
+                    List<PaymentMethodEntry> methods = entry.getValue().stream()
+                            .map(row -> {
+                                PaymentMethodEntry pm = new PaymentMethodEntry();
+                                pm.setPrefix(row.getPaymentPrefix());
+                                pm.setMethodName(prefixToName.getOrDefault(
+                                        row.getPaymentPrefix(), row.getPaymentPrefix()));
+                                pm.setAmount(row.getAmount());
+                                pm.setMinReceipt(row.getMinReceipt());
+                                pm.setMaxReceipt(row.getMaxReceipt());
+                                return pm;
+                            })
+                            .collect(Collectors.toList());
+
+                    dto.setPaymentMethods(methods);
+                    dto.setTotalAmount(methods.stream()
+                            .map(PaymentMethodEntry::getAmount)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add));
+
+                    return dto;
+                })
+                .sorted(Comparator.comparing(CollectorPaymentMethodReportDTO::getCollector))
+                .collect(Collectors.toList());
+    }
 
     /**
      * Generate a report of all paid bills within a date range
@@ -68,10 +119,9 @@ public class AdditionalReportService {
         // OPTIMIZATION: Fetch all charge payments in bulk to avoid N+1
         List<ChargePayment> allChargePayments = chargePaymentRepository
                 .findByReceiptNumberIn(
-                    paymentLedgerEntries.stream()
-                        .map(LedgerEntry::getReceiptNumber)
-                        .toList()
-                );
+                        paymentLedgerEntries.stream()
+                                .map(LedgerEntry::getReceiptNumber)
+                                .toList());
 
         // Group charge payments by receipt number for quick lookup
         Map<Long, List<ChargePayment>> chargePaymentsByReceipt = allChargePayments.stream()
@@ -83,7 +133,7 @@ public class AdditionalReportService {
 
         for (LedgerEntry paymentEntry : paymentLedgerEntries) {
             Customer customer = paymentEntry.getCustomer();
-            
+
             // Get charge payments from in-memory map instead of database query
             List<ChargePayment> chargePayments = chargePaymentsByReceipt
                     .getOrDefault(paymentEntry.getReceiptNumber().getId(), List.of());
@@ -101,8 +151,9 @@ public class AdditionalReportService {
         report.setTotalAmount(calculateTotalAmount(paidBills));
 
         // Fetch additional report data
-        List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = chargeReportRepository
-                .getCollectorPaymentMethodSummary(startDate, endDate);
+        List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
+                .getCollectorPaymentMethodRaw(startDate, endDate);
+        List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = buildCollectorReport(rawRows);
         List<CancelledChargeDTO> cancelledCharges = chargeReportRepository
                 .findChargesInDateRange(startDate, endDate);
         List<CancelledReceiptDTO> cancelledReceipts = chargeReportRepository

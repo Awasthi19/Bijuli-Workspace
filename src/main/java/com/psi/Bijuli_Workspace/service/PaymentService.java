@@ -19,6 +19,8 @@ import org.springframework.web.client.RestClient;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.psi.Bijuli_Workspace.config.FonepayConfigurationProperties;
+import com.psi.Bijuli_Workspace.config.FonepayRestClientConfig;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.config.RestClientConfig;
 import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
@@ -51,8 +53,16 @@ import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 import com.psi.Bijuli_Workspace.utils.NepalPayReportUtil;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 
+import com.psi.Bijuli_Workspace.utils.FonepayCallbackUtil;
+
 @Service
 public class PaymentService {
+
+    @Autowired
+    private FonepayRestClientConfig fonepayRestClientConfig;
+
+    @Autowired
+    private FonepayConfigurationProperties fonepayConfig;
 
     @Autowired
     private ChargeRepository chargeRepository;
@@ -426,19 +436,32 @@ public class PaymentService {
 
         Long customerId = customer.getId();
 
-        // Check for existing unpaid QR codes
         List<CustomerQR> listofcustomerqr = customerQRRepository
                 .findByCustomerIdAndStatus(customerId, CustomerQR.QRStatus.UNPAID);
 
-        if (listofcustomerqr == null) {
-            listofcustomerqr = Collections.emptyList();
-        }
+        if (!listofcustomerqr.isEmpty()) {
+            RestClient client = restClientConfig.restClientForTenant(tenant);
 
-        RestClient client = restClientConfig.restClientForTenant(tenant);
-
-        for (CustomerQR customerQR : listofcustomerqr) {
-            NepalPayReportUtil.getSingleTransactionReport(customerQR.getValidationTraceId(), tenant, client,
-                    nepalPayConfig, customerQRRepository, this);
+            for (CustomerQR customerQR : listofcustomerqr) {
+                switch (customerQR.getPaymentMethod()) {
+                    case NEPALPAY -> {
+                        NepalPayReportUtil.getSingleTransactionReport(
+                                customerQR.getValidationTraceId(),
+                                tenant, client, nepalPayConfig,
+                                customerQRRepository, this);
+                    }
+                    case FONEPAY -> {
+                        FonepayCallbackUtil.checkQrPaymentStatus(
+                                customerQR.getValidationTraceId(),
+                                tenant, fonepayRestClientConfig, fonepayConfig,
+                                customerQRRepository, this);
+                    }
+                    default -> {
+                        System.out.println(
+                                "Skipping QR with unsupported payment method: " + customerQR.getPaymentMethod());
+                    }
+                }
+            }
         }
 
         // Get unpaid charges

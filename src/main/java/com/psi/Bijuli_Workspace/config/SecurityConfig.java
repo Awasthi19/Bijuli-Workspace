@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers("/uploads/**").permitAll()
                         .requestMatchers("/pastrecord/**").permitAll()
                         .requestMatchers("/api/online-payment/**").permitAll()
+                        .requestMatchers("/api/payment-methods/online-default").permitAll()
                         .anyRequest().authenticated() // All other endpoints require authentication
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class); // Add JWT filter

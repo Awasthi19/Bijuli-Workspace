@@ -11,38 +11,45 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "idempotency_keys")
 public class IdempotencyKey {
-    
+
     @Id
     @Column(name = "idempotency_key", length = 255)
     private String idempotencyKey;
-    
+
     @Column(name = "request_path", nullable = false)
     private String requestPath;
-    
+
     @Column(name = "response_status")
     private Integer responseStatus;
-    
+
     @Column(name = "response_body", columnDefinition = "TEXT")
     private String responseBody;
-    
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
-    
+
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
-    
+
     @PrePersist
     public void prePersist() {
-        this.createdAt = LocalDateTime.now();
-        this.expiresAt = LocalDateTime.now().plusHours(24); // 24-hour expiry
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+        if (this.expiresAt == null) {
+            this.expiresAt = LocalDateTime.now().plusHours(24);
+        }
     }
-    
+
     // Constructors, getters, setters
-    public IdempotencyKey() {}
-    
+    public IdempotencyKey() {
+    }
+
     public IdempotencyKey(String idempotencyKey, String requestPath) {
         this.idempotencyKey = idempotencyKey;
         this.requestPath = requestPath;
+        this.createdAt = LocalDateTime.now(); // ✅ FIX
+        this.expiresAt = LocalDateTime.now().plusHours(24); // ✅ FIX
     }
 
     // Getters and Setters

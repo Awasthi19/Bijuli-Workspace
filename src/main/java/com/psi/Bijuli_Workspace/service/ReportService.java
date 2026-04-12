@@ -5,7 +5,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentRawDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReportDTO;
@@ -28,6 +31,7 @@ import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyChargeReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
+import com.psi.Bijuli_Workspace.dto.reportdto.PaymentMethodEntry;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.UnitConsumptionData;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
@@ -45,6 +49,7 @@ import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
 import com.psi.Bijuli_Workspace.repository.DiscountRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
+import com.psi.Bijuli_Workspace.repository.PaymentMethodRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
@@ -61,6 +66,9 @@ public class ReportService {
 
     @Autowired
     private ChargePaymentRepository chargePaymentRepository;
+
+    @Autowired
+    private PaymentMethodRepository paymentMethodRepository;
 
     @Autowired
     private ChargeReportRepository chargeReportRepository;
@@ -370,6 +378,50 @@ public class ReportService {
         return remarks.toString();
     }
 
+    private List<CollectorPaymentMethodReportDTO> buildCollectorReport(
+            List<CollectorPaymentRawDTO> rawRows) {
+
+        // Build prefix -> name map from DB (single query)
+        Map<String, String> prefixToName = paymentMethodRepository.findAll()
+                .stream()
+                .collect(Collectors.toMap(
+                        pm -> String.valueOf(pm.getPrefix()), // ensure String key
+                        pm -> String.valueOf(pm.getName()) // ensure String value
+                ));
+
+        // Group raw rows by collector
+        Map<String, List<CollectorPaymentRawDTO>> byCollector = rawRows.stream()
+                .collect(Collectors.groupingBy(CollectorPaymentRawDTO::getCollector));
+
+        return byCollector.entrySet().stream()
+                .map(entry -> {
+                    CollectorPaymentMethodReportDTO dto = new CollectorPaymentMethodReportDTO();
+                    dto.setCollector(entry.getKey());
+
+                    List<PaymentMethodEntry> methods = entry.getValue().stream()
+                            .map(row -> {
+                                PaymentMethodEntry pm = new PaymentMethodEntry();
+                                pm.setPrefix(row.getPaymentPrefix());
+                                pm.setMethodName(prefixToName.getOrDefault(
+                                        row.getPaymentPrefix(), row.getPaymentPrefix()));
+                                pm.setAmount(row.getAmount());
+                                pm.setMinReceipt(row.getMinReceipt());
+                                pm.setMaxReceipt(row.getMaxReceipt());
+                                return pm;
+                            })
+                            .collect(Collectors.toList());
+
+                    dto.setPaymentMethods(methods);
+                    dto.setTotalAmount(methods.stream()
+                            .map(PaymentMethodEntry::getAmount)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add));
+
+                    return dto;
+                })
+                .sorted(Comparator.comparing(CollectorPaymentMethodReportDTO::getCollector))
+                .collect(Collectors.toList());
+    }
+
     public ReportDTO getGeneralReport(LocalDate startDate, LocalDate endDate) {
 
         List<DailyChargeReport> dailyChargeReport = chargeReportRepository
@@ -401,8 +453,9 @@ public class ReportService {
                 })
                 .collect(Collectors.toList());
 
-        List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = chargeReportRepository
-                .getCollectorPaymentMethodSummary(startDate, endDate);
+        List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
+                .getCollectorPaymentMethodRaw(startDate, endDate);
+        List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = buildCollectorReport(rawRows);
         List<CancelledChargeDTO> cancelledCharges = chargeReportRepository
                 .findChargesInDateRange(startDate, endDate);
         List<CancelledReceiptDTO> cancelledReceipts = chargeReportRepository
@@ -438,8 +491,9 @@ public class ReportService {
         // Fetch all necessary data for the year in one go
         List<DailyChargeReport> dailyChargeReport = chargeReportRepository
                 .getDailySummaryWithAdvancePayments(yearStartDate, yearEndDate);
-        List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = chargeReportRepository
-                .getCollectorPaymentMethodSummary(yearStartDate, yearEndDate);
+        List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
+                .getCollectorPaymentMethodRaw(yearStartDate, yearEndDate);
+        List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = buildCollectorReport(rawRows);
         List<CancelledChargeDTO> cancelledCharges = chargeReportRepository
                 .findChargesInDateRange(yearStartDate, yearEndDate);
         List<CancelledReceiptDTO> cancelledReceipts = chargeReportRepository

@@ -1,0 +1,55 @@
+package com.psi.Bijuli_Workspace.scheduler.FonePaySettlementScheduling;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import com.psi.Bijuli_Workspace.tenant.TenantContext;
+
+@Component
+public class FonepaySettlementScheduler {
+
+    private static final Logger logger = LoggerFactory.getLogger(FonepaySettlementScheduler.class);
+
+    private final FonepaySettlementProcessingService processingService;
+
+    public FonepaySettlementScheduler(
+            FonepaySettlementProcessingService processingService) {
+        this.processingService = processingService;
+    }
+
+    // 23:10
+    @Scheduled(cron = "0 10 23 * * *")
+    public void runForTenant1() {
+        runForTenant("tenant1");
+    }
+
+    // 23:20
+    @Scheduled(cron = "0 20 23 * * *")
+    public void runForTenant2() {
+        runForTenant("tenant2");
+    }
+
+    // 23:30
+    @Scheduled(cron = "0 30 23 * * *")
+    public void runForTenant3() {
+        runForTenant("tenant3");
+    }
+
+    private void runForTenant(String tenant) {
+        logger.info("FonepaySettlementScheduler started for tenant {}", tenant);
+
+        try {
+            TenantContext.setTenant(tenant);
+            processingService.processTenantQrs(tenant);
+
+        } catch (Exception e) {
+            logger.error("Error processing tenant {}: {}",
+                    tenant, e.getMessage(), e);
+
+        } finally {
+            TenantContext.clear();
+        }
+    }
+}

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentRawDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
@@ -160,6 +161,31 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                 rn.cancelled_date
             """, nativeQuery = true)
     List<CancelledReceiptDTO> findCancelledReceipts(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    @Query(value = """
+            SELECT
+                le.entry_by AS collector,
+                SUBSTRING(rn.name, 2, 1) AS payment_prefix,
+                SUM(le.credit) AS amount,
+                MIN(rn.name) AS min_receipt,
+                MAX(rn.name) AS max_receipt
+            FROM
+                ledger_entry le
+            JOIN
+                receipt_number rn ON le.receipt_number_id = rn.id
+            WHERE
+                le.date >= :startDate
+                AND le.date <= DATE(:endDate) + INTERVAL '1 day'
+                AND le.receipt_number_id IS NOT NULL
+                AND rn.cancelled = false
+            GROUP BY
+                le.entry_by, SUBSTRING(rn.name, 2, 1)
+            ORDER BY
+                le.entry_by, SUBSTRING(rn.name, 2, 1)
+            """, nativeQuery = true)
+    List<CollectorPaymentRawDTO> getCollectorPaymentMethodRaw(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
 
