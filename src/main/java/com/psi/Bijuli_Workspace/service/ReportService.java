@@ -310,59 +310,63 @@ public class ReportService {
      */
     private String generateLedgerRemarks(LedgerEntry entry) {
         StringBuilder remarks = new StringBuilder();
+        BigDecimal credit = entry.getCredit() == null ? BigDecimal.ZERO : entry.getCredit();
+        BigDecimal debit = entry.getDebit() == null ? BigDecimal.ZERO : entry.getDebit();
 
         // Process charge-related entries
         if (entry.getCharge() != null) {
-            if (entry.getCharge().isCancelled()) {
-                remarks.append("CANCELLED: ");
-            }
+            boolean isChargeReversal = debit.compareTo(BigDecimal.ZERO) == 0
+                    && credit.compareTo(BigDecimal.ZERO) > 0
+                    && entry.getCharge().isCancelled();
 
-            if (entry.getCharge() instanceof MeterReadingCharge) {
-                MeterReadingCharge meterCharge = (MeterReadingCharge) entry.getCharge();
-                remarks.append("Electricity Charge: ")
-                        .append(meterCharge.getMonth())
-                        .append("/")
-                        .append(meterCharge.getYear())
-                        .append(" [")
-                        .append(meterCharge.getConsumptionUnits())
-                        .append(" units]");
-            } else if (entry.getCharge() instanceof PenaltyCharge pc) {
-                Charge source = pc.getSourceCharge();
+            if (isChargeReversal) {
+                remarks.append("Reversal of ");
+                remarks.append(getChargeRemarks(entry.getCharge()));
+                LocalDate originalDate = ledgerEntryRepository
+                        .findFirstByChargeAndDebitGreaterThanOrderByDateAscIdAsc(entry.getCharge(), BigDecimal.ZERO)
+                        .map(LedgerEntry::getDate)
+                        .map(dateTime -> dateTime.toLocalDate())
+                        .orElse(null);
 
-                if (source instanceof MeterReadingCharge mrc) {
-                    remarks.append("Penalty: Electricity ")
-                            .append(mrc.getMonth())
-                            .append("/")
-                            .append(mrc.getYear());
-                } else if (source instanceof AdministrativeCharge ac) {
-                    remarks.append("Penalty: Administrative - ")
-                            .append(ac.getDescription());
-                } else {
-                    remarks.append("Penalty Charge");
+                if (originalDate != null) {
+                    remarks.append(" | Original Date: ").append(formatBsDate(originalDate));
                 }
-            } else if (entry.getCharge() instanceof AdministrativeCharge) {
-                AdministrativeCharge adminCharge = (AdministrativeCharge) entry.getCharge();
-                remarks.append(adminCharge.getDescription());
+            } else {
+                remarks.append(getChargeRemarks(entry.getCharge()));
+                if (entry.getCharge().isCancelled()) {
+                    remarks.append(" (reversed)");
+                }
             }
         }
         // Process payment-related entries
         else if (entry.getReceiptNumber() != null) {
-
-            BigDecimal credit = entry.getCredit() == null ? BigDecimal.ZERO : entry.getCredit();
-            BigDecimal debit = entry.getDebit() == null ? BigDecimal.ZERO : entry.getDebit();
-
             // Cancelled receipt → debit entry
             if (debit.compareTo(BigDecimal.ZERO) > 0) {
-                remarks.append("CANCELLED PAYMENT: ");
+                remarks.append("Reversal of Payment: ");
+                remarks.append(entry.getReceiptNumber().getName());
+
+                LocalDate originalDate = ledgerEntryRepository
+                        .findFirstByReceiptNumberAndCreditGreaterThanOrderByDateAscIdAsc(entry.getReceiptNumber(),
+                                BigDecimal.ZERO)
+                        .map(LedgerEntry::getDate)
+                        .map(dateTime -> dateTime.toLocalDate())
+                        .orElse(null);
+
+                if (originalDate != null) {
+                    remarks.append(" | Original Date: ").append(formatBsDate(originalDate));
+                }
             }
             // Normal payment → credit entry
             else if (credit.compareTo(BigDecimal.ZERO) > 0) {
                 remarks.append("Payment: ");
+                remarks.append(entry.getReceiptNumber().getName());
+                if (entry.getReceiptNumber().isCancelled()) {
+                    remarks.append(" (reversed)");
+                }
             } else {
                 remarks.append("Payment: "); // fallback safety
+                remarks.append(entry.getReceiptNumber().getName());
             }
-
-            remarks.append(entry.getReceiptNumber().getName());
         }
 
         // Process discount entries
@@ -376,6 +380,35 @@ public class ReportService {
         }
 
         return remarks.toString();
+    }
+
+    private String formatBsDate(LocalDate adDate) {
+        BSDate bsDate = BSDateConverter.convertToBS(adDate.getYear(), adDate.getMonthValue(), adDate.getDayOfMonth());
+        return String.format("%04d-%02d-%02d", bsDate.getBsYear(), bsDate.getBsMonth(), bsDate.getBsDay());
+    }
+
+    private String getChargeRemarks(Charge charge) {
+        if (charge instanceof MeterReadingCharge meterCharge) {
+            return "Electricity Charge: " + meterCharge.getMonth() + "/" + meterCharge.getYear()
+                    + " [" + meterCharge.getConsumptionUnits() + " units]";
+        }
+
+        if (charge instanceof PenaltyCharge pc) {
+            Charge source = pc.getSourceCharge();
+            if (source instanceof MeterReadingCharge mrc) {
+                return "Penalty: Electricity " + mrc.getMonth() + "/" + mrc.getYear();
+            }
+            if (source instanceof AdministrativeCharge ac) {
+                return "Penalty: Administrative - " + ac.getDescription();
+            }
+            return "Penalty Charge";
+        }
+
+        if (charge instanceof AdministrativeCharge adminCharge) {
+            return adminCharge.getDescription();
+        }
+
+        return "Charge";
     }
 
     private List<CollectorPaymentMethodReportDTO> buildCollectorReport(

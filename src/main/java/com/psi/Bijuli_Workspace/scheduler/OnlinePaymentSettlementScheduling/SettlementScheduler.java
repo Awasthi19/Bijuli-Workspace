@@ -18,18 +18,17 @@ public class SettlementScheduler {
         this.settlementProcessingService = settlementProcessingService;
     }
 
-    // run every 5 minutes
-    @Scheduled(cron = "0 */5 * * * *")
+    @Scheduled(cron = "0 20 23 * * *")
     public void runForTenant1() {
         runForTenant("tenant1");
     }
 
-    @Scheduled(cron = "0 20 23 * * *")
+    @Scheduled(cron = "0 30 23 * * *")
     public void runForTenant2() {
         runForTenant("tenant2");
     }
 
-    @Scheduled(cron = "0 30 23 * * *")
+    @Scheduled(cron = "0 40 23 * * *")
     public void runForTenant3() {
         runForTenant("tenant3");
     }

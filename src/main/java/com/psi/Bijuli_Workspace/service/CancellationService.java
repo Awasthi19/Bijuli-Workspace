@@ -106,12 +106,18 @@ public class CancellationService {
         List<PenaltyCharge> penalties = penaltyChargeRepository.findBySourceCharge(charge);
 
         for (PenaltyCharge penalty : penalties) {
+            if (penalty.isCancelled()) {
+                continue;
+            }
 
             totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount());
 
             List<ChargePayment> penaltyPayments = chargePaymentRepository.findByChargeId(penalty.getId());
 
             for (ChargePayment pp : penaltyPayments) {
+                if (pp.isCancelled()) {
+                    continue;
+                }
                 pp.setCancelled(true);
                 chargePaymentRepository.save(pp);
             }
@@ -153,6 +159,7 @@ public class CancellationService {
          */
         reversalEntry.setDebit(BigDecimal.ZERO);
         reversalEntry.setCredit(totalChargeImpact);
+        reversalEntry.setCharge(charge);
 
         reversalEntry.setBalance(
                 currentBalance.subtract(totalChargeImpact));
@@ -171,6 +178,11 @@ public class CancellationService {
         if (receiptNumberObj == null) {
             throw new RuntimeException(
                     "Receipt number not found: " + receiptNumber);
+        }
+
+        if (receiptNumberObj.isCancelled()) {
+            throw new IllegalStateException(
+                    "Receipt is already cancelled: " + receiptNumber);
         }
 
         receiptNumberObj.setCancelled(true);
@@ -195,12 +207,17 @@ public class CancellationService {
          */
         List<Charge> affectedCharges = new ArrayList<>();
 
-        List<ChargePayment> chargePayments = chargePaymentRepository.findByReceiptNumber(receiptNumberObj);
+        List<ChargePayment> chargePayments = chargePaymentRepository.findByReceiptNumber(receiptNumberObj)
+                .stream()
+                .filter(cp -> !cp.isCancelled())
+                .toList();
 
         for (ChargePayment cp : chargePayments) {
 
             Charge charge = cp.getCharge();
-            affectedCharges.add(charge);
+            if (!affectedCharges.contains(charge)) {
+                affectedCharges.add(charge);
+            }
 
             cp.setCancelled(true);
             chargePaymentRepository.save(cp);
@@ -230,6 +247,9 @@ public class CancellationService {
                             charge);
 
             for (PenaltyCharge penalty : penalties) {
+                if (penalty.isCancelled()) {
+                    continue;
+                }
                 totalPenaltyAmount = totalPenaltyAmount.add(penalty.getAmount());
                 penaltiesToCancel.add(penalty);
             }
@@ -240,6 +260,9 @@ public class CancellationService {
             List<ChargePayment> penaltyPayments = chargePaymentRepository.findByChargeId(penalty.getId());
 
             for (ChargePayment pp : penaltyPayments) {
+                if (pp.isCancelled()) {
+                    continue;
+                }
                 pp.setCancelled(true);
                 chargePaymentRepository.save(pp);
             }

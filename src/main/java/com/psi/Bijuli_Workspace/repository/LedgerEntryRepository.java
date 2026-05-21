@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
+import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 
@@ -127,6 +128,11 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             @Param("endDate") LocalDate endDate);
 
     Optional<LedgerEntry> findByReceiptNumberAndCreditGreaterThan(ReceiptNumber receiptNumber, BigDecimal value);
+
+    Optional<LedgerEntry> findFirstByChargeAndDebitGreaterThanOrderByDateAscIdAsc(Charge charge, BigDecimal value);
+
+    Optional<LedgerEntry> findFirstByReceiptNumberAndCreditGreaterThanOrderByDateAscIdAsc(ReceiptNumber receiptNumber,
+            BigDecimal value);
 
     /**
      * Batch fetch latest ledger balances for multiple customers

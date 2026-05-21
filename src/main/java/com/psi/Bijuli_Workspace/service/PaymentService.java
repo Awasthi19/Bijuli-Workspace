@@ -654,7 +654,7 @@ public class PaymentService {
         }
 
         LedgerEntry paymentEntry = ledgerEntryRepository
-                .findByReceiptNumberAndCreditGreaterThan(receiptNumberObj, BigDecimal.ZERO)
+                .findFirstByReceiptNumberAndCreditGreaterThanOrderByDateAscIdAsc(receiptNumberObj, BigDecimal.ZERO)
                 .orElseThrow(() -> new RuntimeException("Payment entry not found"));
 
         Customer customer = paymentEntry.getCustomer();
@@ -675,8 +675,12 @@ public class PaymentService {
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
 
         LedgerEntry paymentEntry = ledgerEntryRepository
-                .findByReceiptNumberAndCreditGreaterThan(receiptNumberObj, BigDecimal.ZERO)
+                .findFirstByReceiptNumberAndCreditGreaterThanOrderByDateAscIdAsc(receiptNumberObj, BigDecimal.ZERO)
                 .orElseThrow(() -> new RuntimeException("Payment entry not found"));
+
+        if (!paymentEntry.getCustomer().getId().equals(customerId)) {
+            throw new RuntimeException("Receipt does not belong to customer ID: " + customerId);
+        }
 
         List<ChargePayment> chargePayments = chargePaymentRepository.findByReceiptNumber(receiptNumberObj);
 
