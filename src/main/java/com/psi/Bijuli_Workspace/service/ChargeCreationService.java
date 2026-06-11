@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
 import com.psi.Bijuli_Workspace.dto.MeterInfoDTO;
+import com.psi.Bijuli_Workspace.dto.MeterReadingBatchItemResult;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Customer;
@@ -103,12 +104,10 @@ public class ChargeCreationService {
         int failureCount = 0;
         StringBuilder errorMessages = new StringBuilder();
 
-        // Get BS date once
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
         int newYear = bsDate.getBsYear();
         int newMonth = bsDate.getBsMonth();
 
-        // Verified date config
         VerifiedMeterReadingDate config = verifiedMeterReadingDateRepository.findFirstByOrderByIdAsc();
         int verifiedMonth = newMonth + config.getNextMonth();
         int verifiedYear = newYear;
@@ -188,6 +187,84 @@ public class ChargeCreationService {
                 successCount,
                 failureCount,
                 failureCount > 0 ? "\nErrors:\n" + errorMessages : "");
+    }
+
+    @Transactional
+    public List<MeterReadingBatchItemResult> createMeterReadingChargeBatchWithResults(List<MeterReadingChargeDTO> dtoList) {
+
+        List<MeterReadingBatchItemResult> results = new ArrayList<>();
+
+        BSDate bsDate = BSDateConverter.getCurrentBSDate();
+        int newYear = bsDate.getBsYear();
+        int newMonth = bsDate.getBsMonth();
+
+        VerifiedMeterReadingDate config = verifiedMeterReadingDateRepository.findFirstByOrderByIdAsc();
+        int verifiedMonth = newMonth + config.getNextMonth();
+        int verifiedYear = newYear;
+        if (verifiedMonth > 12) {
+            verifiedMonth = verifiedMonth % 12;
+            verifiedYear += 1;
+        }
+
+        LocalDate vdate = BSDateConverter.convertToAD(verifiedYear, verifiedMonth, config.getDay());
+        LocalDateTime verifiedDate = vdate.atStartOfDay();
+
+        List<MeterReadingCharge> chargesToLedger = new ArrayList<>();
+
+        for (MeterReadingChargeDTO dto : dtoList) {
+            try {
+                Customer customer = customerRepository.findById(dto.getCustomerId())
+                        .orElseThrow(() -> new RuntimeException(
+                                "Customer not found with ID: " + dto.getCustomerId()));
+
+                MeterReadingCharge lastCharge = meterReadingChargeRepository
+                        .findTopByCustomerAndCancelledFalseOrderByIdDesc(customer);
+
+                if (lastCharge == null) {
+                    results.add(new MeterReadingBatchItemResult(dto.getCustomerId(), false,
+                            "No previous meter reading found"));
+                    continue;
+                }
+
+                int previousReading = lastCharge.getReading();
+                int currentReading = dto.getReading();
+
+                if (currentReading < previousReading) {
+                    results.add(new MeterReadingBatchItemResult(dto.getCustomerId(), false,
+                            "Invalid reading: current (" + currentReading + ") < previous (" + previousReading + ")"));
+                    continue;
+                }
+
+                int consumptionUnits = currentReading - previousReading;
+
+                BigDecimal amount = ledgerUtils.calculateTieredAmount(
+                        BigDecimal.valueOf(consumptionUnits),
+                        customer.getCustomerType());
+
+                MeterReadingCharge charge = new MeterReadingCharge();
+                charge.setCustomer(customer);
+                charge.setYear(newYear);
+                charge.setMonth(newMonth);
+                charge.setReading(currentReading);
+                charge.setConsumptionUnits(consumptionUnits);
+                charge.setAmount(amount);
+                charge.setUploadDate(LocalDateTime.now());
+                charge.setVerifiedDate(verifiedDate);
+                charge.setPenaltyApplicable(true);
+
+                chargesToLedger.add(charge);
+                results.add(new MeterReadingBatchItemResult(dto.getCustomerId(), true, "Reading uploaded"));
+
+            } catch (Exception e) {
+                results.add(new MeterReadingBatchItemResult(dto.getCustomerId(), false, e.getMessage()));
+            }
+        }
+
+        if (!chargesToLedger.isEmpty()) {
+            ledgerUtils.addChargesToLedgerBatch(chargesToLedger, "admins");
+        }
+
+        return results;
     }
 
     @Transactional

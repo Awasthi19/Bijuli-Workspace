@@ -135,6 +135,20 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             BigDecimal value);
 
     /**
+     * Returns customer IDs whose latest ledger balance is positive (they owe money)
+     */
+    @Query(value = """
+            SELECT customer_id
+            FROM (
+                SELECT DISTINCT ON (customer_id) customer_id, balance
+                FROM ledger_entry
+                ORDER BY customer_id, date DESC, id DESC
+            ) latest
+            WHERE balance > 0
+            """, nativeQuery = true)
+    List<Long> findCustomerIdsWithPositiveBalance();
+
+    /**
      * Batch fetch latest ledger balances for multiple customers
      * Returns: [customerId, balance]
      */
@@ -147,6 +161,15 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             ORDER BY le.customer_id, le.date DESC
             """, nativeQuery = true)
     List<Object[]> findLatestBalancesByCustomerIds(@Param("customerIds") List<Long> customerIds);
+
+    @Query("""
+            SELECT le.customer.id, MAX(le.date)
+            FROM LedgerEntry le
+            WHERE le.customer.id IN :customerIds
+            AND le.receiptNumber IS NOT NULL
+            GROUP BY le.customer.id
+            """)
+    List<Object[]> findLastPaymentDatesByCustomerIds(@Param("customerIds") List<Long> customerIds);
 
     @Query(value = """
             WITH customer_summary AS (

@@ -608,6 +608,16 @@ public class PaymentService {
                     + " [" + mc.getConsumptionUnits() + " units]";
         } else if (charge instanceof AdministrativeCharge ac) {
             return "Administrative Charge: " + ac.getDescription();
+        } else if (charge instanceof PenaltyCharge pc) {
+            // Already-persisted penalty charges (e.g. partially paid, carried over)
+            Charge source = pc.getSourceCharge();
+            if (source instanceof MeterReadingCharge mc) {
+                return "Penalty Charge: Electricity " + mc.getMonth() + "/"
+                        + mc.getYear() + " [" + mc.getConsumptionUnits() + " units]";
+            } else if (source instanceof AdministrativeCharge ac) {
+                return "Penalty Charge: Administrative - " + ac.getDescription();
+            }
+            return "Penalty Charge";
         }
         return "Charge #" + charge.getId();
     }

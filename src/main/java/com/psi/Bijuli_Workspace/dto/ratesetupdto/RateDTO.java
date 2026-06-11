@@ -11,6 +11,7 @@ public class RateDTO {
     private Integer minThreshold;
     private Integer maxThreshold;
     private Long customerType;
+    private Long ampereRating;
 
     // Getters and Setters
     public Long getId() {
@@ -59,6 +60,14 @@ public class RateDTO {
 
     public void setCustomerType(Long customerType) {
         this.customerType = customerType;
+    }
+
+    public Long getAmpereRating() {
+        return ampereRating;
+    }
+
+    public void setAmpereRating(Long ampereRating) {
+        this.ampereRating = ampereRating;
     }
 
 }

@@ -21,6 +21,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "FROM tenant3.users WHERE username = :username " +
             "UNION ALL " +
             "SELECT username, password, title, photo, branch_id " +
+            "FROM tenant4.users WHERE username = :username " +
+            "UNION ALL " +
+            "SELECT username, password, title, photo, branch_id " +
             "FROM test.users WHERE username = :username " +
             "LIMIT 1", nativeQuery = true)
     Optional<Object[]> findByUsernameAcrossAllTenants(@Param("username") String username);

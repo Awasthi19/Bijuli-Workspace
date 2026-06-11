@@ -21,11 +21,12 @@ public class DataSourceConfig {
     public DataSource dataSource() {
         MultiTenantDataSource multiTenantDataSource = new MultiTenantDataSource();
 
-        // Hardcoded tenants for simplicity (tenant1, tenant2, tenant3, test)
+        // Hardcoded tenants for simplicity (tenant1, tenant2, tenant3, tenant4, test)
         Map<Object, Object> dataSourceMap = new ConcurrentHashMap<>();
         dataSourceMap.put("tenant1", createDataSource("tenant1"));
         dataSourceMap.put("tenant2", createDataSource("tenant2"));
         dataSourceMap.put("tenant3", createDataSource("tenant3"));
+        dataSourceMap.put("tenant4", createDataSource("tenant4"));
         dataSourceMap.put("test", createDataSource("test"));
 
         multiTenantDataSource.setTargetDataSources(dataSourceMap);
@@ -36,7 +37,7 @@ public class DataSourceConfig {
 
     private DataSource createDataSource(String schema) {
 
-        if (!List.of("public", "tenant1", "tenant2", "tenant3", "test").contains(schema)) {
+        if (!List.of("public", "tenant1", "tenant2", "tenant3", "tenant4", "test").contains(schema)) {
             throw new RuntimeException("Invalid schema: " + schema);
         }
 

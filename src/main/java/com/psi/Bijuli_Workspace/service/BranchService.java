@@ -27,7 +27,7 @@ public class BranchService {
     @Autowired
     private BranchRepository branchRepository;
 
-    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3", "test");
+    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3", "tenant4", "test");
 
     @Transactional(readOnly = true)
     public List<BranchResponse> getAllBranches() {

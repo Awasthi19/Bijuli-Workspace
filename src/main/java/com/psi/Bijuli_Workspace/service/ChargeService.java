@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
+import com.psi.Bijuli_Workspace.dto.MeterReadingBatchItemResult;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 
 @Service
@@ -41,6 +42,10 @@ public class ChargeService {
 
     public String createBatchMeterReadingCharges(List<MeterReadingChargeDTO> charges) {
         return chargeCreationService.createMeterReadingChargeBatch(charges);
+    }
+
+    public List<MeterReadingBatchItemResult> createBatchMeterReadingChargesWithResults(List<MeterReadingChargeDTO> charges) {
+        return chargeCreationService.createMeterReadingChargeBatchWithResults(charges);
     }
 
     public void processPayment(Long customerId, BigDecimal paymentAmount, String paidBy, String paymentMethod)

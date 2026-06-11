@@ -68,6 +68,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean isValidTenant(String tenant) {
-        return Arrays.asList("tenant1", "tenant2", "tenant3", "test").contains(tenant);
+        return Arrays.asList("tenant1", "tenant2", "tenant3","tenant4", "test").contains(tenant);
     }
 }
