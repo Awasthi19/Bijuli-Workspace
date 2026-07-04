@@ -46,6 +46,12 @@ public class ChargeScheduler {
         runForTenant("tenant4");
     }
 
+    // Tenant 5 → 2:00 AM daily
+    @Scheduled(cron = "0 0 2 * * *")
+    public void applyRecurringChargesTenant5() {
+        runForTenant("tenant5");
+    }
+
     /*
      * =====================================
      * Core runner

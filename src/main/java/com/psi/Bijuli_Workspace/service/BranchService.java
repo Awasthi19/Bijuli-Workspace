@@ -3,8 +3,8 @@ package com.psi.Bijuli_Workspace.service;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -14,11 +14,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.psi.Bijuli_Workspace.config.TenantProperties;
 import com.psi.Bijuli_Workspace.dto.BranchResponse;
 import com.psi.Bijuli_Workspace.dto.PosSettingsResponse;
 import com.psi.Bijuli_Workspace.model.Branch;
 import com.psi.Bijuli_Workspace.repository.BranchRepository;
-import com.psi.Bijuli_Workspace.tenant.TenantContext;
 import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
 @Service
@@ -27,7 +27,8 @@ public class BranchService {
     @Autowired
     private BranchRepository branchRepository;
 
-    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3", "tenant4", "test");
+    @Autowired
+    private TenantProperties tenantProperties;
 
     @Transactional(readOnly = true)
     public List<BranchResponse> getAllBranches() {
@@ -43,7 +44,7 @@ public class BranchService {
 
     @Transactional(readOnly = true)
     public List<BranchResponse> getBranchesByTenant(String tenantId) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
@@ -53,132 +54,80 @@ public class BranchService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
-    public BranchResponse getBranchById(String tenantId, Long id) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
-            throw new Exception("Invalid tenant ID");
-        }
-
-        Optional<Branch> branch = branchRepository.findById(id);
-        if (!branch.isPresent()) {
-            throw new Exception("Branch not found");
-        }
-        return convertToDTO(branch.get());
-    }
-
     @Transactional
-    public BranchResponse createBranch(
-            String tenantId,
-            Branch branch,
-            MultipartFile photoFile,
-            MultipartFile logoFile,
-            MultipartFile titlePhotoFile) throws Exception {
-
-        if (!tenantIds.contains(tenantId)) {
+    public BranchResponse upsertBranch(String tenantId, Branch branchDetails) throws Exception {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
-        // Validate required fields
-        if (branch.getName() == null || branch.getAddress() == null) {
+        long count = branchRepository.count();
+        if (count > 1) {
+            throw new Exception("Data integrity error: multiple branch records found. Clean up duplicates first.");
+        }
+
+        Optional<Branch> existing = branchRepository.findTopByOrderByIdAsc();
+        Branch branch = existing.orElse(new Branch());
+
+        if (!existing.isPresent() && (branchDetails.getName() == null || branchDetails.getAddress() == null)) {
             throw new Exception("Branch name and address are required");
         }
 
-        // Check if branch name already exists in this tenant
-        Optional<Branch> existingBranch = branchRepository.findByName(branch.getName());
-        if (existingBranch.isPresent()) {
-            throw new Exception("Branch with this name already exists in this tenant");
+        if (branchDetails.getName() != null) branch.setName(branchDetails.getName());
+        if (branchDetails.getAddress() != null) branch.setAddress(branchDetails.getAddress());
+        if (branchDetails.getEmail() != null) branch.setEmail(branchDetails.getEmail());
+        if (branchDetails.getMobile() != null) branch.setMobile(branchDetails.getMobile());
+        if (branchDetails.getFooterNote() != null) branch.setFooterNote(branchDetails.getFooterNote());
+        if (branchDetails.getPhoneNumber() != null) branch.setPhoneNumber(branchDetails.getPhoneNumber());
+        if (branchDetails.getHasOfficeReceiptCopy() != null) branch.setHasOfficeReceiptCopy(branchDetails.getHasOfficeReceiptCopy());
+
+        if (!existing.isPresent()) {
+            branch.setPhoto(null);
+            branch.setLogo(null);
+            branch.setTitlephoto(null);
+            branch.setReceiptLogo(null);
         }
 
-        // Handle photo upload
-        if (photoFile != null && !photoFile.isEmpty()) {
-            String photoPath = uploadFile(photoFile, "photo", branch.getName());
-            branch.setPhoto(photoPath);
-        }
-
-        // Handle logo upload
-        if (logoFile != null && !logoFile.isEmpty()) {
-            String logoPath = uploadFile(logoFile, "logo", branch.getName());
-            branch.setLogo(logoPath);
-        }
-
-        // Handle title photo upload
-        if (titlePhotoFile != null && !titlePhotoFile.isEmpty()) {
-            String titlePhotoPath = uploadFile(titlePhotoFile, "titlephoto", branch.getName());
-            branch.setTitlephoto(titlePhotoPath);
-        }
-
-        // Save branch
-        Branch savedBranch = branchRepository.save(branch);
-        ActivityLogger.log(tenantId, null, "Branch Created: " + branch.getName(), "");
-
-        return convertToDTO(savedBranch);
+        Branch saved = branchRepository.save(branch);
+        ActivityLogger.log(tenantId, null,
+                (existing.isPresent() ? "Branch Updated: " : "Branch Created: ") + saved.getName(), "");
+        return convertToDTO(saved);
     }
 
     @Transactional
-    public BranchResponse updateBranch(
+    public BranchResponse updateBranchPhotos(
             String tenantId,
-            Long id,
-            Branch branchDetails,
             MultipartFile photoFile,
             MultipartFile logoFile,
-            MultipartFile titlePhotoFile) throws Exception {
+            MultipartFile titlePhotoFile,
+            MultipartFile receiptLogoFile) throws Exception {
 
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
-        Optional<Branch> branchOptional = branchRepository.findById(id);
-        if (!branchOptional.isPresent()) {
-            throw new Exception("Branch not found in this tenant");
-        }
+        Branch branch = getSingleBranch();
 
-        Branch branch = branchOptional.get();
+        if (photoFile != null && !photoFile.isEmpty())
+            branch.setPhoto(uploadFile(photoFile, "photo", branch.getName()));
 
-        // Update fields if provided
-        if (branchDetails.getName() != null) {
-            branch.setName(branchDetails.getName());
-        }
+        if (logoFile != null && !logoFile.isEmpty())
+            branch.setLogo(uploadFile(logoFile, "logo", branch.getName()));
 
-        if (branchDetails.getAddress() != null) {
-            branch.setAddress(branchDetails.getAddress());
-        }
+        if (titlePhotoFile != null && !titlePhotoFile.isEmpty())
+            branch.setTitlephoto(uploadFile(titlePhotoFile, "titlephoto", branch.getName()));
 
-        if (branchDetails.getEmail() != null) {
-            branch.setEmail(branchDetails.getEmail());
-        }
+        if (receiptLogoFile != null && !receiptLogoFile.isEmpty())
+            branch.setReceiptLogo(uploadFile(receiptLogoFile, "receiptlogo", branch.getName()));
 
-        if (branchDetails.getMobile() != null) {
-            branch.setMobile(branchDetails.getMobile());
-        }
-
-        // Handle photo upload
-        if (photoFile != null && !photoFile.isEmpty()) {
-            String photoPath = uploadFile(photoFile, "photo", branch.getName());
-            branch.setPhoto(photoPath);
-        }
-
-        // Handle logo upload
-        if (logoFile != null && !logoFile.isEmpty()) {
-            String logoPath = uploadFile(logoFile, "logo", branch.getName());
-            branch.setLogo(logoPath);
-        }
-
-        // Handle title photo upload
-        if (titlePhotoFile != null && !titlePhotoFile.isEmpty()) {
-            String titlePhotoPath = uploadFile(titlePhotoFile, "titlephoto", branch.getName());
-            branch.setTitlephoto(titlePhotoPath);
-        }
-
-        // Save updated branch
         Branch updatedBranch = branchRepository.save(branch);
-        ActivityLogger.log(tenantId, null, "Branch Updated: " + branch.getName(), "");
+        ActivityLogger.log(tenantId, null, "Branch Photos Updated: " + branch.getName(), "");
 
         return convertToDTO(updatedBranch);
     }
 
     @Transactional
     public void deleteBranch(String tenantId, Long id) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
@@ -221,7 +170,7 @@ public class BranchService {
         Path filePath = uploadPath.resolve(fileName);
 
         // Save file
-        Files.copy(file.getInputStream(), filePath);
+        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
         return "uploads/" + fileName;
     }
 
@@ -235,6 +184,10 @@ public class BranchService {
         dto.setAddress(branch.getAddress());
         dto.setEmail(branch.getEmail());
         dto.setMobile(branch.getMobile());
+        dto.setFooterNote(branch.getFooterNote());
+        dto.setPhoneNumber(branch.getPhoneNumber());
+        dto.setReceiptLogo(branch.getReceiptLogo());
+        dto.setHasOfficeReceiptCopy(branch.getHasOfficeReceiptCopy());
         return dto;
     }
 
@@ -244,6 +197,11 @@ public class BranchService {
             throw new Exception("No branch found");
         }
         return branch.get();
+    }
+
+    @Transactional(readOnly = true)
+    public Boolean getHasOfficeReceiptCopy() throws Exception {
+        return getSingleBranch().getHasOfficeReceiptCopy();
     }
 
     @Transactional(readOnly = true)
@@ -259,24 +217,15 @@ public class BranchService {
 
         Branch branch = getSingleBranch();
 
+        if (footerNote != null) branch.setFooterNote(footerNote);
+        if (phoneNumber != null) branch.setPhoneNumber(phoneNumber);
+
         if (receiptLogoFile != null && !receiptLogoFile.isEmpty())
             branch.setReceiptLogo(uploadFile(receiptLogoFile, "receiptlogo", branch.getName()));
 
-        if (footerNote != null)
-            branch.setFooterNote(footerNote);
-
-        if (phoneNumber != null)
-            branch.setPhoneNumber(phoneNumber);
-
-        Branch updated = branchRepository.save(branch);
-
-        ActivityLogger.log(
-                TenantContext.getTenant(),
-                null,
-                "POS Settings Updated: " + branch.getName(),
-                "");
-
-        return convertToPosDTO(updated);
+        Branch saved = branchRepository.save(branch);
+        ActivityLogger.log(null, null, "POS Settings Updated: " + branch.getName(), "");
+        return convertToPosDTO(saved);
     }
 
     private PosSettingsResponse convertToPosDTO(Branch branch) {

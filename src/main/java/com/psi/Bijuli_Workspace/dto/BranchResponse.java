@@ -9,8 +9,11 @@ public class BranchResponse {
     private String address;
     private String email;
     private String mobile;
+    private String footerNote;
+    private String phoneNumber;
+    private String receiptLogo;
+    private Boolean hasOfficeReceiptCopy;
 
-    // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -34,4 +37,16 @@ public class BranchResponse {
 
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile; }
+
+    public String getFooterNote() { return footerNote; }
+    public void setFooterNote(String footerNote) { this.footerNote = footerNote; }
+
+    public String getPhoneNumber() { return phoneNumber; }
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+
+    public String getReceiptLogo() { return receiptLogo; }
+    public void setReceiptLogo(String receiptLogo) { this.receiptLogo = receiptLogo; }
+
+    public Boolean getHasOfficeReceiptCopy() { return hasOfficeReceiptCopy; }
+    public void setHasOfficeReceiptCopy(Boolean hasOfficeReceiptCopy) { this.hasOfficeReceiptCopy = hasOfficeReceiptCopy; }
 }

@@ -3,41 +3,40 @@ package com.psi.Bijuli_Workspace.tenant;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import javax.sql.DataSource;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.psi.Bijuli_Workspace.config.TenantProperties;
 import com.zaxxer.hikari.HikariDataSource;
 
 @Configuration
 public class DataSourceConfig {
 
+    @Autowired
+    private TenantProperties tenantProperties;
+
     @Bean
     public DataSource dataSource() {
         MultiTenantDataSource multiTenantDataSource = new MultiTenantDataSource();
 
-        // Hardcoded tenants for simplicity (tenant1, tenant2, tenant3, tenant4, test)
         Map<Object, Object> dataSourceMap = new ConcurrentHashMap<>();
-        dataSourceMap.put("tenant1", createDataSource("tenant1"));
-        dataSourceMap.put("tenant2", createDataSource("tenant2"));
-        dataSourceMap.put("tenant3", createDataSource("tenant3"));
-        dataSourceMap.put("tenant4", createDataSource("tenant4"));
-        dataSourceMap.put("test", createDataSource("test"));
+        tenantProperties.getSchemas().forEach(schema -> dataSourceMap.put(schema, createDataSource(schema)));
 
         multiTenantDataSource.setTargetDataSources(dataSourceMap);
-        multiTenantDataSource.setDefaultTargetDataSource(createDataSource("public")); // Default schema
+        multiTenantDataSource.setDefaultTargetDataSource(createDataSource(tenantProperties.getPublicSchema())); // Default schema
         multiTenantDataSource.afterPropertiesSet(); // Initialize the DataSource
         return multiTenantDataSource;
     }
 
     private DataSource createDataSource(String schema) {
 
-        if (!List.of("public", "tenant1", "tenant2", "tenant3", "tenant4", "test").contains(schema)) {
+        if (!tenantProperties.isValidSchema(schema)) {
             throw new RuntimeException("Invalid schema: " + schema);
         }
 

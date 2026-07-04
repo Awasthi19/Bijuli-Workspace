@@ -50,7 +50,8 @@ public class ChargeCreationService {
 
     @Transactional
     public void createMeterReadingCharge(MeterReadingChargeDTO dto) {
-        Customer customer = customerRepository.findById(dto.getCustomerId())
+        // Pessimistic lock serializes concurrent requests for the same customer
+        Customer customer = customerRepository.findByIdForUpdate(dto.getCustomerId())
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + dto.getCustomerId()));
 
         // Get the most recent uncancelled meter reading charge for this customer
@@ -77,6 +78,10 @@ public class ChargeCreationService {
         LocalDateTime verifiedDate = vdate.atStartOfDay();
 
         int consumption_units = currentReading - previousReading;
+
+        if (consumption_units == 0) {
+            throw new IllegalArgumentException("No consumption: current reading equals previous reading for customer ID: " + dto.getCustomerId());
+        }
 
         BigDecimal consumptionUnitsInBigDecimal = BigDecimal.valueOf(consumption_units);
 
@@ -123,7 +128,7 @@ public class ChargeCreationService {
 
         for (MeterReadingChargeDTO dto : dtoList) {
             try {
-                Customer customer = customerRepository.findById(dto.getCustomerId())
+                Customer customer = customerRepository.findByIdForUpdate(dto.getCustomerId())
                         .orElseThrow(() -> new RuntimeException(
                                 "Customer not found with ID: " + dto.getCustomerId()));
 
@@ -140,10 +145,12 @@ public class ChargeCreationService {
                 int previousReading = lastCharge.getReading();
                 int currentReading = dto.getReading();
 
-                if (currentReading < previousReading) {
+                if (currentReading <= previousReading) {
                     errorMessages.append("Invalid reading for customer ID: ")
                             .append(dto.getCustomerId())
-                            .append(" (current < previous)\n");
+                            .append(currentReading == previousReading
+                                    ? " (no consumption: reading unchanged)\n"
+                                    : " (current < previous)\n");
                     failureCount++;
                     continue;
                 }
@@ -213,7 +220,7 @@ public class ChargeCreationService {
 
         for (MeterReadingChargeDTO dto : dtoList) {
             try {
-                Customer customer = customerRepository.findById(dto.getCustomerId())
+                Customer customer = customerRepository.findByIdForUpdate(dto.getCustomerId())
                         .orElseThrow(() -> new RuntimeException(
                                 "Customer not found with ID: " + dto.getCustomerId()));
 
@@ -229,9 +236,11 @@ public class ChargeCreationService {
                 int previousReading = lastCharge.getReading();
                 int currentReading = dto.getReading();
 
-                if (currentReading < previousReading) {
+                if (currentReading <= previousReading) {
                     results.add(new MeterReadingBatchItemResult(dto.getCustomerId(), false,
-                            "Invalid reading: current (" + currentReading + ") < previous (" + previousReading + ")"));
+                            currentReading == previousReading
+                                    ? "No consumption: reading unchanged (" + currentReading + ")"
+                                    : "Invalid reading: current (" + currentReading + ") < previous (" + previousReading + ")"));
                     continue;
                 }
 
@@ -334,15 +343,31 @@ public class ChargeCreationService {
         customer.setMeterInitialReading(BigDecimal.valueOf(meterInfoDTO.getNewMeterInitialReading()));
         customerRepository.save(customer);
 
-        MeterReadingChargeDTO meterReadingChargeDTO = new MeterReadingChargeDTO();
-        meterReadingChargeDTO.setCustomerId(customer.getId());
-        meterReadingChargeDTO.setReading(meterInfoDTO.getPreviousMeterCurrentReading());
-        createMeterReadingCharge(meterReadingChargeDTO);
-
         MeterReadingCharge lastCharge = meterReadingChargeRepository
                 .findTopByCustomerAndCancelledFalseOrderByIdDesc(customer);
-        int prevYear = lastCharge.getYear();
-        int prevMonth = lastCharge.getMonth();
+
+        int consumptionUnits = meterInfoDTO.getPreviousMeterCurrentReading()
+                - (lastCharge != null ? lastCharge.getReading() : 0);
+
+        if (consumptionUnits > 0) {
+            MeterReadingChargeDTO meterReadingChargeDTO = new MeterReadingChargeDTO();
+            meterReadingChargeDTO.setCustomerId(customer.getId());
+            meterReadingChargeDTO.setReading(meterInfoDTO.getPreviousMeterCurrentReading());
+            createMeterReadingCharge(meterReadingChargeDTO);
+
+            lastCharge = meterReadingChargeRepository
+                    .findTopByCustomerAndCancelledFalseOrderByIdDesc(customer);
+        }
+
+        int prevYear, prevMonth;
+        if (lastCharge != null) {
+            prevYear = lastCharge.getYear();
+            prevMonth = lastCharge.getMonth();
+        } else {
+            BSDate bsDate = BSDateConverter.getCurrentBSDate();
+            prevYear = bsDate.getBsYear();
+            prevMonth = bsDate.getBsMonth();
+        }
 
         MeterReadingCharge initialCharge = new MeterReadingCharge();
         initialCharge.setCustomer(customer);

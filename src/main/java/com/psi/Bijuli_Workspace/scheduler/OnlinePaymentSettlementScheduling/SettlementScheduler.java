@@ -38,6 +38,11 @@ public class SettlementScheduler {
         runForTenant("tenant4");
     }
 
+    @Scheduled(cron = "0 55 23 * * *")
+    public void runForTenant5() {
+        runForTenant("tenant5");
+    }
+
     private void runForTenant(String tenant) {
         logger.info("SettlementScheduler started for tenant {}", tenant);
         try {

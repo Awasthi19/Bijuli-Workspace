@@ -3,7 +3,7 @@
 # RUN
 
 ```bash
-mav spring-boot:run
+mvn spring-boot:run
 ```
 
 # BUILD

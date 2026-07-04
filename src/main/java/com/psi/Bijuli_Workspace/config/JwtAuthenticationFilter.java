@@ -1,7 +1,6 @@
 package com.psi.Bijuli_Workspace.config;
 
 import java.io.IOException;
-import java.util.Arrays;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,6 +23,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    private TenantProperties tenantProperties;
 
     @Override
     protected void doFilterInternal(
@@ -68,6 +70,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean isValidTenant(String tenant) {
-        return Arrays.asList("tenant1", "tenant2", "tenant3","tenant4", "test").contains(tenant);
+        return tenantProperties.isValidTenant(tenant);
     }
 }

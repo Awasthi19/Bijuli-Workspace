@@ -39,6 +39,8 @@ public class Branch {
 
     private String phoneNumber;
 
+    private Boolean hasOfficeReceiptCopy;
+
     // Getters and Setters
     public Long getId() {
         return id;
@@ -126,5 +128,13 @@ public class Branch {
 
     public void setPhoneNumber(String phoneNumber) {
         this.phoneNumber = phoneNumber;
+    }
+
+    public Boolean getHasOfficeReceiptCopy() {
+        return hasOfficeReceiptCopy;
+    }
+
+    public void setHasOfficeReceiptCopy(Boolean hasOfficeReceiptCopy) {
+        this.hasOfficeReceiptCopy = hasOfficeReceiptCopy;
     }
 }

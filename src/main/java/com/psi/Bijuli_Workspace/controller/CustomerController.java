@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.psi.Bijuli_Workspace.dto.CustomerFullDetailDTO;
 import com.psi.Bijuli_Workspace.dto.CustomerRequest;
 import com.psi.Bijuli_Workspace.dto.MessageResponse;
 import com.psi.Bijuli_Workspace.dto.MeterInfo;
@@ -71,12 +72,26 @@ public class CustomerController {
     }
 
     @GetMapping("/customers")
-    public ResponseEntity<Page<SearchResponseCustomerDetailDTO>> getAllCustomers(
+    public ResponseEntity<Page<CustomerFullDetailDTO>> getAllCustomers(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) String gender,
+            @RequestParam(required = false) Long customerTypeId,
+            @RequestParam(required = false) Long ampereRatingId,
+            @RequestParam(required = false) Long transformerId,
+            @RequestParam(required = false) String cno,
+            @RequestParam(required = false) String mobile,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String cnoList,
+            @RequestParam(required = false) String cnameList,
+            @RequestParam(required = false) String cnoFrom,
+            @RequestParam(required = false) String cnoTo) {
 
         Pageable pageable = PageRequest.of(page, size);
-        Page<SearchResponseCustomerDetailDTO> customers = customerService.getAllCustomers(pageable);
+        Page<CustomerFullDetailDTO> customers = customerService.getCustomersWithFullDetails(
+                active, gender, customerTypeId, ampereRatingId, transformerId, cno, mobile, sort,
+                cnoList, cnameList, cnoFrom, cnoTo, pageable);
 
         return ResponseEntity.ok(customers);
     }

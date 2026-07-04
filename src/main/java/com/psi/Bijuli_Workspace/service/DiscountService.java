@@ -1,14 +1,17 @@
 package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.psi.Bijuli_Workspace.dto.DiscountResponseDTO;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
 import com.psi.Bijuli_Workspace.model.Customer;
@@ -195,9 +198,37 @@ public class DiscountService {
         }
     }
 
-    /**
-     * Create penalty charge using SAME pattern as PaymentService
-     */
+    public List<DiscountResponseDTO> getDiscountsByCustomer(Long customerId) {
+        return discountRepository
+                .findByLedgerEntry_Customer_IdOrderByDateDesc(customerId)
+                .stream()
+                .map(this::toDTO)
+                .collect(Collectors.toList());
+    }
+
+    public List<DiscountResponseDTO> getDiscountsByDateRange(LocalDate startDate, LocalDate endDate) {
+        return discountRepository
+                .findByDateBetween(startDate, endDate)
+                .stream()
+                .map(this::toDTO)
+                .collect(Collectors.toList());
+    }
+
+    private DiscountResponseDTO toDTO(Discount d) {
+        LedgerEntry le = d.getLedgerEntry();
+        Customer c = le.getCustomer();
+        return new DiscountResponseDTO(
+                d.getId(),
+                c.getId(),
+                c.getCustomersNameEnglish(),
+                c.getCustomerNo(),
+                d.getAmount(),
+                d.getReason(),
+                d.getDate(),
+                le.getEntryBy(),
+                le.getBalance());
+    }
+
     private PenaltyCharge createPenaltyCharge(
             Long customerId,
             BigDecimal penalty,

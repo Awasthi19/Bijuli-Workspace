@@ -23,11 +23,7 @@ public interface DiscountRepository extends JpaRepository<Discount, Long> {
     BigDecimal sumAmountByDateBetween(@Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
 
-    /**
-     * Find discount by ledger entry ID
-     * 
-     * @param ledgerEntryId ID of the ledger entry
-     * @return Discount associated with the ledger entry
-     */
     Discount findByLedgerEntryId(Long ledgerEntryId);
+
+    List<Discount> findByLedgerEntry_Customer_IdOrderByDateDesc(Long customerId);
 }

@@ -4,7 +4,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -14,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.psi.Bijuli_Workspace.config.TenantProperties;
 import com.psi.Bijuli_Workspace.dto.BranchOfficialResponse;
 import com.psi.Bijuli_Workspace.model.BranchOfficial;
 import com.psi.Bijuli_Workspace.repository.BranchOfficialRepository;
@@ -25,7 +25,8 @@ public class BranchOfficialService {
     @Autowired
     private BranchOfficialRepository branchOfficialRepository;
 
-    private final List<String> tenantIds = Arrays.asList("tenant1", "tenant2", "tenant3", "tenant4", "test");
+    @Autowired
+    private TenantProperties tenantProperties;
 
     @Transactional(readOnly = true)
     public List<BranchOfficialResponse> getAllBranchOfficials() {
@@ -41,7 +42,7 @@ public class BranchOfficialService {
 
     @Transactional(readOnly = true)
     public List<BranchOfficialResponse> getBranchOfficialsByTenant(String tenantId) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
@@ -53,7 +54,7 @@ public class BranchOfficialService {
 
     @Transactional(readOnly = true)
     public BranchOfficialResponse getBranchOfficialById(String tenantId, Long id) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
@@ -67,7 +68,7 @@ public class BranchOfficialService {
     @Transactional
     public BranchOfficialResponse createBranchOfficial(String tenantId, BranchOfficial branchOfficial,
             MultipartFile photoFile) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
@@ -92,7 +93,7 @@ public class BranchOfficialService {
     @Transactional
     public BranchOfficialResponse updateBranchOfficial(String tenantId, Long id, BranchOfficial officialDetails,
             MultipartFile photoFile) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 
@@ -131,7 +132,7 @@ public class BranchOfficialService {
 
     @Transactional
     public void deleteBranchOfficial(String tenantId, Long id) throws Exception {
-        if (!tenantIds.contains(tenantId)) {
+        if (!tenantProperties.isValidTenant(tenantId)) {
             throw new Exception("Invalid tenant ID");
         }
 

@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,6 +16,8 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psi.Bijuli_Workspace.dto.LoginRequest;
 import com.psi.Bijuli_Workspace.dto.LoginResponse;
+import com.psi.Bijuli_Workspace.dto.UserProfileResponse;
+import com.psi.Bijuli_Workspace.dto.UserProfileUpdateRequest;
 import com.psi.Bijuli_Workspace.model.User;
 import com.psi.Bijuli_Workspace.service.TenantLoginService;
 import com.psi.Bijuli_Workspace.service.UserService;
@@ -66,11 +69,46 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<?> getCurrentUser() {
+        String username = getAuthenticatedUsername();
+        try {
+            UserProfileResponse response = userService.getUserProfile(username);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    @PutMapping("/me")
+    public ResponseEntity<?> updateCurrentUser(@RequestBody UserProfileUpdateRequest request) {
+        String username = getAuthenticatedUsername();
+        try {
+            UserProfileResponse response = userService.updateUserProfile(username, request);
+            ActivityLogger.log("", null, username, "Updated User Profile");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    @PutMapping(value = "/me/photo", consumes = "multipart/form-data")
+    public ResponseEntity<?> updateCurrentUserPhoto(
+            @RequestPart("photo") MultipartFile photoFile) {
+        String username = getAuthenticatedUsername();
+        try {
+            UserProfileResponse response = userService.updateUserPhoto(username, photoFile);
+            ActivityLogger.log("", null, username, "Updated User Photo");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     @PutMapping("/change-password")
     public ResponseEntity<?> changePassword(
             @RequestBody PasswordChangeRequest request) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String userId = authentication.getName(); // Get the logged-in user's ID
+        String userId = getAuthenticatedUsername();
         try {
             userService.changePassword(userId, request.getOldPassword(), request.getNewPassword());
             ActivityLogger.log(
@@ -82,6 +120,11 @@ public class UserController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
+    }
+
+    private String getAuthenticatedUsername() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication.getName();
     }
 
     // DTO for password change request
