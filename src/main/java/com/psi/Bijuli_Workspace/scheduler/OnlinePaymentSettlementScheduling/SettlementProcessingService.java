@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.psi.Bijuli_Workspace.config.FonepayConfigurationProperties;
 import com.psi.Bijuli_Workspace.config.NepalPayConfigurationProperties;
 import com.psi.Bijuli_Workspace.config.RestClientConfig;
 import com.psi.Bijuli_Workspace.model.CustomerQR;
@@ -27,18 +28,21 @@ public class SettlementProcessingService {
     private final PaymentService paymentService;
     private final RestClientConfig restClientConfig;
     private final NepalPayConfigurationProperties nepalPayConfig;
+    private final FonepayConfigurationProperties fonepayConfig;
 
     public SettlementProcessingService(
             CustomerQRRepository customerQRRepository,
             FonepayService fonepayService,
             PaymentService paymentService,
             RestClientConfig restClientConfig,
-            NepalPayConfigurationProperties nepalPayConfig) {
+            NepalPayConfigurationProperties nepalPayConfig,
+            FonepayConfigurationProperties fonepayConfig) {
         this.customerQRRepository = customerQRRepository;
         this.fonepayService = fonepayService;
         this.paymentService = paymentService;
         this.restClientConfig = restClientConfig;
         this.nepalPayConfig = nepalPayConfig;
+        this.fonepayConfig = fonepayConfig;
     }
 
     @Transactional
@@ -83,9 +87,20 @@ public class SettlementProcessingService {
 
     private void checkPaymentStatus(CustomerQR qr, String tenant) {
         switch (qr.getPaymentMethod()) {
-            case FONEPAY ->
+            case FONEPAY -> {
+                if (!hasFonepayConfig(tenant)) {
+                    logger.info("Tenant {}: Skipping Fonepay QR {} because no config exists",
+                            tenant, qr.getValidationTraceId());
+                    return;
+                }
                 fonepayService.checkQrPaymentStatus(qr.getValidationTraceId(), tenant);
-            case NEPALPAY ->
+            }
+            case NEPALPAY -> {
+                if (!hasNepalPayConfig(tenant)) {
+                    logger.info("Tenant {}: Skipping NepalPay QR {} because no config exists",
+                            tenant, qr.getValidationTraceId());
+                    return;
+                }
                 NepalPayReportUtil.getSingleTransactionReport(
                         qr.getValidationTraceId(),
                         tenant,
@@ -93,9 +108,18 @@ public class SettlementProcessingService {
                         nepalPayConfig,
                         customerQRRepository,
                         paymentService);
+            }
             default ->
-                logger.warn("Tenant {}: Skipping QR {} — no settlement handler for payment method: {}",
+                logger.warn("Tenant {}: Skipping QR {} - no settlement handler for payment method: {}",
                         tenant, qr.getValidationTraceId(), qr.getPaymentMethod());
         }
+    }
+
+    private boolean hasNepalPayConfig(String tenant) {
+        return nepalPayConfig.getTenants() != null && nepalPayConfig.getTenants().containsKey(tenant);
+    }
+
+    private boolean hasFonepayConfig(String tenant) {
+        return fonepayConfig.getTenants() != null && fonepayConfig.getTenants().containsKey(tenant);
     }
 }

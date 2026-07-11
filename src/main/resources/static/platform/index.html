@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Dashboard</title>
+    <link rel="stylesheet" href="/platform/styles.css">
+</head>
+<body data-page="dashboard">
+    <div class="background-orb orb-one"></div>
+    <div class="background-orb orb-two"></div>
+
+    <main class="shell">
+        <section class="hero">
+            <div>
+                <p class="eyebrow">Bijuli Platform</p>
+                <h1>Super Admin Control Panel</h1>
+                <p class="lede">
+                    Manage tenant registry and inspect online payment availability from the browser.
+                </p>
+            </div>
+            <div class="hero-actions">
+                <div class="identity-card">
+                    <span class="identity-label">Signed in as</span>
+                    <strong id="currentUser">Platform Admin</strong>
+                </div>
+                <div class="toolbar">
+                    <button id="refreshButton" class="button accent" type="button">Refresh Registry</button>
+                    <button id="logoutButton" class="button ghost" type="button">Logout</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="status-strip">
+            <div class="status-box">
+                <span class="status-title">Registry Status</span>
+                <strong id="registryCount">0 tenants</strong>
+            </div>
+            <div class="status-box">
+                <span class="status-title">Online Payment</span>
+                <strong id="onlinePaymentCount">0 enabled</strong>
+            </div>
+            <div class="status-box status-box-wide">
+                <span class="status-title">Message</span>
+                <strong id="globalMessage">Ready.</strong>
+            </div>
+        </section>
+
+        <section class="grid">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Create Tenant</h2>
+                    <p>Add a tenant to the platform schema and refresh the runtime registry cache.</p>
+                </div>
+
+                <form id="createTenantForm" class="stack-form">
+                    <label>
+                        <span>Identifier</span>
+                        <input name="identifier" placeholder="tenant6" required>
+                    </label>
+                    <label>
+                        <span>Name</span>
+                        <input name="name" placeholder="Tenant 6" required>
+                    </label>
+                    <label class="toggle-row">
+                        <input type="checkbox" name="onlinePaymentEnabled">
+                        <span>Online payment enabled</span>
+                    </label>
+                    <label class="toggle-row">
+                        <input type="checkbox" name="active" checked>
+                        <span>Active</span>
+                    </label>
+                    <button class="button accent" type="submit">Create Tenant</button>
+                </form>
+            </article>
+        </section>
+
+        <section class="grid two-up">
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>All Tenants</h2>
+                    <p>Edit name, online payment flag, or active status directly from the browser.</p>
+                </div>
+                <div id="tenantList" class="tenant-list"></div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-header">
+                    <h2>Online Payment Enabled</h2>
+                    <p>This is the same public-facing list exposed by the backend.</p>
+                </div>
+                <div id="onlinePaymentList" class="mini-list"></div>
+            </article>
+        </section>
+    </main>
+
+    <script src="/platform/app.js"></script>
+</body>
+</html>

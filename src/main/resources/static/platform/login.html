@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Login</title>
+    <link rel="stylesheet" href="/platform/styles.css">
+</head>
+<body data-page="login">
+    <div class="background-orb orb-one"></div>
+    <div class="background-orb orb-two"></div>
+
+    <main class="login-shell">
+        <section class="login-card">
+            <p class="eyebrow">Bijuli Platform</p>
+            <h1>Super Admin Login</h1>
+            <p class="lede">
+                Sign in from the browser and go straight to the platform dashboard without Postman.
+            </p>
+
+            <form id="platformLoginForm" class="stack-form">
+                <label>
+                    <span>Username</span>
+                    <input name="username" placeholder="superadmin" required>
+                </label>
+                <label>
+                    <span>Password</span>
+                    <input name="password" type="password" placeholder="Enter password" required>
+                </label>
+                <button class="button accent" type="submit">Login</button>
+            </form>
+
+            <p id="loginMessage" class="inline-message">Use your platform super-admin credentials.</p>
+        </section>
+    </main>
+
+    <script src="/platform/app.js"></script>
+</body>
+</html>

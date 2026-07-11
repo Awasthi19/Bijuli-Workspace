@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,11 +48,10 @@ import com.psi.Bijuli_Workspace.repository.ReceiptNumberRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
+import com.psi.Bijuli_Workspace.utils.FonepayCallbackUtil;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 import com.psi.Bijuli_Workspace.utils.NepalPayReportUtil;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
-
-import com.psi.Bijuli_Workspace.utils.FonepayCallbackUtil;
 
 @Service
 public class PaymentService {
@@ -429,98 +427,142 @@ public class PaymentService {
     public PaymentDetailsForOnlinePayment getPaymentDetailsForOnlinePayment(Long searchId, String tenant)
             throws JsonProcessingException {
 
-        Optional<Customer> customerOpt = customerRepository.findByCustomerNoNumeric(searchId);
+        try {
+            Optional<Customer> customerOpt = customerRepository.findByCustomerNoNumeric(searchId);
+            Customer customer = customerOpt
+                    .orElseThrow(() -> new RuntimeException("Customer not found with customer number: " + searchId));
 
-        Customer customer = customerOpt
-                .orElseThrow(() -> new RuntimeException("Customer not found with customer number: " + searchId));
-
-        Long customerId = customer.getId();
-
-        List<CustomerQR> listofcustomerqr = customerQRRepository
-                .findByCustomerIdAndStatus(customerId, CustomerQR.QRStatus.UNPAID);
-
-        if (!listofcustomerqr.isEmpty()) {
-            RestClient client = restClientConfig.restClientForTenant(tenant);
-
-            for (CustomerQR customerQR : listofcustomerqr) {
-                switch (customerQR.getPaymentMethod()) {
-                    case NEPALPAY -> {
-                        NepalPayReportUtil.getSingleTransactionReport(
-                                customerQR.getValidationTraceId(),
-                                tenant, client, nepalPayConfig,
-                                customerQRRepository, this);
-                    }
-                    case FONEPAY -> {
-                        FonepayCallbackUtil.checkQrPaymentStatus(
-                                customerQR.getValidationTraceId(),
-                                tenant, fonepayRestClientConfig, fonepayConfig,
-                                customerQRRepository, this);
-                    }
-                    default -> {
-                        System.out.println(
-                                "Skipping QR with unsupported payment method: " + customerQR.getPaymentMethod());
+            Long customerId = customer.getId();
+            List<CustomerQR> listofcustomerqr = customerQRRepository
+                    .findByCustomerIdAndStatus(customerId, CustomerQR.QRStatus.UNPAID);
+            if (!listofcustomerqr.isEmpty()) {
+                for (CustomerQR customerQR : listofcustomerqr) {
+                    try {
+                        switch (customerQR.getPaymentMethod()) {
+                            case NEPALPAY -> {
+                                if (!hasNepalPayConfig(tenant)) {
+                                    continue;
+                                }
+                                RestClient client = restClientConfig.restClientForTenant(tenant);
+                                
+                                NepalPayReportUtil.getSingleTransactionReport(
+                                        customerQR.getValidationTraceId(),
+                                        tenant, client, nepalPayConfig,
+                                        customerQRRepository, this);
+                            
+                            }
+                            case FONEPAY -> {
+                                if (!hasFonepayConfig(tenant)) {
+                                    
+                                    continue;
+                                }
+                                FonepayCallbackUtil.checkQrPaymentStatus(
+                                        customerQR.getValidationTraceId(),
+                                        tenant, fonepayRestClientConfig, fonepayConfig,
+                                        customerQRRepository, this);
+                                
+                            }
+                        }
+                    } catch (Exception e) {
+                        System.out.println("[topay-online] QR status check failed; continuing. qrId="
+                                + customerQR.getId()
+                                + ", method=" + customerQR.getPaymentMethod()
+                                + ", message=" + e.getMessage());
                     }
                 }
             }
-        }
 
-        // Get unpaid charges
-        List<Charge> unpaidCharges = chargeRepository
-                .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
+            // Get unpaid charges
+            List<Charge> unpaidCharges = chargeRepository
+                    .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
+            System.out.println("[topay-online] unpaid charge count=" + unpaidCharges.size());
 
-        List<PaymentDetailsForOnlinePayment.ChargeDetail> chargeDetails = new ArrayList<>();
-        BigDecimal totalAmount = BigDecimal.ZERO;
+            List<PaymentDetailsForOnlinePayment.ChargeDetail> chargeDetails = new ArrayList<>();
+            BigDecimal totalAmount = BigDecimal.ZERO;
 
-        // Process unpaid charges (matching payment logic)
-        for (Charge charge : unpaidCharges) {
+            // Process unpaid charges (matching payment logic)
+            for (Charge charge : unpaidCharges) {
 
-            BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
-            BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
+                BigDecimal totalPaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+                BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
+                System.out.println("[topay-online] chargeId=" + charge.getId()
+                        + ", type=" + charge.getClass().getSimpleName()
+                        + ", amount=" + charge.getAmount()
+                        + ", totalPaid=" + totalPaid
+                        + ", unpaidAmount=" + unpaidAmount
+                        + ", penaltyApplicable=" + charge.isPenaltyApplicable());
 
-            if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
-                continue;
+                if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0) {
+                    System.out.println("[topay-online] skipping fully paid/non-positive chargeId=" + charge.getId());
+                    continue;
+                }
 
-            // Build charge description
-            String description = buildChargeDescription(charge);
-            BigDecimal chargeAmount = unpaidAmount;
+                // Build charge description
+                String description = buildChargeDescription(charge);
+                BigDecimal chargeAmount = unpaidAmount;
 
-            // Add main charge detail
-            PaymentDetailsForOnlinePayment.ChargeDetail detail = new PaymentDetailsForOnlinePayment.ChargeDetail();
-            detail.setId(String.valueOf(charge.getId()));
-            detail.setDescription(description);
-            detail.setAmount(chargeAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
-            chargeDetails.add(detail);
+                // Add main charge detail
+                PaymentDetailsForOnlinePayment.ChargeDetail detail = new PaymentDetailsForOnlinePayment.ChargeDetail();
+                detail.setId(String.valueOf(charge.getId()));
+                detail.setDescription(description);
+                detail.setAmount(chargeAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
+                chargeDetails.add(detail);
 
-            totalAmount = totalAmount.add(chargeAmount);
+                totalAmount = totalAmount.add(chargeAmount);
+                System.out.println("[topay-online] added charge detail id=" + detail.getId()
+                        + ", amount=" + detail.getAmount()
+                        + ", runningTotal=" + totalAmount);
 
-            // Calculate and add dynamic penalty if applicable
-            if (charge.isPenaltyApplicable()) {
-                BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
+                // Calculate and add dynamic penalty if applicable
+                if (charge.isPenaltyApplicable()) {
+                    BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
+                    System.out.println("[topay-online] calculated penalty for chargeId=" + charge.getId()
+                            + ", penalty=" + penalty);
 
-                if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-                    String penaltyDescription = buildPenaltyDescription(charge);
+                    if (penalty.compareTo(BigDecimal.ZERO) > 0) {
+                        String penaltyDescription = buildPenaltyDescription(charge);
 
-                    PaymentDetailsForOnlinePayment.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePayment.ChargeDetail();
-                    penaltyDetail.setId("penalty_" + charge.getId());
-                    penaltyDetail.setDescription(penaltyDescription);
-                    penaltyDetail.setAmount(penalty.setScale(2, RoundingMode.HALF_UP).doubleValue());
-                    chargeDetails.add(penaltyDetail);
+                        PaymentDetailsForOnlinePayment.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePayment.ChargeDetail();
+                        penaltyDetail.setId("penalty_" + charge.getId());
+                        penaltyDetail.setDescription(penaltyDescription);
+                        penaltyDetail.setAmount(penalty.setScale(2, RoundingMode.HALF_UP).doubleValue());
+                        chargeDetails.add(penaltyDetail);
 
-                    totalAmount = totalAmount.add(penalty);
+                        totalAmount = totalAmount.add(penalty);
+                        System.out.println("[topay-online] added penalty detail id=" + penaltyDetail.getId()
+                                + ", amount=" + penaltyDetail.getAmount()
+                                + ", runningTotal=" + totalAmount);
+                    }
                 }
             }
+
+            // Build final response
+            PaymentDetailsForOnlinePayment result = new PaymentDetailsForOnlinePayment();
+            result.setCustomerName(customer.getCustomersNameEnglish());
+            result.setAddress(customer.getAddressEnglish());
+            result.setMeterSerialNumber(customer.getMeterSerial());
+            result.setCustomerType(customer.getCustomerType().getCustomerTypeName());
+            result.setBillAmount(totalAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
+            result.setCharges(chargeDetails);
+            System.out.println("[topay-online] SUCCESS billAmount=" + result.getBillAmount()
+                    + ", chargeDetailCount=" + chargeDetails.size());
+
+            return result;
+        } catch (Exception e) {
+            System.out.println("[topay-online] ERROR searchId=" + searchId
+                    + ", tenant=" + tenant
+                    + ", message=" + e.getMessage());
+            e.printStackTrace(System.out);
+            throw e;
         }
+    }
 
-        // Build final response
-        PaymentDetailsForOnlinePayment result = new PaymentDetailsForOnlinePayment();
-        result.setCustomerName(customer.getCustomersNameEnglish());
-        result.setAddress(customer.getAddressEnglish());
-        result.setMeterSerialNumber(customer.getMeterSerial());
-        result.setCustomerType(customer.getCustomerType().getCustomerTypeName());
-        result.setBillAmount(totalAmount.setScale(2, RoundingMode.HALF_UP).doubleValue());
-        result.setCharges(chargeDetails);
+    private boolean hasNepalPayConfig(String tenant) {
+        return nepalPayConfig.getTenants() != null && nepalPayConfig.getTenants().containsKey(tenant);
+    }
 
-        return result;
+    private boolean hasFonepayConfig(String tenant) {
+        return fonepayConfig.getTenants() != null && fonepayConfig.getTenants().containsKey(tenant);
     }
 
     /**

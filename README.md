@@ -36,3 +36,22 @@ pass 1234
 > run `mvn clean install`
 > add HomeController.java to D:\Bijuli-Workspace\src\main\java\com\psi\Bijuli_Workspace\
 > `mvn spring-boot:run` to run server
+
+
+# create super admin users
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+INSERT INTO platform.super_admins (username, password, display_name, active)
+VALUES (
+  'superadmin',
+  crypt('YourStrongPasswordHere', gen_salt('bf', 10)),
+  'Platform Super Admin',
+  true
+);
+
+# update password
+
+UPDATE platform.super_admins
+SET password = crypt('NewStrongPasswordHere', gen_salt('bf', 10))
+WHERE username = 'superadmin';

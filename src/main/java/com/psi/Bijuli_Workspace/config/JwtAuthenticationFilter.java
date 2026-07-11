@@ -1,9 +1,11 @@
 package com.psi.Bijuli_Workspace.config;
 
 import java.io.IOException;
+import java.util.Collections;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -42,6 +44,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (jwtUtil.validateToken(token)) {
                 String username = jwtUtil.extractUsername(token);
                 String tenant = jwtUtil.extractBranchId(token);
+                String scope = jwtUtil.extractScope(token);
 
                 if (tenant != null) {
                     if (!isValidTenant(tenant)) {
@@ -53,7 +56,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (username != null &&
                         SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                    User userDetails = new User(username, "", java.util.Collections.emptyList());
+                    User userDetails = new User(
+                            username,
+                            "",
+                            "PLATFORM_ADMIN".equals(scope)
+                                    ? Collections.singletonList(new SimpleGrantedAuthority("ROLE_PLATFORM_ADMIN"))
+                                    : Collections.emptyList());
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                             userDetails, null, userDetails.getAuthorities());

@@ -36,7 +36,7 @@ public class ActivityLogger {
     public static void log(String userId, Long customerNo, String action,  String value) {
         ActivityLog log = new ActivityLog();
         
-        log.setUserId(userId);
+        log.setUsername(userId);
         log.setCustomerNo(customerNo);
         log.setAction(action);
         log.setValue(value);

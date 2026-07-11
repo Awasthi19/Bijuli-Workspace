@@ -16,9 +16,25 @@ public class JwtUtil {
 
     // Generate JWT token with userId and username
     public String generateToken(Long userId, String username, String branchId) {
+        return generateTenantToken(userId, username, branchId);
+    }
+
+    public String generateTenantToken(Long userId, String username, String branchId) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("branchId", branchId); // Add branchId to claims
+        claims.put("scope", "TENANT_USER");
+        return buildToken(username, claims);
+    }
+
+    public String generatePlatformAdminToken(Long userId, String username) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("userId", userId);
+        claims.put("scope", "PLATFORM_ADMIN");
+        return buildToken(username, claims);
+    }
+
+    private String buildToken(String username, Map<String, Object> claims) {
         return Jwts.builder()
                 .setClaims(claims)
                 .setSubject(username)
@@ -38,6 +54,10 @@ public class JwtUtil {
 
     public String extractBranchId(String token) {
         return extractAllClaims(token).get("branchId", String.class);
+    }
+
+    public String extractScope(String token) {
+        return extractAllClaims(token).get("scope", String.class);
     }
 
     // Extract all claims from token

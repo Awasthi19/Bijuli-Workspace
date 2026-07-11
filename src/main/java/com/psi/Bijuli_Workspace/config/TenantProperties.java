@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.config;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -13,8 +14,13 @@ public class TenantProperties {
 
     private List<String> schemas = new ArrayList<>();
     private String publicSchema = "public";
+    private volatile List<String> cachedSchemas = new ArrayList<>();
+    private volatile boolean cacheLoaded;
 
     public List<String> getSchemas() {
+        if (cacheLoaded) {
+            return new ArrayList<>(cachedSchemas);
+        }
         return schemas;
     }
 
@@ -30,8 +36,13 @@ public class TenantProperties {
         this.publicSchema = publicSchema;
     }
 
+    public void updateCachedSchemas(Collection<String> schemas) {
+        this.cachedSchemas = schemas == null ? new ArrayList<>() : new ArrayList<>(schemas);
+        this.cacheLoaded = true;
+    }
+
     public boolean isValidTenant(String tenant) {
-        return schemas.contains(tenant);
+        return getSchemas().contains(tenant);
     }
 
     public boolean isValidSchema(String schema) {
@@ -43,16 +54,16 @@ public class TenantProperties {
         if (publicSchema != null && !publicSchema.isBlank()) {
             allSchemas.add(publicSchema);
         }
-        allSchemas.addAll(schemas);
+        allSchemas.addAll(getSchemas());
         return allSchemas;
     }
 
     public String getUserLookupQuery() {
-        if (schemas.isEmpty()) {
+        if (getSchemas().isEmpty()) {
             return "SELECT username, password, title, photo, branch_id FROM " + publicSchema + ".users WHERE username = :username LIMIT 1";
         }
 
-        return schemas.stream()
+        return getSchemas().stream()
                 .map(schema -> "SELECT username, password, title, photo, branch_id FROM " + schema + ".users WHERE username = :username")
                 .collect(Collectors.joining(" UNION ALL ")) + " LIMIT 1";
     }

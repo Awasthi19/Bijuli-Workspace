@@ -2,8 +2,10 @@ package com.psi.Bijuli_Workspace.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -61,12 +63,15 @@ public class UserController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+        try {
+            LoginResponse response = tenantLoginService.loginAcrossTenants(
+                    request.getUsername(),
+                    request.getPassword());
 
-        LoginResponse response = tenantLoginService.loginAcrossTenants(
-                request.getUsername(),
-                request.getPassword());
-
-        return ResponseEntity.ok(response);
+            return ResponseEntity.ok(response);
+        } catch (UsernameNotFoundException | BadCredentialsException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @GetMapping("/me")

@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.psi.Bijuli_Workspace.config.TenantProperties;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
 
 @Component
@@ -13,34 +14,18 @@ public class SettlementScheduler {
     private static final Logger logger = LoggerFactory.getLogger(SettlementScheduler.class);
 
     private final SettlementProcessingService settlementProcessingService;
+    private final TenantProperties tenantProperties;
 
-    public SettlementScheduler(SettlementProcessingService settlementProcessingService) {
+    public SettlementScheduler(SettlementProcessingService settlementProcessingService, TenantProperties tenantProperties) {
         this.settlementProcessingService = settlementProcessingService;
+        this.tenantProperties = tenantProperties;
     }
 
     @Scheduled(cron = "0 20 23 * * *")
-    public void runForTenant1() {
-        runForTenant("tenant1");
-    }
-
-    @Scheduled(cron = "0 30 23 * * *")
-    public void runForTenant2() {
-        runForTenant("tenant2");
-    }
-
-    @Scheduled(cron = "0 40 23 * * *")
-    public void runForTenant3() {
-        runForTenant("tenant3");
-    }
-
-    @Scheduled(cron = "0 50 23 * * *")
-    public void runForTenant4() {
-        runForTenant("tenant4");
-    }
-
-    @Scheduled(cron = "0 55 23 * * *")
-    public void runForTenant5() {
-        runForTenant("tenant5");
+    public void runForAllTenants() {
+        for (String tenant : tenantProperties.getSchemas()) {
+            runForTenant(tenant);
+        }
     }
 
     private void runForTenant(String tenant) {
