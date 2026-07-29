@@ -54,6 +54,11 @@ public class CancellationService {
         Charge charge = chargeRepository.findById(chargeId)
                 .orElseThrow(() -> new RuntimeException("Charge not found with ID: " + chargeId));
 
+        // A repeated request must not create a second ledger reversal.
+        if (charge.isCancelled()) {
+            throw new IllegalStateException("Charge is already cancelled: " + chargeId);
+        }
+
         // ✅ BUSINESS RULE: Cannot cancel paid charges
         if (charge.isPaid()) {
             throw new IllegalStateException(

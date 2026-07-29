@@ -2,6 +2,7 @@ package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,6 +109,7 @@ public class ReportService {
         MeterReadingDTO dto = new MeterReadingDTO();
 
         // Set basic reading information
+        dto.setChargeId(reading.getId());
         dto.setYear(reading.getYear());
         dto.setMonth(reading.getMonth());
         dto.setCurrentReading(reading.getReading());
@@ -147,6 +149,7 @@ public class ReportService {
             MeterReadingDTO dto = new MeterReadingDTO();
 
             // Basic reading info
+            dto.setChargeId(reading.getId());
             dto.setYear(reading.getYear());
             dto.setMonth(reading.getMonth());
             dto.setCurrentReading(reading.getReading());
@@ -205,6 +208,34 @@ public class ReportService {
 
     public Page<LedgerReportDTO> getLedgerDetails(Long customerId, Pageable pageable) {
         Page<LedgerEntry> ledgerEntries = ledgerEntryRepository.findByCustomerId(customerId, pageable);
+
+        return ledgerEntries.map(this::convertToLedgerReportDTO);
+    }
+
+    public Page<LedgerReportDTO> getLedgerDetails(
+            Long customerId,
+            LocalDate startDate,
+            LocalDate endDate,
+            Pageable pageable) {
+        Page<LedgerEntry> ledgerEntries;
+
+        if (startDate != null && endDate != null) {
+            LocalDateTime start = startDate.atStartOfDay();
+            LocalDateTime end = endDate.atTime(23, 59, 59, 999_999_999);
+            ledgerEntries = ledgerEntryRepository.findByCustomerIdAndDateBetween(customerId, start, end, pageable);
+        } else if (startDate != null) {
+            ledgerEntries = ledgerEntryRepository.findByCustomerIdAndDateGreaterThanEqual(
+                    customerId,
+                    startDate.atStartOfDay(),
+                    pageable);
+        } else if (endDate != null) {
+            ledgerEntries = ledgerEntryRepository.findByCustomerIdAndDateLessThanEqual(
+                    customerId,
+                    endDate.atTime(23, 59, 59, 999_999_999),
+                    pageable);
+        } else {
+            ledgerEntries = ledgerEntryRepository.findByCustomerId(customerId, pageable);
+        }
 
         return ledgerEntries.map(this::convertToLedgerReportDTO);
     }

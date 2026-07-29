@@ -69,6 +69,22 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
 
     Page<LedgerEntry> findByCustomerId(Long customerId, Pageable pageable);
 
+    Page<LedgerEntry> findByCustomerIdAndDateBetween(
+            Long customerId,
+            LocalDateTime startDate,
+            LocalDateTime endDate,
+            Pageable pageable);
+
+    Page<LedgerEntry> findByCustomerIdAndDateGreaterThanEqual(
+            Long customerId,
+            LocalDateTime startDate,
+            Pageable pageable);
+
+    Page<LedgerEntry> findByCustomerIdAndDateLessThanEqual(
+            Long customerId,
+            LocalDateTime endDate,
+            Pageable pageable);
+
     @Query(value = """
             SELECT
                 SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END) AS positive_balance,

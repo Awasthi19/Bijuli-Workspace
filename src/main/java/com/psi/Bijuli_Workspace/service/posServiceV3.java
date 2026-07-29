@@ -21,9 +21,7 @@ import com.psi.Bijuli_Workspace.dto.MeterReadingBatchItemResult;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2CustomerBalanceDTO;
-import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2CustomerDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2CustomerMeterDTO;
-import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2DownloadDataDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2PaymentIntentDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2PaymentResultDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2ReadingPeriodDTO;
@@ -31,7 +29,9 @@ import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2ReadingResultDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2SyncSummaryDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2SyncUploadRequestDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2SyncUploadResponseDTO;
-import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2UnpaidChargeDTO;
+import com.psi.Bijuli_Workspace.dto.posdto.v3.PosV3CustomerDTO;
+import com.psi.Bijuli_Workspace.dto.posdto.v3.PosV3DownloadDataDTO;
+import com.psi.Bijuli_Workspace.dto.posdto.v3.PosV3UnpaidChargeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.AmpereRating;
@@ -53,7 +53,7 @@ import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 
 @Service
-public class posServiceV2 {
+public class posServiceV3 {
 
     @Autowired
     private MeterReadingChargeRepository meterReadingChargeRepository;
@@ -73,10 +73,10 @@ public class posServiceV2 {
     private ChargeService chargeService;
     @Autowired
     private PaymentService paymentService;
-    @Autowired
+    @Autowired  
     private BranchService branchService;
 
-    public PosV2DownloadDataDTO getDownloadSnapshot() throws Exception {
+    public PosV3DownloadDataDTO getDownloadSnapshot() throws Exception {
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
         int newYear = bsDate.getBsYear();
         int newMonth = bsDate.getBsMonth();
@@ -102,7 +102,7 @@ public class posServiceV2 {
         allCustomerIds.addAll(meterReadingCustomerIds);
         allCustomerIds.addAll(positiveBalanceCustomerIds);
 
-        List<PosV2CustomerDTO> customers = new ArrayList<>();
+        List<PosV3CustomerDTO> customers = new ArrayList<>();
 
         if (!allCustomerIds.isEmpty()) {
             List<Long> customerIdList = new ArrayList<>(allCustomerIds);
@@ -162,7 +162,7 @@ public class posServiceV2 {
 
                 boolean requiresMeterReading = meterReadingCustomerIds.contains(customerId);
 
-                PosV2CustomerDTO dto = new PosV2CustomerDTO();
+                PosV3CustomerDTO dto = new PosV3CustomerDTO();
                 dto.setCustomerId(customerId);
                 dto.setCustomerName(customer.getCustomersNameEnglish());
                 dto.setCustomerNo(customer.getCustomerNo());
@@ -186,7 +186,7 @@ public class posServiceV2 {
                 dto.setBalance(balance);
                 dto.setUnpaidCharges(buildUnpaidCharges(
                         unpaidChargesMap.getOrDefault(customerId, new ArrayList<>()),
-                        chargePaidAmountsMap));
+                        chargePaidAmountsMap, newYear, newMonth));
 
                 customers.add(dto);
             }
@@ -196,7 +196,7 @@ public class posServiceV2 {
         readingPeriod.setYear(newYear);
         readingPeriod.setMonth(newMonth);
 
-        PosV2DownloadDataDTO result = new PosV2DownloadDataDTO();
+        PosV3DownloadDataDTO result = new PosV3DownloadDataDTO();
         result.setSyncToken(LocalDateTime.now().toString());
         result.setDate(bsDateString);
         result.setSettings(branchService.getPosSettings());
@@ -313,40 +313,75 @@ public class posServiceV2 {
         }
     }
 
-    private List<PosV2UnpaidChargeDTO> buildUnpaidCharges(List<Charge> unpaidCharges,
-            Map<Long, BigDecimal> chargePaidAmountsMap) {
-        List<PosV2UnpaidChargeDTO> rows = new ArrayList<>();
+    private List<PosV3UnpaidChargeDTO> buildUnpaidCharges(List<Charge> unpaidCharges,
+            Map<Long, BigDecimal> chargePaidAmountsMap, int currentYear, int currentMonth) {
+        List<PosV3UnpaidChargeDTO> rows = new ArrayList<>();
         for (Charge charge : unpaidCharges) {
             BigDecimal paid = chargePaidAmountsMap.getOrDefault(charge.getId(), BigDecimal.ZERO);
             BigDecimal unpaid = charge.getAmount().subtract(paid);
             if (unpaid.compareTo(BigDecimal.ZERO) <= 0) {
                 continue;
             }
-            PosV2UnpaidChargeDTO row = new PosV2UnpaidChargeDTO();
+            PosV3UnpaidChargeDTO row = new PosV3UnpaidChargeDTO();
             row.setChargeId(charge.getId());
+            String chargeType = resolveChargeType(charge);
+            row.setChargeType(chargeType);
             row.setDescription(buildChargeDescription(charge));
             row.setOutstandingAmount(unpaid);
             row.setReferenceDate(resolveReferenceDate(charge));
+            row.setPeriodLabel(isCreatedInCurrentBsMonth(charge, currentYear, currentMonth)
+                    ? "RECENT"
+                    : "NONRECENT");
             rows.add(row);
         }
         return rows;
     }
 
+    private boolean isCreatedInCurrentBsMonth(Charge charge, int currentYear, int currentMonth) {
+        LocalDateTime chargeDate = charge.getCreatedDate();
+        if (chargeDate == null) {
+            return false;
+        }
+
+        try {
+            BSDate chargeBsDate = BSDateConverter.convertToBS(
+                    chargeDate.getYear(), chargeDate.getMonthValue(), chargeDate.getDayOfMonth());
+            return chargeBsDate.getBsYear() == currentYear
+                    && chargeBsDate.getBsMonth() == currentMonth;
+        } catch (IllegalArgumentException e) {
+            // A legacy date outside the converter's supported BS range is not recent.
+            return false;
+        }
+    }
+
+    private String resolveChargeType(Charge charge) {
+        if (charge instanceof MeterReadingCharge) {
+            return "ELECTRICITY";
+        }
+        if (charge instanceof PenaltyCharge) {
+            return "PENALTY";
+        }
+        if (charge instanceof AdministrativeCharge) {
+            return "ADMINISTRATIVE";
+        }
+        return "OTHER";
+    }
+
     private String buildChargeDescription(Charge charge) {
         if (charge instanceof MeterReadingCharge mc) {
-            return "Electricity Charge: " + mc.getMonth() + "/" + mc.getYear()
+            return "महसुल: " + mc.getMonth() + "/" + mc.getYear()
                     + " [" + mc.getConsumptionUnits() + " units]";
         }
         if (charge instanceof AdministrativeCharge ac) {
-            return "Administrative Charge: " + ac.getDescription();
+            return "शुल्क: " + ac.getDescription();
         }
         if (charge instanceof PenaltyCharge pc) {
             Charge source = pc.getSourceCharge();
             if (source instanceof MeterReadingCharge mc) {
-                return "Penalty Charge: Electricity " + mc.getMonth() + "/" + mc.getYear()
+                return "जरिवाना: महसुल " + mc.getMonth() + "/" + mc.getYear()
                         + " [" + mc.getConsumptionUnits() + " units]";
             } else if (source instanceof AdministrativeCharge ac) {
-                return "Penalty Charge: Administrative - " + ac.getDescription();
+                return "जरिवाना: शुल्क - " + ac.getDescription();
             }
             return "Penalty Charge";
         }

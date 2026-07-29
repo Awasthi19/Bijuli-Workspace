@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MeterReadingDTO {
+    private Long chargeId;
     private int year;
     private int month;
     private int previousReading;
@@ -15,6 +16,13 @@ public class MeterReadingDTO {
     private List<String> receiptNumbers = new ArrayList<>();
     private String paid;
     
+    public Long getChargeId() {
+        return chargeId;
+    }
+    public void setChargeId(Long chargeId) {
+        this.chargeId = chargeId;
+    }
+
     public int getYear() {
         return year;
     }

@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -71,8 +72,10 @@ public class ReportController {
     @GetMapping("/ledger")
     public ResponseEntity<Page<LedgerReportDTO>> getLedger(
             @RequestParam Long customerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @PageableDefault(size = 12, sort = { "date", "id" }, direction = Sort.Direction.DESC) Pageable pageable) {
-        Page<LedgerReportDTO> page = reportService.getLedgerDetails(customerId, pageable);
+        Page<LedgerReportDTO> page = reportService.getLedgerDetails(customerId, startDate, endDate, pageable);
         return ResponseEntity.ok(page);
     }
 

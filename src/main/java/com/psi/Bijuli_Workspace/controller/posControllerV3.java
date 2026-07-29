@@ -12,27 +12,26 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2DownloadDataDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2SyncUploadRequestDTO;
 import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2SyncUploadResponseDTO;
+import com.psi.Bijuli_Workspace.dto.posdto.v3.PosV3DownloadDataDTO;
 import com.psi.Bijuli_Workspace.service.BranchService;
-import com.psi.Bijuli_Workspace.service.posServiceV2;
+import com.psi.Bijuli_Workspace.service.posServiceV3;
 import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
 @RestController
-@RequestMapping("/api/pos/v2")
-public class posControllerV2 {
+@RequestMapping("/api/pos/v3")
+public class posControllerV3 {
 
     @Autowired
-    private posServiceV2 posServiceV2;
-
+    private posServiceV3 posServiceV3;
     @Autowired
     private BranchService branchService;
 
     @GetMapping("/download")
     public ResponseEntity<?> download() {
         try {
-            PosV2DownloadDataDTO data = posServiceV2.getDownloadSnapshot();
+            PosV3DownloadDataDTO data = posServiceV3.getDownloadSnapshot();
             return ResponseEntity.ok(data);
         } catch (Exception e) {
             return error(e.getMessage(), HttpStatus.BAD_REQUEST);
@@ -42,8 +41,8 @@ public class posControllerV2 {
     @PostMapping("/upload")
     public ResponseEntity<?> upload(@RequestBody PosV2SyncUploadRequestDTO payload) {
         try {
-            PosV2SyncUploadResponseDTO response = posServiceV2.uploadSync(payload);
-            ActivityLogger.log(payload.getDeviceId(), null, "POS v2 sync upload", payload.getSyncSessionId());
+            PosV2SyncUploadResponseDTO response = posServiceV3.uploadSync(payload);
+            ActivityLogger.log(payload.getDeviceId(), null, "POS v3 sync upload", payload.getSyncSessionId());
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return error(e.getMessage(), HttpStatus.BAD_REQUEST);
