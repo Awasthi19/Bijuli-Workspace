@@ -1,7 +1,6 @@
 package com.psi.Bijuli_Workspace.model;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -21,15 +20,15 @@ public class Customer {
     private String customersNameEnglish;
     private String customersNameNepali;
     private String nibedanDartaNumber;
-    private LocalDate registrationDate;
+    private String registrationDate;
 
     private String gender;
     private String spouseName;
     private String fatherName;
     private String grandFatherName;
-    private LocalDate dob;
+    private String dob;
     private String citizenshipNo;
-    private LocalDate citizenshipIssueDate;
+    private String citizenshipIssueDate;
     private String citizenshipIssueDistrict;
     private String addressEnglish;
     private String addressNepali;
@@ -71,11 +70,11 @@ public class Customer {
         this.customerNo = customerNo;
     }
 
-    public LocalDate getRegistrationDate() {
+    public String getRegistrationDate() {
         return registrationDate;
     }
 
-    public void setRegistrationDate(LocalDate registrationDate) {
+    public void setRegistrationDate(String registrationDate) {
         this.registrationDate = registrationDate;
     }
 
@@ -103,11 +102,11 @@ public class Customer {
         this.citizenshipNo = citizenshipNo;
     }
 
-    public LocalDate getCitizenshipIssueDate() {
+    public String getCitizenshipIssueDate() {
         return citizenshipIssueDate;
     }
 
-    public void setCitizenshipIssueDate(LocalDate citizenshipIssueDate) {
+    public void setCitizenshipIssueDate(String citizenshipIssueDate) {
         this.citizenshipIssueDate = citizenshipIssueDate;
     }
 
@@ -223,11 +222,11 @@ public class Customer {
         this.nibedanDartaNumber = nibedanDartaNumber;
     }
 
-    public LocalDate getDob() {
+    public String getDob() {
         return dob;
     }
 
-    public void setDob(LocalDate dob) {
+    public void setDob(String dob) {
         this.dob = dob;
     }
 

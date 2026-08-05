@@ -1,7 +1,6 @@
 package com.psi.Bijuli_Workspace.dto;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 public class CustomerFullDetailDTO {
 
@@ -10,14 +9,14 @@ public class CustomerFullDetailDTO {
     private String customersNameEnglish;
     private String customersNameNepali;
     private String nibedanDartaNumber;
-    private LocalDate registrationDate;
+    private String registrationDate;
     private String gender;
     private String spouseName;
     private String fatherName;
     private String grandFatherName;
-    private LocalDate dob;
+    private String dob;
     private String citizenshipNo;
-    private LocalDate citizenshipIssueDate;
+    private String citizenshipIssueDate;
     private String citizenshipIssueDistrict;
     private String addressEnglish;
     private String addressNepali;
@@ -94,8 +93,8 @@ public class CustomerFullDetailDTO {
     public String getNibedanDartaNumber() { return nibedanDartaNumber; }
     public void setNibedanDartaNumber(String v) { this.nibedanDartaNumber = v; }
 
-    public LocalDate getRegistrationDate() { return registrationDate; }
-    public void setRegistrationDate(LocalDate v) { this.registrationDate = v; }
+    public String getRegistrationDate() { return registrationDate; }
+    public void setRegistrationDate(String v) { this.registrationDate = v; }
 
     public String getGender() { return gender; }
     public void setGender(String gender) { this.gender = gender; }
@@ -109,14 +108,14 @@ public class CustomerFullDetailDTO {
     public String getGrandFatherName() { return grandFatherName; }
     public void setGrandFatherName(String v) { this.grandFatherName = v; }
 
-    public LocalDate getDob() { return dob; }
-    public void setDob(LocalDate dob) { this.dob = dob; }
+    public String getDob() { return dob; }
+    public void setDob(String dob) { this.dob = dob; }
 
     public String getCitizenshipNo() { return citizenshipNo; }
     public void setCitizenshipNo(String v) { this.citizenshipNo = v; }
 
-    public LocalDate getCitizenshipIssueDate() { return citizenshipIssueDate; }
-    public void setCitizenshipIssueDate(LocalDate v) { this.citizenshipIssueDate = v; }
+    public String getCitizenshipIssueDate() { return citizenshipIssueDate; }
+    public void setCitizenshipIssueDate(String v) { this.citizenshipIssueDate = v; }
 
     public String getCitizenshipIssueDistrict() { return citizenshipIssueDistrict; }
     public void setCitizenshipIssueDistrict(String v) { this.citizenshipIssueDistrict = v; }

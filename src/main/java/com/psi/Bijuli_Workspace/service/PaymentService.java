@@ -104,7 +104,7 @@ public class PaymentService {
         if (customerId == null) {
             throw new IllegalArgumentException("Customer ID cannot be null");
         }
-        Customer customer = customerRepository.findById(customerId)
+        Customer customer = customerRepository.findByIdForUpdate(customerId)
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
 
         BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(customer);
@@ -148,7 +148,7 @@ public class PaymentService {
                 BigDecimal penalty = ledgerUtils.calculatePenaltyForCharge(charge, amountToPay);
 
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-                    PenaltyCharge penaltyCharge = createPenaltyCharge(customerId, penalty, charge, receiptNumber);
+                    PenaltyCharge penaltyCharge = createPenaltyCharge(customer, penalty, charge, receiptNumber);
 
                     newlyCreatedPenalties.add(penaltyCharge);
                     totalPenalty = totalPenalty.add(penalty);
@@ -677,10 +677,8 @@ public class PaymentService {
         return "Penalty Charge #" + sourceCharge.getId();
     }
 
-    private PenaltyCharge createPenaltyCharge(Long customerId, BigDecimal penalty,
+    private PenaltyCharge createPenaltyCharge(Customer customer, BigDecimal penalty,
             Charge sourceCharge, ReceiptNumber receiptNumber) {
-        Customer customer = customerRepository.findById(customerId)
-                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
         System.out.println("Penalty charge created for customer: " + customer.getCustomersNameEnglish()
                 + " with penalty: " + penalty);
         PenaltyCharge penaltyCharge = new PenaltyCharge();

@@ -37,7 +37,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
     List<Long> findCustomerIdsWithPaymentsInOrAfterMonth(@Param("month") Integer month);
 
     // Find the last payment (with receipt number) for a customer
-    @Query("SELECT l FROM LedgerEntry l WHERE l.customer.id = :customerId AND l.receiptNumber IS NOT NULL ORDER BY l.date DESC LIMIT 1")
+    @Query("SELECT l FROM LedgerEntry l WHERE l.customer.id = :customerId AND l.receiptNumber IS NOT NULL ORDER BY l.id DESC LIMIT 1")
     LedgerEntry findLastPaymentByCustomerId(@Param("customerId") Long customerId);
 
     Optional<LedgerEntry> findByReceiptNumber(ReceiptNumber receiptNumber);
@@ -92,7 +92,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             FROM (
                 SELECT DISTINCT ON (customer_id) balance
                 FROM ledger_entry
-                ORDER BY customer_id, date DESC
+                ORDER BY customer_id, id DESC
             ) le
             """, nativeQuery = true)
     BalanceSummary getSumOfPositiveAndNegativeBalance();
@@ -158,7 +158,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             FROM (
                 SELECT DISTINCT ON (customer_id) customer_id, balance
                 FROM ledger_entry
-                ORDER BY customer_id, date DESC, id DESC
+                ORDER BY customer_id, id DESC
             ) latest
             WHERE balance > 0
             """, nativeQuery = true)
@@ -174,7 +174,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
                 le.balance
             FROM ledger_entry le
             WHERE le.customer_id IN :customerIds
-            ORDER BY le.customer_id, le.date DESC
+            ORDER BY le.customer_id, le.id DESC
             """, nativeQuery = true)
     List<Object[]> findLatestBalancesByCustomerIds(@Param("customerIds") List<Long> customerIds);
 
@@ -195,7 +195,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
                     (SELECT le2.balance
                      FROM ledger_entry le2
                      WHERE le2.customer_id = le.customer_id
-                     ORDER BY le2.date DESC, le2.id DESC
+                     ORDER BY le2.id DESC
                      LIMIT 1) as current_balance
                 FROM ledger_entry le
                 GROUP BY le.customer_id
@@ -221,7 +221,7 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
                     (SELECT le2.balance
                      FROM ledger_entry le2
                      WHERE le2.customer_id = le.customer_id
-                     ORDER BY le2.date DESC, le2.id DESC
+                     ORDER BY le2.id DESC
                      LIMIT 1) as current_balance
                 FROM ledger_entry le
                 GROUP BY le.customer_id

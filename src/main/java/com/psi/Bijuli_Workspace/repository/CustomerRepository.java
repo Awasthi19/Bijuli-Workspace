@@ -182,6 +182,10 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
        @Query("SELECT c FROM Customer c WHERE c.id = :id")
        Optional<Customer> findByIdForUpdate(@Param("id") Long id);
 
+       @Lock(LockModeType.PESSIMISTIC_WRITE)
+       @Query("SELECT c FROM Customer c WHERE c.customerNo = :customerNo")
+       Optional<Customer> findByCustomerNoForUpdate(@Param("customerNo") String customerNo);
+
        // find customers by ids
        @Query("SELECT c FROM Customer c WHERE c.id IN :ids")
        List<Customer> findCustomersByIds(@Param("ids") List<Long> ids);
@@ -229,7 +233,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      LEFT JOIN (
                          SELECT DISTINCT ON (customer_id) customer_id, balance
                          FROM ledger_entry
-                         ORDER BY customer_id, date DESC, id DESC
+                         ORDER BY customer_id, id DESC
                      ) le ON le.customer_id = c.id
                      LEFT JOIN (
                          SELECT DISTINCT ON (ch.customer_id) ch.customer_id, mrc.reading

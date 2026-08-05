@@ -81,9 +81,7 @@ public class CustomerService {
                 customer.setNibedanDartaNumber(nibedanDartaNumber);
 
                 // Required fields
-                customer.setRegistrationDate(
-                                request.getRegistrationDate() != null ? LocalDate.parse(request.getRegistrationDate())
-                                                : null);
+                customer.setRegistrationDate(request.getRegistrationDate());
                 customer.setCustomersNameEnglish(request.getCustomerNameEnglish());
                 customer.setCustomersNameNepali(request.getCustomerNameNepali());
                 if (request.getCustomerTypeId() == null) {
@@ -122,7 +120,7 @@ public class CustomerService {
                         customer.setCitizenshipNo(request.getCitizenshipNumber());
                 }
                 if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isEmpty()) {
-                        customer.setCitizenshipIssueDate(LocalDate.parse(request.getCitizenshipIssueDate()));
+                        customer.setCitizenshipIssueDate(request.getCitizenshipIssueDate());
                 }
                 if (request.getCitizenshipIssueDistrict() != null && !request.getCitizenshipIssueDistrict().isEmpty()) {
                         customer.setCitizenshipIssueDistrict(request.getCitizenshipIssueDistrict());
@@ -155,7 +153,7 @@ public class CustomerService {
                         customer.setGrandFatherName(request.getGrandFatherName());
                 }
                 if (request.getDob() != null && !request.getDob().isEmpty()) {
-                        customer.setDob(LocalDate.parse(request.getDob()));
+                        customer.setDob(request.getDob());
                 }
 
                 customer = customerRepository.save(customer);
@@ -367,7 +365,7 @@ public class CustomerService {
 
                 // Citizenship Issue Date - check if not null and not empty before parsing
                 if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isEmpty()) {
-                        customer.setCitizenshipIssueDate(LocalDate.parse(request.getCitizenshipIssueDate()));
+                        customer.setCitizenshipIssueDate(request.getCitizenshipIssueDate());
                 }
 
                 Optional.ofNullable(request.getCitizenshipIssueDistrict())
@@ -452,7 +450,7 @@ public class CustomerService {
 
                 // Date of Birth - check if not null and not empty before parsing
                 if (request.getDob() != null && !request.getDob().isEmpty()) {
-                        customer.setDob(LocalDate.parse(request.getDob()));
+                        customer.setDob(request.getDob());
                 }
         }
 
@@ -506,7 +504,8 @@ public class CustomerService {
                         String cnoTo,
                         Pageable pageable) {
 
-                String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2) : new String[]{"customerNo", "asc"};
+                String[] sortParts = (sort != null && !sort.isBlank()) ? sort.split(",", 2)
+                                : new String[] { "customerNo", "asc" };
                 String sortField = sortParts[0].trim();
                 String sortDir = sortParts.length > 1 ? sortParts[1].trim().toLowerCase() : "asc";
 
@@ -554,14 +553,14 @@ public class CustomerService {
                 dto.setCustomersNameEnglish((String) row[2]);
                 dto.setCustomersNameNepali((String) row[3]);
                 dto.setNibedanDartaNumber((String) row[4]);
-                dto.setRegistrationDate(row[5] != null ? ((java.sql.Date) row[5]).toLocalDate() : null);
+                dto.setRegistrationDate(row[5] != null ? ((String) row[5]) : null);
                 dto.setGender((String) row[6]);
                 dto.setSpouseName((String) row[7]);
                 dto.setFatherName((String) row[8]);
                 dto.setGrandFatherName((String) row[9]);
-                dto.setDob(row[10] != null ? ((java.sql.Date) row[10]).toLocalDate() : null);
+                dto.setDob(row[10] != null ? ((String) row[10]) : null);
                 dto.setCitizenshipNo((String) row[11]);
-                dto.setCitizenshipIssueDate(row[12] != null ? ((java.sql.Date) row[12]).toLocalDate() : null);
+                dto.setCitizenshipIssueDate(row[12] != null ? ((String) row[12]) : null);
                 dto.setCitizenshipIssueDistrict((String) row[13]);
                 dto.setAddressEnglish((String) row[14]);
                 dto.setAddressNepali((String) row[15]);
@@ -596,7 +595,8 @@ public class CustomerService {
         }
 
         private Integer parseCustomerNoToInt(String cno) {
-                if (cno == null || cno.isBlank()) return null;
+                if (cno == null || cno.isBlank())
+                        return null;
                 String numPart = cno.startsWith("C-") ? cno.substring(2) : cno;
                 try {
                         return Integer.parseInt(numPart);
@@ -607,12 +607,14 @@ public class CustomerService {
 
         // Accepts "1,19" or "C-0001,C-0019" or any mix; returns "C-0001,C-0019"
         private String normalizeCnoList(String cnoList) {
-                if (cnoList == null || cnoList.isBlank()) return null;
+                if (cnoList == null || cnoList.isBlank())
+                        return null;
                 return java.util.Arrays.stream(cnoList.split(","))
                                 .map(String::trim)
                                 .filter(s -> !s.isEmpty())
                                 .map(s -> {
-                                        if (s.startsWith("C-")) return s;
+                                        if (s.startsWith("C-"))
+                                                return s;
                                         try {
                                                 return String.format("C-%04d", Integer.parseInt(s));
                                         } catch (NumberFormatException e) {

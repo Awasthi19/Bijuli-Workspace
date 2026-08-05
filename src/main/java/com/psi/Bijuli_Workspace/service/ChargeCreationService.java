@@ -278,7 +278,7 @@ public class ChargeCreationService {
 
     @Transactional
     public Long createAdministrativeCharge(AdministrativeChargeDTO dto, String entryBy) {
-        Customer customer = customerRepository.findById(dto.getCustomerId())
+        Customer customer = customerRepository.findByIdForUpdate(dto.getCustomerId())
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + dto.getCustomerId()));
 
         AdministrativeCharge charge = new AdministrativeCharge();
@@ -302,7 +302,7 @@ public class ChargeCreationService {
             List<AdministrativeChargeDTO> chargesDto,
             String entryBy) {
 
-        Customer customer = customerRepository.findById(customerId)
+        Customer customer = customerRepository.findByIdForUpdate(customerId)
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
 
         List<AdministrativeCharge> chargesToSave = new ArrayList<>();
@@ -334,7 +334,7 @@ public class ChargeCreationService {
     public String updateMeterInfo(MeterInfoDTO meterInfoDTO) {
         validateMeterInfoDTO(meterInfoDTO);
 
-        Customer customer = customerRepository.findByCustomerNo(meterInfoDTO.getCustomerNumber())
+        Customer customer = customerRepository.findByCustomerNoForUpdate(meterInfoDTO.getCustomerNumber())
                 .orElseThrow(() -> {
                     return new RuntimeException("Customer not found");
                 });
