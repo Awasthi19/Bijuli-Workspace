@@ -85,7 +85,6 @@ public class ChargeController {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String username = authentication.getName();
 
-        System.out.println("Received MeterReadingChargeDTO: " + dto);
         chargeService.createMeterReadingCharge(dto);
         ActivityLogger.log(
                 username,

@@ -65,22 +65,11 @@ public class ChargeCreationService {
         int newYear = bsDate.getBsYear();
         int newMonth = bsDate.getBsMonth();
 
-        // Fetch verified meter reading config (example: first record)
-        VerifiedMeterReadingDate config = verifiedMeterReadingDateRepository.findFirstByOrderByIdAsc();
-        int verifiedMonth = newMonth + config.getNextMonth();
-        int verifiedYear = newYear;
-        if (verifiedMonth > 12) {
-            verifiedMonth = verifiedMonth % 12;
-            verifiedYear += 1;
-        }
-
-        LocalDate vdate = BSDateConverter.convertToAD(verifiedYear, verifiedMonth, config.getDay());
-        LocalDateTime verifiedDate = vdate.atStartOfDay();
-
         int consumption_units = currentReading - previousReading;
 
         if (consumption_units == 0) {
-            throw new IllegalArgumentException("No consumption: current reading equals previous reading for customer ID: " + dto.getCustomerId());
+            throw new IllegalArgumentException(
+                    "No consumption: current reading equals previous reading for customer ID: " + dto.getCustomerId());
         }
 
         BigDecimal consumptionUnitsInBigDecimal = BigDecimal.valueOf(consumption_units);
@@ -95,7 +84,7 @@ public class ChargeCreationService {
         charge.setReading(currentReading);
         charge.setConsumptionUnits(consumption_units);
         charge.setUploadDate(LocalDateTime.now());
-        charge.setVerifiedDate(verifiedDate);
+        charge.setVerifiedDate(LocalDateTime.now());
         charge.setPenaltyApplicable(true);
 
         chargeRepository.save(charge);
@@ -197,7 +186,8 @@ public class ChargeCreationService {
     }
 
     @Transactional
-    public List<MeterReadingBatchItemResult> createMeterReadingChargeBatchWithResults(List<MeterReadingChargeDTO> dtoList) {
+    public List<MeterReadingBatchItemResult> createMeterReadingChargeBatchWithResults(
+            List<MeterReadingChargeDTO> dtoList) {
 
         List<MeterReadingBatchItemResult> results = new ArrayList<>();
 
@@ -240,7 +230,8 @@ public class ChargeCreationService {
                     results.add(new MeterReadingBatchItemResult(dto.getCustomerId(), false,
                             currentReading == previousReading
                                     ? "No consumption: reading unchanged (" + currentReading + ")"
-                                    : "Invalid reading: current (" + currentReading + ") < previous (" + previousReading + ")"));
+                                    : "Invalid reading: current (" + currentReading + ") < previous (" + previousReading
+                                            + ")"));
                     continue;
                 }
 
