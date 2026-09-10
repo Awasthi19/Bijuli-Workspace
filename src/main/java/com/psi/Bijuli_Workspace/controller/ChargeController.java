@@ -23,9 +23,11 @@ import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePaymentForKhalti;
+import com.psi.Bijuli_Workspace.dto.TaxInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.WalletPaymentRequest;
 import com.psi.Bijuli_Workspace.service.ChargeService;
 import com.psi.Bijuli_Workspace.service.PaymentService;
+import com.psi.Bijuli_Workspace.service.TaxInvoiceService;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
 import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
@@ -38,6 +40,9 @@ public class ChargeController {
 
     @Autowired
     private PaymentService paymentService;
+
+    @Autowired
+    private TaxInvoiceService taxInvoiceService;
 
     @PostMapping("/administrative")
     public ResponseEntity<String> createAdministrativeCharge(@RequestBody AdministrativeChargeDTO dto) {
@@ -307,6 +312,11 @@ public class ChargeController {
                 "Cancelled by: " + cancelledBy,
                 receiptNumber);
         return ResponseEntity.ok("Payment cancelled and ledger updated");
+    }
+
+    @GetMapping("/tax-invoice")
+    public ResponseEntity<TaxInvoiceDTO> getTaxInvoice(@RequestParam String invoiceNumber) {
+        return ResponseEntity.ok(taxInvoiceService.getTaxInvoice(invoiceNumber));
     }
 
 }

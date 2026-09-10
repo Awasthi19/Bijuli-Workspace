@@ -18,6 +18,7 @@ public class CustomerFullDetailDTO {
     private String citizenshipNo;
     private String citizenshipIssueDate;
     private String citizenshipIssueDistrict;
+    private String panNumber;
     private String addressEnglish;
     private String addressNepali;
     private String marga;
@@ -26,6 +27,7 @@ public class CustomerFullDetailDTO {
     private CustomerTypeInfo customerType;
     private AmpereRatingInfo ampereRating;
     private TransformerInfo transformer;
+    private ZoneInfo zone;
     private String meterSerial;
     private BigDecimal currentReading;
     private boolean active;
@@ -76,6 +78,21 @@ public class CustomerFullDetailDTO {
         public void setTransformerName(String v) { this.transformerName = v; }
     }
 
+    public static class ZoneInfo {
+        private Long id;
+        private String zoneName;
+
+        public ZoneInfo(Long id, String zoneName) {
+            this.id = id;
+            this.zoneName = zoneName;
+        }
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public String getZoneName() { return zoneName; }
+        public void setZoneName(String v) { this.zoneName = v; }
+    }
+
     public CustomerFullDetailDTO() {}
 
     public Long getId() { return id; }
@@ -120,6 +137,9 @@ public class CustomerFullDetailDTO {
     public String getCitizenshipIssueDistrict() { return citizenshipIssueDistrict; }
     public void setCitizenshipIssueDistrict(String v) { this.citizenshipIssueDistrict = v; }
 
+    public String getPanNumber() { return panNumber; }
+    public void setPanNumber(String v) { this.panNumber = v; }
+
     public String getAddressEnglish() { return addressEnglish; }
     public void setAddressEnglish(String v) { this.addressEnglish = v; }
 
@@ -143,6 +163,9 @@ public class CustomerFullDetailDTO {
 
     public TransformerInfo getTransformer() { return transformer; }
     public void setTransformer(TransformerInfo v) { this.transformer = v; }
+
+    public ZoneInfo getZone() { return zone; }
+    public void setZone(ZoneInfo v) { this.zone = v; }
 
     public String getMeterSerial() { return meterSerial; }
     public void setMeterSerial(String v) { this.meterSerial = v; }

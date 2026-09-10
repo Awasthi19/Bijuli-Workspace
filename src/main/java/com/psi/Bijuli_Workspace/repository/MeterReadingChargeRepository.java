@@ -19,6 +19,8 @@ import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 public interface MeterReadingChargeRepository extends JpaRepository<MeterReadingCharge, Long> {
     Optional<MeterReadingCharge> findTopByCustomerIdOrderByYearDescMonthDesc(Long customerId);
 
+    Optional<MeterReadingCharge> findByInvoiceNumber(String invoiceNumber);
+
     MeterReadingCharge findTopByCustomerAndCancelledFalseOrderByIdDesc(Customer customer);
 
     // Find the most recent uncancelled charges for a set of customer IDs
@@ -62,7 +64,8 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
                 mrc.reading,
                 mrc.consumption_units,
                 mrc.upload_date,
-                mrc.verified_date
+                mrc.verified_date,
+                mrc.invoice_number
             FROM charge c
             JOIN meter_reading_charge mrc ON c.id = mrc.id
             WHERE c.customer_id = :customerId

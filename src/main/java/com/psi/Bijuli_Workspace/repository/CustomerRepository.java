@@ -221,15 +221,19 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                          ar.ampere_rating,
                          t.id AS transformer_id,
                          t.transformer_name,
+                         z.id AS zone_id,
+                         z.zone_name,
                          c.meter_serial,
                          c.meter_initial_reading,
                          c.active,
                          COALESCE(le.balance, 0) AS ledger_balance,
-                         CAST(COALESCE(mrc_latest.reading, c.meter_initial_reading, 0) AS NUMERIC) AS current_reading
+                         CAST(COALESCE(mrc_latest.reading, c.meter_initial_reading, 0) AS NUMERIC) AS current_reading,
+                         c.pan_number
                      FROM customer c
                      JOIN customer_type ct ON c.customer_type_id = ct.id
                      JOIN ampere_rating ar ON c.ampere_rating_id = ar.id
                      LEFT JOIN transformer t ON c.transformer_id = t.id
+                     LEFT JOIN zone z ON c.zone_id = z.id
                      LEFT JOIN (
                          SELECT DISTINCT ON (customer_id) customer_id, balance
                          FROM ledger_entry
@@ -247,6 +251,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                        AND (cast(:customerTypeId as bigint) IS NULL OR ct.id = cast(:customerTypeId as bigint))
                        AND (cast(:ampereRatingId as bigint) IS NULL OR ar.id = cast(:ampereRatingId as bigint))
                        AND (cast(:transformerId as bigint) IS NULL OR t.id = cast(:transformerId as bigint))
+                       AND (cast(:zoneId as bigint) IS NULL OR z.id = cast(:zoneId as bigint))
                        AND (cast(:cno as varchar) IS NULL OR c.customer_no LIKE CONCAT('C-', '%', :cno, '%'))
                        AND (cast(:mobile as varchar) IS NULL OR c.mobile_number LIKE CONCAT('%', :mobile, '%'))
                        AND (cast(:cnoList as varchar) IS NULL OR c.customer_no = ANY(string_to_array(cast(:cnoList as varchar), ',')))
@@ -262,6 +267,8 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                          CASE WHEN :sortField = 'totalDue' AND :sortDir = 'asc'  THEN COALESCE(le.balance, 0) END ASC  NULLS LAST,
                          CASE WHEN :sortField = 'transformer.transformerName' AND :sortDir = 'desc' THEN t.transformer_name END DESC NULLS LAST,
                          CASE WHEN :sortField = 'transformer.transformerName' AND :sortDir = 'asc'  THEN t.transformer_name END ASC  NULLS LAST,
+                         CASE WHEN :sortField = 'zone.zoneName' AND :sortDir = 'desc' THEN z.zone_name END DESC NULLS LAST,
+                         CASE WHEN :sortField = 'zone.zoneName' AND :sortDir = 'asc'  THEN z.zone_name END ASC  NULLS LAST,
                          CASE WHEN :sortField = 'customerNo' AND :sortDir = 'desc' THEN CAST(SUBSTRING(c.customer_no FROM 3) AS INTEGER) END DESC NULLS LAST,
                          CAST(SUBSTRING(c.customer_no FROM 3) AS INTEGER) ASC
                      """,
@@ -271,11 +278,13 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      JOIN customer_type ct ON c.customer_type_id = ct.id
                      JOIN ampere_rating ar ON c.ampere_rating_id = ar.id
                      LEFT JOIN transformer t ON c.transformer_id = t.id
+                     LEFT JOIN zone z ON c.zone_id = z.id
                      WHERE (cast(:active as boolean) IS NULL OR c.active = cast(:active as boolean))
                        AND (cast(:gender as varchar) IS NULL OR LOWER(c.gender) = LOWER(:gender))
                        AND (cast(:customerTypeId as bigint) IS NULL OR ct.id = cast(:customerTypeId as bigint))
                        AND (cast(:ampereRatingId as bigint) IS NULL OR ar.id = cast(:ampereRatingId as bigint))
                        AND (cast(:transformerId as bigint) IS NULL OR t.id = cast(:transformerId as bigint))
+                       AND (cast(:zoneId as bigint) IS NULL OR z.id = cast(:zoneId as bigint))
                        AND (cast(:cno as varchar) IS NULL OR c.customer_no LIKE CONCAT('C-', '%', :cno, '%'))
                        AND (cast(:mobile as varchar) IS NULL OR c.mobile_number LIKE CONCAT('%', :mobile, '%'))
                        AND (cast(:cnoList as varchar) IS NULL OR c.customer_no = ANY(string_to_array(cast(:cnoList as varchar), ',')))
@@ -294,6 +303,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
                      @Param("customerTypeId") Long customerTypeId,
                      @Param("ampereRatingId") Long ampereRatingId,
                      @Param("transformerId") Long transformerId,
+                     @Param("zoneId") Long zoneId,
                      @Param("cno") String cno,
                      @Param("mobile") String mobile,
                      @Param("sortField") String sortField,

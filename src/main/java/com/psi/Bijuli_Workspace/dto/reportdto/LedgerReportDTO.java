@@ -11,6 +11,10 @@ public class LedgerReportDTO {
     private String debit;
     private String credit;
     private String balance;
+    private String invoiceNumber;
+    private String taxableAmount;
+    private String vatPercent;
+    private String vatAmount;
     private String remarks;
     private Long chargeId;
     private Long receiptId;
@@ -58,6 +62,38 @@ public class LedgerReportDTO {
 
     public void setBalance(String balance) {
         this.balance = balance;
+    }
+
+    public String getInvoiceNumber() {
+        return invoiceNumber;
+    }
+
+    public void setInvoiceNumber(String invoiceNumber) {
+        this.invoiceNumber = invoiceNumber;
+    }
+
+    public String getTaxableAmount() {
+        return taxableAmount;
+    }
+
+    public void setTaxableAmount(String taxableAmount) {
+        this.taxableAmount = taxableAmount;
+    }
+
+    public String getVatPercent() {
+        return vatPercent;
+    }
+
+    public void setVatPercent(String vatPercent) {
+        this.vatPercent = vatPercent;
+    }
+
+    public String getVatAmount() {
+        return vatAmount;
+    }
+
+    public void setVatAmount(String vatAmount) {
+        this.vatAmount = vatAmount;
     }
 
     public String getRemarks() {

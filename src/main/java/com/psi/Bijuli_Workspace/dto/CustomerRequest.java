@@ -10,6 +10,7 @@ public class CustomerRequest {
     private String citizenshipNumber;
     private String citizenshipIssueDate;
     private String citizenshipIssueDistrict;
+    private String panNumber;
     private String addressEnglish;
     private String addressNepali;
     private String marga;
@@ -17,6 +18,7 @@ public class CustomerRequest {
     private Long customerTypeId;
     private Long ampereRatingId;
     private Long transformerId;
+    private Long zoneId;
     private String meterSerial;
     private String meterInitialReading;
     
@@ -44,6 +46,8 @@ public class CustomerRequest {
     public void setCitizenshipIssueDate(String citizenshipIssueDate) { this.citizenshipIssueDate = citizenshipIssueDate; }
     public String getCitizenshipIssueDistrict() { return citizenshipIssueDistrict; }
     public void setCitizenshipIssueDistrict(String citizenshipIssueDistrict) { this.citizenshipIssueDistrict = citizenshipIssueDistrict; }
+    public String getPanNumber() { return panNumber; }
+    public void setPanNumber(String panNumber) { this.panNumber = panNumber; }
     public String getAddressEnglish() { return addressEnglish; }
     public void setAddressEnglish(String addressEnglish) { this.addressEnglish = addressEnglish; }
     public String getAddressNepali() { return addressNepali; }
@@ -59,6 +63,8 @@ public class CustomerRequest {
     public void setAmpereRatingId(Long ampereRatingId) { this.ampereRatingId = ampereRatingId; }
     public Long getTransformerId() { return transformerId; }
     public void setTransformerId(Long transformerId) { this.transformerId = transformerId; }
+    public Long getZoneId() { return zoneId; }
+    public void setZoneId(Long zoneId) { this.zoneId = zoneId; }
     public String getMeterSerial() { return meterSerial; }
     public void setMeterSerial(String meterSerial) { this.meterSerial = meterSerial; }
     public String getMeterInitialReading() { return meterInitialReading; }

@@ -13,7 +13,9 @@ import com.psi.Bijuli_Workspace.dto.ratesetupdto.CustomerTypeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupChargeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupSubchargeDTO;
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.ZoneDTO;
 import com.psi.Bijuli_Workspace.model.AmpereRating;
 import com.psi.Bijuli_Workspace.model.CustomerType;
 import com.psi.Bijuli_Workspace.model.Rate;
@@ -21,12 +23,16 @@ import com.psi.Bijuli_Workspace.model.RateType;
 import com.psi.Bijuli_Workspace.model.SetupCharge;
 import com.psi.Bijuli_Workspace.model.SetupSubcharge;
 import com.psi.Bijuli_Workspace.model.Transformer;
+import com.psi.Bijuli_Workspace.model.Zone;
+import com.psi.Bijuli_Workspace.model.VatRule;
 import com.psi.Bijuli_Workspace.repository.AmpereRatingRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.repository.SetupChargeRepository;
 import com.psi.Bijuli_Workspace.repository.SetupSubchargeRepository;
 import com.psi.Bijuli_Workspace.repository.TransformerRepository;
+import com.psi.Bijuli_Workspace.repository.ZoneRepository;
+import com.psi.Bijuli_Workspace.repository.VatRuleRepository;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -43,6 +49,9 @@ public class RateSetupService {
     private TransformerRepository transformerRepository;
 
     @Autowired
+    private ZoneRepository zoneRepository;
+
+    @Autowired
     private SetupChargeRepository setupChargeRepository;
 
     @Autowired
@@ -50,6 +59,9 @@ public class RateSetupService {
 
     @Autowired
     private RateRepository rateRepository;
+
+    @Autowired
+    private VatRuleRepository vatRuleRepository;
 
     // Get all billing settings
     @Transactional(readOnly = true)
@@ -64,6 +76,9 @@ public class RateSetupService {
         settings.setTransformers(transformerRepository.findAll().stream()
                 .map(this::toTransformerDTO)
                 .collect(Collectors.toList()));
+        settings.setZones(zoneRepository.findAll().stream()
+                .map(this::toZoneDTO)
+                .collect(Collectors.toList()));
         settings.setSetupCharges(setupChargeRepository.findAll().stream()
                 .map(this::toSetupChargeDTO)
                 .collect(Collectors.toList()));
@@ -75,6 +90,9 @@ public class RateSetupService {
                 .collect(Collectors.toList()));
         settings.setPenaltyRates(rateRepository.findByRateType(RateType.PENALTY).stream()
                 .map(this::toRateDTO)
+                .collect(Collectors.toList()));
+        settings.setVatRules(vatRuleRepository.findAll().stream()
+                .map(this::toVatRuleDTO)
                 .collect(Collectors.toList()));
         return settings;
     }
@@ -100,6 +118,13 @@ public class RateSetupService {
     public List<TransformerDTO> getTransformers() {
         return transformerRepository.findAll().stream()
                 .map(this::toTransformerDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ZoneDTO> getZones() {
+        return zoneRepository.findAll().stream()
+                .map(this::toZoneDTO)
                 .collect(Collectors.toList());
     }
 
@@ -196,6 +221,27 @@ public class RateSetupService {
     @Transactional
     public void deleteTransformer(Long id) {
         transformerRepository.deleteById(id);
+    }
+
+    // Zone Operations
+    @Transactional
+    public ZoneDTO addZone(String zoneName) {
+        Zone entity = new Zone();
+        entity.setZoneName(zoneName);
+        return toZoneDTO(zoneRepository.save(entity));
+    }
+
+    @Transactional
+    public ZoneDTO updateZone(Long id, String zoneName) {
+        Zone entity = zoneRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Zone not found"));
+        entity.setZoneName(zoneName);
+        return toZoneDTO(zoneRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteZone(Long id) {
+        zoneRepository.deleteById(id);
     }
 
     // Setup Charge Operations
@@ -307,6 +353,46 @@ public class RateSetupService {
         rateRepository.deleteById(id);
     }
 
+    // VAT Rule Operations
+    @Transactional(readOnly = true)
+    public List<VatRuleDTO> getVatRules() {
+        return vatRuleRepository.findAll().stream()
+                .map(this::toVatRuleDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public VatRuleDTO addVatRule(VatRuleDTO dto) {
+        VatRule entity = new VatRule();
+        applyVatRuleDto(entity, dto);
+        return toVatRuleDTO(vatRuleRepository.save(entity));
+    }
+
+    @Transactional
+    public VatRuleDTO updateVatRule(Long id, VatRuleDTO dto) {
+        VatRule entity = vatRuleRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("VAT Rule not found"));
+        applyVatRuleDto(entity, dto);
+        return toVatRuleDTO(vatRuleRepository.save(entity));
+    }
+
+    @Transactional
+    public void deleteVatRule(Long id) {
+        vatRuleRepository.deleteById(id);
+    }
+
+    private void applyVatRuleDto(VatRule entity, VatRuleDTO dto) {
+        if (dto.getCustomerType() != null) {
+            entity.setCustomerType(customerTypeRepository.findById(dto.getCustomerType())
+                    .orElseThrow(() -> new RuntimeException("Customer Type not found")));
+        } else {
+            entity.setCustomerType(null);
+        }
+        entity.setMinThreshold(dto.getMinThreshold());
+        entity.setVatPercent(dto.getVatPercent());
+        entity.setActive(dto.getActive() == null || dto.getActive());
+    }
+
     // DTO Conversion Methods
     private AmpereRatingDTO toAmpereRatingDTO(AmpereRating entity) {
         AmpereRatingDTO dto = new AmpereRatingDTO();
@@ -326,6 +412,13 @@ public class RateSetupService {
         TransformerDTO dto = new TransformerDTO();
         dto.setId(entity.getId());
         dto.setTransformerName(entity.getTransformerName());
+        return dto;
+    }
+
+    private ZoneDTO toZoneDTO(Zone entity) {
+        ZoneDTO dto = new ZoneDTO();
+        dto.setId(entity.getId());
+        dto.setZoneName(entity.getZoneName());
         return dto;
     }
 
@@ -352,6 +445,22 @@ public class RateSetupService {
         dto.setValue(entity.getValue());
         dto.setMinThreshold(entity.getMinThreshold());
         dto.setMaxThreshold(entity.getMaxThreshold());
+
+        if (entity.getCustomerType() != null) {
+            dto.setCustomerType(entity.getCustomerType().getId());
+        } else {
+            dto.setCustomerType(null);
+        }
+
+        return dto;
+    }
+
+    private VatRuleDTO toVatRuleDTO(VatRule entity) {
+        VatRuleDTO dto = new VatRuleDTO();
+        dto.setId(entity.getId());
+        dto.setMinThreshold(entity.getMinThreshold());
+        dto.setVatPercent(entity.getVatPercent());
+        dto.setActive(entity.isActive());
 
         if (entity.getCustomerType() != null) {
             dto.setCustomerType(entity.getCustomerType().getId());

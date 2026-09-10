@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -42,6 +43,7 @@ import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
+import com.psi.Bijuli_Workspace.model.VatRule;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
@@ -49,6 +51,8 @@ import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
+import com.psi.Bijuli_Workspace.repository.VatRepository;
+import com.psi.Bijuli_Workspace.repository.VatRuleRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 
@@ -69,6 +73,10 @@ public class posServiceV3 {
     private CustomerTypeRepository customerTypeRepository;
     @Autowired
     private ChargePaymentRepository chargePaymentRepository;
+    @Autowired
+    private VatRepository vatRepository;
+    @Autowired
+    private VatRuleRepository vatRuleRepository;
     @Autowired
     private ChargeService chargeService;
     @Autowired
@@ -120,6 +128,7 @@ public class posServiceV3 {
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
             Map<Long, BigDecimal> chargePaidAmountsMap = getChargePaidAmountsBatch(allChargeIds);
+            Map<Long, BigDecimal> vatByChargeId = getVatAmountsBatch(allChargeIds);
 
             Set<Long> customerTypeIds = customerMap.values().stream()
                     .map(Customer::getCustomerType)
@@ -154,7 +163,7 @@ public class posServiceV3 {
                 BigDecimal ledgerBalance = balanceMap.getOrDefault(customerId, BigDecimal.ZERO);
                 BigDecimal baseDue = ledgerBalance.max(BigDecimal.ZERO);
                 BigDecimal penaltyAmount = calculatePenaltyAmountOptimized(customerId, unpaidChargesMap,
-                        chargePaidAmountsMap, customerType, penaltyRatesByCustomerType, generalPenaltyRates);
+                        chargePaidAmountsMap, vatByChargeId, customerType, penaltyRatesByCustomerType, generalPenaltyRates);
                 BigDecimal totalPayableNow = baseDue.add(penaltyAmount).setScale(0, RoundingMode.HALF_UP);
                 BigDecimal advanceAmount = totalPayableNow.compareTo(BigDecimal.ZERO) > 0
                         ? BigDecimal.ZERO
@@ -201,9 +210,22 @@ public class posServiceV3 {
         result.setDate(bsDateString);
         result.setSettings(branchService.getPosSettings());
         result.setUnitConsumptionRates(unitRateDTOs);
+        result.setVatRules(vatRuleRepository.findByActiveTrue().stream()
+                .map(this::toVatRuleDTO)
+                .collect(Collectors.toList()));
         result.setReadingPeriod(readingPeriod);
         result.setCustomers(customers);
         return result;
+    }
+
+    private com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO toVatRuleDTO(VatRule r) {
+        com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO dto = new com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO();
+        dto.setId(r.getId());
+        dto.setCustomerType(r.getCustomerType() != null ? r.getCustomerType().getId() : null);
+        dto.setMinThreshold(r.getMinThreshold());
+        dto.setVatPercent(r.getVatPercent());
+        dto.setActive(r.isActive());
+        return dto;
     }
 
     private RateDTO toRateDTO(Rate r) {
@@ -427,8 +449,19 @@ public class posServiceV3 {
                 (existing, replacement) -> existing));
     }
 
+    private Map<Long, BigDecimal> getVatAmountsBatch(List<Long> chargeIds) {
+        if (chargeIds.isEmpty()) {
+            return new HashMap<>();
+        }
+        List<Object[]> results = vatRepository.findVatAmountsByChargeIds(chargeIds);
+        return results.stream().collect(Collectors.toMap(
+                row -> ((Number) row[0]).longValue(),
+                row -> (BigDecimal) row[1],
+                (existing, replacement) -> existing));
+    }
+
     private BigDecimal calculatePenaltyAmountOptimized(Long customerId, Map<Long, List<Charge>> unpaidChargesMap,
-            Map<Long, BigDecimal> chargePaidAmountsMap, CustomerType customerType,
+            Map<Long, BigDecimal> chargePaidAmountsMap, Map<Long, BigDecimal> vatByChargeId, CustomerType customerType,
             Map<Long, List<Rate>> penaltyRatesByCustomerType, List<Rate> generalPenaltyRates) {
         List<Charge> unpaidCharges = unpaidChargesMap.getOrDefault(customerId, new ArrayList<>());
         BigDecimal penaltyAmount = BigDecimal.ZERO;
@@ -443,7 +476,7 @@ public class posServiceV3 {
             if (!charge.isPenaltyApplicable()) {
                 continue;
             }
-            BigDecimal penalty = calculatePenaltyForChargeOptimized(charge, chargePaidAmountsMap, penaltyRates);
+            BigDecimal penalty = calculatePenaltyForChargeOptimized(charge, chargePaidAmountsMap, vatByChargeId, penaltyRates);
             if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                 penaltyAmount = penaltyAmount.add(penalty);
             }
@@ -452,11 +485,19 @@ public class posServiceV3 {
     }
 
     private BigDecimal calculatePenaltyForChargeOptimized(Charge charge, Map<Long, BigDecimal> chargePaidAmountsMap,
-            List<Rate> penaltyRates) {
+            Map<Long, BigDecimal> vatByChargeId, List<Rate> penaltyRates) {
         BigDecimal totalPaid = chargePaidAmountsMap.getOrDefault(charge.getId(), BigDecimal.ZERO);
         BigDecimal unpaidAmount = charge.getAmount().subtract(totalPaid);
         if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0) {
             return BigDecimal.ZERO;
+        }
+        if (charge instanceof MeterReadingCharge) {
+            BigDecimal chargeAmount = charge.getAmount();
+            BigDecimal vatAmount = vatByChargeId.getOrDefault(charge.getId(), BigDecimal.ZERO);
+            if (chargeAmount.compareTo(BigDecimal.ZERO) > 0 && vatAmount.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal energyRatio = chargeAmount.subtract(vatAmount).divide(chargeAmount, MathContext.DECIMAL128);
+                unpaidAmount = unpaidAmount.multiply(energyRatio);
+            }
         }
         LocalDateTime referenceDate = null;
         if (charge instanceof MeterReadingCharge mrc) {

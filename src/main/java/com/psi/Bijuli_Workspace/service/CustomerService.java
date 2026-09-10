@@ -28,6 +28,7 @@ import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.TransformerRepository;
+import com.psi.Bijuli_Workspace.repository.ZoneRepository;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 
@@ -40,6 +41,7 @@ public class CustomerService {
         private final CustomerTypeRepository customerTypeRepository;
         private final AmpereRatingRepository ampereRatingRepository;
         private final TransformerRepository transformerRepository;
+        private final ZoneRepository zoneRepository;
         private final NumberGenerator numberGenerator;
         private final MeterReadingChargeRepository meterReadingChargeRepository;
         private final ChargeRepository chargeRepository;
@@ -50,6 +52,7 @@ public class CustomerService {
                         CustomerTypeRepository customerTypeRepository,
                         AmpereRatingRepository ampereRatingRepository,
                         TransformerRepository transformerRepository,
+                        ZoneRepository zoneRepository,
                         NumberGenerator numberGenerator,
                         MeterReadingChargeRepository meterReadingChargeRepository,
                         ChargeRepository chargeRepository,
@@ -59,6 +62,7 @@ public class CustomerService {
                 this.customerTypeRepository = customerTypeRepository;
                 this.ampereRatingRepository = ampereRatingRepository;
                 this.transformerRepository = transformerRepository;
+                this.zoneRepository = zoneRepository;
                 this.numberGenerator = numberGenerator;
                 this.meterReadingChargeRepository = meterReadingChargeRepository;
                 this.chargeRepository = chargeRepository;
@@ -115,15 +119,22 @@ public class CustomerService {
                         transformerRepository.findById(request.getTransformerId())
                                         .ifPresent(customer::setTransformer);
                 }
+                if (request.getZoneId() != null) {
+                        zoneRepository.findById(request.getZoneId())
+                                        .ifPresent(customer::setZone);
+                }
                 customer.setMeterSerial(request.getMeterSerial());
                 if (request.getCitizenshipNumber() != null && !request.getCitizenshipNumber().isEmpty()) {
                         customer.setCitizenshipNo(request.getCitizenshipNumber());
                 }
-                if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isEmpty()) {
+                if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isBlank()) {
                         customer.setCitizenshipIssueDate(request.getCitizenshipIssueDate());
                 }
                 if (request.getCitizenshipIssueDistrict() != null && !request.getCitizenshipIssueDistrict().isEmpty()) {
                         customer.setCitizenshipIssueDistrict(request.getCitizenshipIssueDistrict());
+                }
+                if (request.getPanNumber() != null && !request.getPanNumber().isEmpty()) {
+                        customer.setPanNumber(request.getPanNumber());
                 }
                 if (request.getAddressEnglish() != null && !request.getAddressEnglish().isEmpty()) {
                         customer.setAddressEnglish(request.getAddressEnglish());
@@ -152,7 +163,7 @@ public class CustomerService {
                 if (request.getGrandFatherName() != null && !request.getGrandFatherName().isEmpty()) {
                         customer.setGrandFatherName(request.getGrandFatherName());
                 }
-                if (request.getDob() != null && !request.getDob().isEmpty()) {
+                if (request.getDob() != null && !request.getDob().isBlank()) {
                         customer.setDob(request.getDob());
                 }
 
@@ -364,12 +375,17 @@ public class CustomerService {
                                 .ifPresent(customer::setCitizenshipNo);
 
                 // Citizenship Issue Date - check if not null and not empty before parsing
-                if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isEmpty()) {
+                if (request.getCitizenshipIssueDate() != null && !request.getCitizenshipIssueDate().isBlank()) {
                         customer.setCitizenshipIssueDate(request.getCitizenshipIssueDate());
+                } else {
+                        customer.setCitizenshipIssueDate(null);
                 }
 
                 Optional.ofNullable(request.getCitizenshipIssueDistrict())
                                 .ifPresent(customer::setCitizenshipIssueDistrict);
+
+                Optional.ofNullable(request.getPanNumber())
+                                .ifPresent(customer::setPanNumber);
 
                 Optional.ofNullable(request.getAddressEnglish())
                                 .ifPresent(customer::setAddressEnglish);
@@ -396,6 +412,10 @@ public class CustomerService {
                 if (request.getTransformerId() != null) {
                         transformerRepository.findById(request.getTransformerId())
                                         .ifPresent(customer::setTransformer);
+                }
+                if (request.getZoneId() != null) {
+                        zoneRepository.findById(request.getZoneId())
+                                        .ifPresent(customer::setZone);
                 }
 
                 Optional.ofNullable(request.getMeterSerial())
@@ -449,8 +469,10 @@ public class CustomerService {
                                 .ifPresent(customer::setNibedanDartaNumber);
 
                 // Date of Birth - check if not null and not empty before parsing
-                if (request.getDob() != null && !request.getDob().isEmpty()) {
+                if (request.getDob() != null && !request.getDob().isBlank()) {
                         customer.setDob(request.getDob());
+                } else {
+                        customer.setDob(null);
                 }
         }
 
@@ -495,6 +517,7 @@ public class CustomerService {
                         Long customerTypeId,
                         Long ampereRatingId,
                         Long transformerId,
+                        Long zoneId,
                         String cno,
                         String mobile,
                         String sort,
@@ -515,6 +538,7 @@ public class CustomerService {
                                 customerTypeId,
                                 ampereRatingId,
                                 transformerId,
+                                zoneId,
                                 (cno != null && cno.isBlank()) ? null : cno,
                                 (mobile != null && mobile.isBlank()) ? null : mobile,
                                 sortField,
@@ -582,12 +606,19 @@ public class CustomerService {
                                         (String) row[24]));
                 }
 
-                dto.setMeterSerial((String) row[25]);
-                dto.setActive((Boolean) row[27]);
+                if (row[25] != null) {
+                        dto.setZone(new CustomerFullDetailDTO.ZoneInfo(
+                                        ((Number) row[25]).longValue(),
+                                        (String) row[26]));
+                }
 
-                dto.setCurrentReading(row[29] != null ? new BigDecimal(row[29].toString()) : BigDecimal.ZERO);
+                dto.setMeterSerial((String) row[27]);
+                dto.setActive((Boolean) row[29]);
 
-                BigDecimal ledgerBalance = row[28] != null ? new BigDecimal(row[28].toString()) : BigDecimal.ZERO;
+                dto.setCurrentReading(row[31] != null ? new BigDecimal(row[31].toString()) : BigDecimal.ZERO);
+                dto.setPanNumber((String) row[32]);
+
+                BigDecimal ledgerBalance = row[30] != null ? new BigDecimal(row[30].toString()) : BigDecimal.ZERO;
                 BigDecimal penalty = calculatePenaltyForCustomer(customerId, unpaidChargesByCustomer);
                 dto.setTotalDue(ledgerBalance.add(penalty).setScale(0, RoundingMode.HALF_UP));
 

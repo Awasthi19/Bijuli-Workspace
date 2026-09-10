@@ -54,3 +54,29 @@ true
 UPDATE platform.super_admins
 SET password = crypt('NewStrongPasswordHere', gen_salt('bf', 10))
 WHERE username = 'superadmin';
+
+
+
+-- Run once in each tenant schema before deploying the zone feature.
+CREATE TABLE IF NOT EXISTS zone (
+    id BIGSERIAL PRIMARY KEY,
+    zone_name VARCHAR(255)
+);
+
+ALTER TABLE customer
+    ADD COLUMN IF NOT EXISTS zone_id BIGINT;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'fk_customer_zone'
+          AND conrelid = 'customer'::regclass
+    ) THEN
+        ALTER TABLE customer
+            ADD CONSTRAINT fk_customer_zone
+            FOREIGN KEY (zone_id) REFERENCES zone(id);
+    END IF;
+END $$;
+

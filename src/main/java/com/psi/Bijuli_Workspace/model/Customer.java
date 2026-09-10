@@ -30,6 +30,7 @@ public class Customer {
     private String citizenshipNo;
     private String citizenshipIssueDate;
     private String citizenshipIssueDistrict;
+    private String panNumber;
     private String addressEnglish;
     private String addressNepali;
     private String marga;
@@ -47,6 +48,10 @@ public class Customer {
     @ManyToOne
     @JoinColumn(name = "transformer_id")
     private Transformer transformer;
+
+    @ManyToOne
+    @JoinColumn(name = "zone_id")
+    private Zone zone;
 
     private String meterSerial;
     private BigDecimal meterInitialReading;
@@ -116,6 +121,14 @@ public class Customer {
 
     public void setCitizenshipIssueDistrict(String citizenshipIssueDistrict) {
         this.citizenshipIssueDistrict = citizenshipIssueDistrict;
+    }
+
+    public String getPanNumber() {
+        return panNumber;
+    }
+
+    public void setPanNumber(String panNumber) {
+        this.panNumber = panNumber;
     }
 
     public String getAddressEnglish() {
@@ -252,6 +265,14 @@ public class Customer {
 
     public void setTransformer(Transformer transformer) {
         this.transformer = transformer;
+    }
+
+    public Zone getZone() {
+        return zone;
+    }
+
+    public void setZone(Zone zone) {
+        this.zone = zone;
     }
 
 }

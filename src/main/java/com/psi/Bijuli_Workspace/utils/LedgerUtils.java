@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.utils;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -24,10 +25,12 @@ import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.Rate;
 import com.psi.Bijuli_Workspace.model.RateType;
+import com.psi.Bijuli_Workspace.model.Vat;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerTypeRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.RateRepository;
+import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 
 @Component
@@ -49,6 +52,9 @@ public class LedgerUtils {
 
     @Autowired
     private ChargePaymentRepository chargePaymentRepository;
+
+    @Autowired
+    private VatRepository vatRepository;
 
     public LedgerEntry buildLedgerEntry(
             Charge charge,
@@ -269,6 +275,10 @@ public class LedgerUtils {
         if (amountToPayNow.compareTo(BigDecimal.ZERO) <= 0)
             return BigDecimal.ZERO; // paying nothing ⇒ no penalty
 
+        amountToPayNow = penaltyBase(mrc, amountToPayNow);
+        if (amountToPayNow.compareTo(BigDecimal.ZERO) <= 0)
+            return BigDecimal.ZERO;
+
         long daysDuration = daysSinceVerified(mrc.getVerifiedDate());
         BigDecimal penaltyRate = findPenaltyRate(daysDuration, mrc.getCustomer());
         return calculatePenaltyAmount(amountToPayNow, penaltyRate);
@@ -318,7 +328,7 @@ public class LedgerUtils {
             MeterReadingCharge mrc = (MeterReadingCharge) charge;
             long daysDuration = daysSinceVerified(mrc.getVerifiedDate());
             BigDecimal penaltyRate = findPenaltyRate(daysDuration, mrc.getCustomer());
-            return calculatePenaltyAmount(unpaidAmount, penaltyRate);
+            return calculatePenaltyAmount(penaltyBase(charge, unpaidAmount), penaltyRate);
 
         } else if (charge instanceof AdministrativeCharge) {
             AdministrativeCharge ac = (AdministrativeCharge) charge;
@@ -380,5 +390,33 @@ public class LedgerUtils {
     private static BigDecimal calculatePenaltyAmount(BigDecimal base, BigDecimal percentRate) {
         return base.multiply(percentRate.divide(BigDecimal.valueOf(100)))
                 .setScale(0, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Returns the energy-only (VAT-exclusive) portion of a gross amount for a
+     * meter reading charge. Penalty is charged on the energy amount, never on VAT.
+     */
+    private BigDecimal penaltyBase(Charge charge, BigDecimal grossAmount) {
+        if (grossAmount == null || grossAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        if (!(charge instanceof MeterReadingCharge)) {
+            return grossAmount;
+        }
+
+        BigDecimal chargeAmount = charge.getAmount();
+        if (chargeAmount == null || chargeAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return grossAmount;
+        }
+
+        BigDecimal vatAmount = vatRepository.findByChargeId(charge.getId())
+                .map(Vat::getVatAmount)
+                .orElse(BigDecimal.ZERO);
+        if (vatAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            return grossAmount;
+        }
+
+        BigDecimal energyRatio = chargeAmount.subtract(vatAmount).divide(chargeAmount, MathContext.DECIMAL128);
+        return grossAmount.multiply(energyRatio);
     }
 }

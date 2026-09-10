@@ -16,6 +16,10 @@ public class PaidBillDTO {
     private Long customerId;
     private List<ChargePaymentDTO> chargePayments;
     private BigDecimal balanceAfterPayment;
+    private String type;
+    private BigDecimal totalTaxableAmount;
+    private BigDecimal totalVatAmount;
+    private BigDecimal totalVatExemptAmount;
 
     // Getters and Setters
     public String getReceiptNumber() {
@@ -56,6 +60,38 @@ public class PaidBillDTO {
 
     public void setBalanceAfterPayment(BigDecimal balanceAfterPayment) {
         this.balanceAfterPayment = balanceAfterPayment;
+    }
+
+    public String getType() {
+        return type;
+    }
+
+    public void setType(String type) {
+        this.type = type;
+    }
+
+    public BigDecimal getTotalTaxableAmount() {
+        return totalTaxableAmount;
+    }
+
+    public void setTotalTaxableAmount(BigDecimal totalTaxableAmount) {
+        this.totalTaxableAmount = totalTaxableAmount;
+    }
+
+    public BigDecimal getTotalVatAmount() {
+        return totalVatAmount;
+    }
+
+    public void setTotalVatAmount(BigDecimal totalVatAmount) {
+        this.totalVatAmount = totalVatAmount;
+    }
+
+    public BigDecimal getTotalVatExemptAmount() {
+        return totalVatExemptAmount;
+    }
+
+    public void setTotalVatExemptAmount(BigDecimal totalVatExemptAmount) {
+        this.totalVatExemptAmount = totalVatExemptAmount;
     }
 
     public String getCustomerName() {

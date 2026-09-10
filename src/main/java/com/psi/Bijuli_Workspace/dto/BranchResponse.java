@@ -13,6 +13,7 @@ public class BranchResponse {
     private String phoneNumber;
     private String receiptLogo;
     private Boolean hasOfficeReceiptCopy;
+    private Boolean vatEnabled;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -49,4 +50,7 @@ public class BranchResponse {
 
     public Boolean getHasOfficeReceiptCopy() { return hasOfficeReceiptCopy; }
     public void setHasOfficeReceiptCopy(Boolean hasOfficeReceiptCopy) { this.hasOfficeReceiptCopy = hasOfficeReceiptCopy; }
+
+    public Boolean getVatEnabled() { return vatEnabled; }
+    public void setVatEnabled(Boolean vatEnabled) { this.vatEnabled = vatEnabled; }
 }

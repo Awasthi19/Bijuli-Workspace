@@ -22,7 +22,9 @@ import com.psi.Bijuli_Workspace.dto.ratesetupdto.CustomerTypeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.RateDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupChargeDTO;
 import com.psi.Bijuli_Workspace.dto.ratesetupdto.SetupSubchargeDTO;
+import com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.ZoneDTO;
 import com.psi.Bijuli_Workspace.service.RateSetupService;
 import com.psi.Bijuli_Workspace.utils.ActivityLogger;
 
@@ -174,6 +176,38 @@ public class RateSetupController {
         return ResponseEntity.noContent().build();
     }
 
+    // Zone Endpoints
+    @GetMapping("/zones")
+    public ResponseEntity<List<ZoneDTO>> getZones() {
+        return ResponseEntity.ok(billingSettingsService.getZones());
+    }
+
+    @PostMapping("/zones")
+    public ResponseEntity<ZoneDTO> addZone(@RequestBody ZoneDTO dto) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        ActivityLogger.log(username, 0L, "Added new zone", dto.getZoneName());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(billingSettingsService.addZone(dto.getZoneName()));
+    }
+
+    @PutMapping("/zones/{id}")
+    public ResponseEntity<ZoneDTO> updateZone(@PathVariable Long id, @RequestBody ZoneDTO dto) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        ActivityLogger.log(username, id, "Updated zone", dto.getZoneName());
+        return ResponseEntity.ok(billingSettingsService.updateZone(id, dto.getZoneName()));
+    }
+
+    @DeleteMapping("/zones/{id}")
+    public ResponseEntity<Void> deleteZone(@PathVariable Long id) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        ActivityLogger.log(username, id, "Deleted zone", "0");
+        billingSettingsService.deleteZone(id);
+        return ResponseEntity.noContent().build();
+    }
+
     // Setup Charge Endpoints
     @GetMapping("/setup-charges")
     public ResponseEntity<List<SetupChargeDTO>> getSetupCharges() {
@@ -320,6 +354,50 @@ public class RateSetupController {
                 "Deleted rate",
                 "0");
         billingSettingsService.deleteRate(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // VAT Rule Endpoints
+    @GetMapping("/vat-rules")
+    public ResponseEntity<List<VatRuleDTO>> getVatRules() {
+        return ResponseEntity.ok(billingSettingsService.getVatRules());
+    }
+
+    @PostMapping("/vat-rules")
+    public ResponseEntity<VatRuleDTO> addVatRule(@RequestBody VatRuleDTO dto) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        ActivityLogger.log(
+                username,
+                0L,
+                "Added new VAT rule",
+                dto.getVatPercent() + "%");
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(billingSettingsService.addVatRule(dto));
+    }
+
+    @PutMapping("/vat-rules/{id}")
+    public ResponseEntity<VatRuleDTO> updateVatRule(@PathVariable Long id, @RequestBody VatRuleDTO dto) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        ActivityLogger.log(
+                username,
+                id,
+                "Updated VAT rule",
+                dto.getVatPercent() + "%");
+        return ResponseEntity.ok(billingSettingsService.updateVatRule(id, dto));
+    }
+
+    @DeleteMapping("/vat-rules/{id}")
+    public ResponseEntity<Void> deleteVatRule(@PathVariable Long id) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        ActivityLogger.log(
+                username,
+                id,
+                "Deleted VAT rule",
+                "0");
+        billingSettingsService.deleteVatRule(id);
         return ResponseEntity.noContent().build();
     }
 

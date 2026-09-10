@@ -30,6 +30,8 @@ import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.OfficePhotos;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.UnitConsumptionData;
+import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedInvoiceDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.Branch;
 import com.psi.Bijuli_Workspace.service.AdditionalReportService;
@@ -166,6 +168,20 @@ public class ReportController {
     public ResponseEntity<Map<String, Object>> getUnitConsumptionReport(@RequestParam int year,
             @RequestParam int month) {
         return ResponseEntity.ok(meterRankingService.getMeterRanking(year, month));
+    }
+
+    @GetMapping("/vat-issued/invoices")
+    public ResponseEntity<List<VatIssuedInvoiceDTO>> getVatIssuedInvoices(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(reportService.getVatIssuedInvoices(startDate, endDate));
+    }
+
+    @GetMapping("/vat-issued")
+    public ResponseEntity<VatIssuedReportDTO> getVatIssuedReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(reportService.getVatIssuedReport(startDate, endDate));
     }
 
 }

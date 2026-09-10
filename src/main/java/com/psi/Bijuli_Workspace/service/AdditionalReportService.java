@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -51,6 +52,9 @@ public class AdditionalReportService {
 
     @Autowired
     private PaymentMethodRepository paymentMethodRepository;
+
+    @Autowired
+    private VatService vatService;
 
     private List<CollectorPaymentMethodReportDTO> buildCollectorReport(
             List<CollectorPaymentRawDTO> rawRows) {
@@ -139,7 +143,7 @@ public class AdditionalReportService {
                     .getOrDefault(paymentEntry.getReceiptNumber().getId(), List.of());
 
             PaidBillDTO paidBill = buildBasePaidBill(paymentEntry, customer);
-            paidBill.setChargePayments(buildChargeRows(chargePayments));
+            paidBill.setChargePayments(buildChargeRows(chargePayments, paidBill));
 
             paidBills.add(paidBill);
         }
@@ -191,18 +195,26 @@ public class AdditionalReportService {
         paidBill.setReceivedBy(paymentEntry.getEntryBy());
         paidBill.setPaymentDate(
                 DateFormatterUtil.formatToBSWithTime(paymentEntry.getDate()));
+        paidBill.setType("NORMAL");
         return paidBill;
     }
 
-    private List<ChargePaymentDTO> buildChargeRows(List<ChargePayment> chargePayments) {
+    private List<ChargePaymentDTO> buildChargeRows(List<ChargePayment> chargePayments, PaidBillDTO paidBill) {
 
         List<ChargePaymentDTO> rows = new ArrayList<>();
         Map<ChargeDisplayType, BigDecimal> aggregation = new LinkedHashMap<>();
+        Map<ChargeDisplayType, BigDecimal> vatAggregation = new LinkedHashMap<>();
+        Map<ChargeDisplayType, BigDecimal> taxableAggregation = new LinkedHashMap<>();
+        BigDecimal totalTaxable = BigDecimal.ZERO;
+        BigDecimal totalVat = BigDecimal.ZERO;
 
         for (ChargePayment cp : chargePayments) {
 
             Charge charge = cp.getCharge();
             ChargeDisplayType type = resolveDisplayType(charge);
+            VatService.PaymentTaxBreakdown taxBreakdown = vatService.paymentTaxBreakdownOf(charge, cp.getAmount());
+            totalTaxable = totalTaxable.add(taxBreakdown.taxableAmount());
+            totalVat = totalVat.add(taxBreakdown.vatAmount());
 
             // ✅ Aggregate ALL charge types
             boolean shouldAggregate = type == ChargeDisplayType.METER_READING ||
@@ -211,13 +223,19 @@ public class AdditionalReportService {
 
             if (shouldAggregate) {
                 aggregation.merge(type, cp.getAmount(), BigDecimal::add);
+                if (charge instanceof MeterReadingCharge) {
+                    if (taxBreakdown.vatAmount().compareTo(BigDecimal.ZERO) > 0) {
+                        vatAggregation.merge(type, taxBreakdown.vatAmount(), BigDecimal::add);
+                        taxableAggregation.merge(type, taxBreakdown.taxableAmount(), BigDecimal::add);
+                    }
+                }
                 continue;
             }
 
             // ❌ NOT aggregated → per charge row (only for OTHER types)
             ChargePaymentDTO dto = new ChargePaymentDTO();
             dto.setChargeId(charge.getId());
-            dto.setAmountPaid(cp.getAmount());
+            applyTaxBreakdown(dto, cp.getAmount(), taxBreakdown);
             dto.setChargeDescription("अन्य शुल्क");
             rows.add(dto);
         }
@@ -227,11 +245,47 @@ public class AdditionalReportService {
             ChargePaymentDTO dto = new ChargePaymentDTO();
             dto.setChargeId(null);
             dto.setChargeDescription(displayLabel(type));
-            dto.setAmountPaid(amount);
+            BigDecimal taxable = taxableAggregation.getOrDefault(type, BigDecimal.ZERO);
+            BigDecimal vat = vatAggregation.getOrDefault(type, BigDecimal.ZERO);
+            applyTaxBreakdown(dto, amount,
+                    new VatService.PaymentTaxBreakdown(taxable, vat,
+                            amount.subtract(taxable).subtract(vat), null));
             rows.add(dto);
         });
 
+        setTaxSummary(paidBill, totalTaxable, totalVat);
+
         return rows;
+    }
+
+    private void applyTaxBreakdown(ChargePaymentDTO dto, BigDecimal amountPaid,
+            VatService.PaymentTaxBreakdown taxBreakdown) {
+        BigDecimal displayedAmount = toMoney(amountPaid);
+        BigDecimal taxableAmount = toMoney(taxBreakdown.taxableAmount());
+        BigDecimal vatAmount = toMoney(taxBreakdown.vatAmount());
+
+        dto.setAmountPaid(displayedAmount);
+        dto.setTaxableAmount(taxableAmount);
+        dto.setVatAmount(vatAmount);
+        dto.setVatExemptAmount(displayedAmount.subtract(taxableAmount).subtract(vatAmount));
+        if (vatAmount.compareTo(BigDecimal.ZERO) > 0) {
+            dto.setVatPercent(taxBreakdown.vatPercent());
+        }
+    }
+
+    private void setTaxSummary(PaidBillDTO paidBill, BigDecimal totalTaxable, BigDecimal totalVat) {
+        BigDecimal taxableAmount = toMoney(totalTaxable);
+        BigDecimal vatAmount = toMoney(totalVat);
+        BigDecimal totalAmount = toMoney(paidBill.getTotalAmount());
+
+        paidBill.setTotalTaxableAmount(taxableAmount);
+        paidBill.setTotalVatAmount(vatAmount);
+        paidBill.setTotalVatExemptAmount(totalAmount.subtract(taxableAmount).subtract(vatAmount));
+        paidBill.setType(vatAmount.compareTo(BigDecimal.ZERO) > 0 ? "VAT" : "NORMAL");
+    }
+
+    private BigDecimal toMoney(BigDecimal amount) {
+        return (amount == null ? BigDecimal.ZERO : amount).setScale(2, RoundingMode.HALF_UP);
     }
 
     private ChargeDisplayType resolveDisplayType(Charge charge) {

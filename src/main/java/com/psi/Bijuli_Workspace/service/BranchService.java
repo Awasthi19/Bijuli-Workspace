@@ -79,6 +79,7 @@ public class BranchService {
         if (branchDetails.getFooterNote() != null) branch.setFooterNote(branchDetails.getFooterNote());
         if (branchDetails.getPhoneNumber() != null) branch.setPhoneNumber(branchDetails.getPhoneNumber());
         if (branchDetails.getHasOfficeReceiptCopy() != null) branch.setHasOfficeReceiptCopy(branchDetails.getHasOfficeReceiptCopy());
+        if (branchDetails.getVatEnabled() != null) branch.setVatEnabled(branchDetails.getVatEnabled());
 
         if (!existing.isPresent()) {
             branch.setPhoto(null);
@@ -188,6 +189,7 @@ public class BranchService {
         dto.setPhoneNumber(branch.getPhoneNumber());
         dto.setReceiptLogo(branch.getReceiptLogo());
         dto.setHasOfficeReceiptCopy(branch.getHasOfficeReceiptCopy());
+        dto.setVatEnabled(branch.getVatEnabled());
         return dto;
     }
 
@@ -235,6 +237,7 @@ public class BranchService {
         dto.setReceiptLogo(branch.getReceiptLogo());
         dto.setFooterNote(branch.getFooterNote());
         dto.setPhoneNumber(branch.getPhoneNumber());
+        dto.setVatEnabled(branch.getVatEnabled());
         return dto;
     }
 }

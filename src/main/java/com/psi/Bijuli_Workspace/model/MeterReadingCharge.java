@@ -28,6 +28,9 @@ public class MeterReadingCharge extends Charge {
     @Column(name = "verified_date")
     private LocalDateTime verifiedDate;
 
+    @Column(name = "invoice_number", length = 50)
+    private String invoiceNumber;
+
     // Constructor to set penalty applicable by default
     public MeterReadingCharge() {
         super();
@@ -81,5 +84,13 @@ public class MeterReadingCharge extends Charge {
 
     public void setVerifiedDate(LocalDateTime verifiedDate) {
         this.verifiedDate = verifiedDate;
+    }
+
+    public String getInvoiceNumber() {
+        return invoiceNumber;
+    }
+
+    public void setInvoiceNumber(String invoiceNumber) {
+        this.invoiceNumber = invoiceNumber;
     }
 }

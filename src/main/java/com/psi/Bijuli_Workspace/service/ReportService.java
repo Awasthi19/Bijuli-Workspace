@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -9,6 +10,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +37,10 @@ import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.PaymentMethodEntry;
 import com.psi.Bijuli_Workspace.dto.reportdto.ReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.UnitConsumptionData;
+import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedInvoiceDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedSummaryDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.VatRuleBreakdownDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Branch;
@@ -44,6 +50,7 @@ import com.psi.Bijuli_Workspace.model.Discount;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
+import com.psi.Bijuli_Workspace.model.Vat;
 import com.psi.Bijuli_Workspace.repository.BranchRepository;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
@@ -51,6 +58,7 @@ import com.psi.Bijuli_Workspace.repository.DiscountRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.PaymentMethodRepository;
+import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
@@ -82,6 +90,9 @@ public class ReportService {
 
     @Autowired
     private DiscountRepository discountRepository;
+
+    @Autowired
+    private VatRepository vatRepository;
 
     private static final DateTimeFormatter ISO_DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
 
@@ -133,6 +144,8 @@ public class ReportService {
 
         // Set charges
         dto.setCharges(reading.getAmount().toString());
+        dto.setInvoiceNumber(reading.getInvoiceNumber());
+        applyVat(dto, reading);
 
         // Process payments
         processMeterReadingPayments(dto, reading);
@@ -175,6 +188,8 @@ public class ReportService {
 
             // Charges
             dto.setCharges(reading.getAmount().toString());
+            dto.setInvoiceNumber(reading.getInvoiceNumber());
+            applyVat(dto, reading);
 
             // Payments
             processMeterReadingPayments(dto, reading);
@@ -204,6 +219,40 @@ public class ReportService {
 
         dto.setReceiptNumbers(receiptNumbers);
         dto.setPaid(paidAmount.toString());
+    }
+
+    private Vat vatFor(Charge charge) {
+        if (!(charge instanceof MeterReadingCharge)) {
+            return null;
+        }
+        return vatRepository.findByChargeId(charge.getId()).orElse(null);
+    }
+
+    private String fmt(BigDecimal v) {
+        return v == null ? null : v.setScale(2, RoundingMode.HALF_UP).toString();
+    }
+
+    private void applyVat(MeterReadingDTO dto, Charge charge) {
+        Vat vat = vatFor(charge);
+        if (vat == null) {
+            return;
+        }
+        dto.setTaxableAmount(fmt(vat.getTaxableAmount()));
+        dto.setVatPercent(fmt(vat.getVatPercent()));
+        dto.setVatAmount(fmt(vat.getVatAmount()));
+    }
+
+    private void applyVat(LedgerReportDTO dto, Charge charge) {
+        if (charge instanceof MeterReadingCharge mrc) {
+            dto.setInvoiceNumber(mrc.getInvoiceNumber());
+        }
+        Vat vat = vatFor(charge);
+        if (vat == null) {
+            return;
+        }
+        dto.setTaxableAmount(fmt(vat.getTaxableAmount()));
+        dto.setVatPercent(fmt(vat.getVatPercent()));
+        dto.setVatAmount(fmt(vat.getVatAmount()));
     }
 
     public Page<LedgerReportDTO> getLedgerDetails(Long customerId, Pageable pageable) {
@@ -265,6 +314,7 @@ public class ReportService {
             dto.setChargeId(entry.getCharge().getId());
             dto.setIsCancelled(entry.getCharge().isCancelled());
             dto.setCancellationDate(entry.getCharge().getCancelledDate());
+            applyVat(dto, entry.getCharge());
         } else if (entry.getReceiptNumber() != null) {
             // This is a payment entry
             dto.setReceiptId(entry.getReceiptNumber().getId());
@@ -313,6 +363,7 @@ public class ReportService {
                 dto.setChargeId(entry.getCharge().getId());
                 dto.setIsCancelled(entry.getCharge().isCancelled());
                 dto.setCancellationDate(entry.getCharge().getCancelledDate());
+                applyVat(dto, entry.getCharge());
             } else if (entry.getReceiptNumber() != null) {
                 // This is a payment entry
                 dto.setReceiptId(entry.getReceiptNumber().getId());
@@ -686,6 +737,103 @@ public class ReportService {
     public Branch getBranchDetails() {
         return branchRepository.findTopByOrderByIdAsc()
                 .orElseThrow(() -> new RuntimeException("No branch data found"));
+    }
+
+    /**
+     * Returns VAT invoices issued within the supplied date range. The issue date
+     * is the meter-reading upload date used when the tax invoice number is assigned.
+     */
+    public List<VatIssuedInvoiceDTO> getVatIssuedInvoices(LocalDate startDate, LocalDate endDate) {
+        validateDateRange(startDate, endDate);
+
+        return vatRepository.findIssuedInvoiceVats(
+                startDate.atStartOfDay(),
+                endDate.plusDays(1).atStartOfDay())
+                .stream()
+                .map(this::toVatIssuedInvoice)
+                .toList();
+    }
+
+    /**
+     * Produces the IRD VAT-issued summary grouped by the VAT percentage applied
+     * to each invoice, followed by totals for the complete date range.
+     */
+    public VatIssuedReportDTO getVatIssuedReport(LocalDate startDate, LocalDate endDate) {
+        List<VatIssuedInvoiceDTO> invoices = getVatIssuedInvoices(startDate, endDate);
+        Map<BigDecimal, List<VatIssuedInvoiceDTO>> invoicesByVatRule = invoices.stream()
+                .collect(Collectors.groupingBy(
+                        VatIssuedInvoiceDTO::vatPercent,
+                        TreeMap::new,
+                        Collectors.toList()));
+
+        List<VatRuleBreakdownDTO> vatRuleBreakdown = invoicesByVatRule.entrySet().stream()
+                .map(entry -> {
+                    VatIssuedSummaryDTO totals = summarizeIssuedInvoices(entry.getValue());
+                    return new VatRuleBreakdownDTO(
+                            entry.getKey(),
+                            totals.invoiceCount(),
+                            totals.taxableAmount(),
+                            totals.vatAmount(),
+                            totals.vatExemptAmount(),
+                            totals.invoiceTotal());
+                })
+                .toList();
+
+        return new VatIssuedReportDTO(
+                startDate,
+                endDate,
+                vatRuleBreakdown,
+                summarizeIssuedInvoices(invoices));
+    }
+
+    private VatIssuedInvoiceDTO toVatIssuedInvoice(Vat vat) {
+        MeterReadingCharge charge = vat.getCharge();
+        return new VatIssuedInvoiceDTO(
+                charge.getInvoiceNumber(),
+                charge.getUploadDate().toLocalDate(),
+                charge.getCustomer().getCustomerNo(),
+                charge.getCustomer().getCustomersNameEnglish(),
+                charge.getCustomer().getPanNumber(),
+                money(vat.getTaxableAmount()),
+                money(vat.getVatPercent()),
+                money(vat.getVatAmount()),
+                money(charge.getAmount())
+                        .subtract(money(vat.getTaxableAmount()))
+                        .subtract(money(vat.getVatAmount())),
+                money(charge.getAmount()));
+    }
+
+    private VatIssuedSummaryDTO summarizeIssuedInvoices(List<VatIssuedInvoiceDTO> invoices) {
+        return new VatIssuedSummaryDTO(
+                invoices.size(),
+                sumIssuedAmount(invoices, VatIssuedInvoiceDTO::taxableAmount),
+                sumIssuedAmount(invoices, VatIssuedInvoiceDTO::vatAmount),
+                sumIssuedAmount(invoices, VatIssuedInvoiceDTO::vatExemptAmount),
+                sumIssuedAmount(invoices, VatIssuedInvoiceDTO::invoiceTotal));
+    }
+
+    private BigDecimal sumIssuedAmount(
+            List<VatIssuedInvoiceDTO> invoices,
+            java.util.function.Function<VatIssuedInvoiceDTO, BigDecimal> amountExtractor) {
+        return invoices.stream()
+                .map(amountExtractor)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal money(BigDecimal amount) {
+        return amount == null
+                ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
+                : amount.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("startDate and endDate are required");
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("startDate must be on or before endDate");
+        }
     }
 
 }

@@ -224,6 +224,75 @@ public class NumberGenerator {
     }
 
     /**
+     * Generates a gapless, race-condition-free tax invoice number.
+     * Format: INV-[YearCode]-XXXX (e.g. INV-HB-0001).
+     *
+     * @return Generated invoice number string
+     */
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public String generateInvoiceNumber() {
+        BSDate today = BSDateConverter.getCurrentBSDate();
+        int bsYear = today.getBsMonth() >= 4 ? today.getBsYear() : today.getBsYear() - 1;
+        String yearCode = convertYearToCode(bsYear);
+
+        String lockKey = "invoice-" + bsYear;
+        ReentrantLock lock = locks.computeIfAbsent(lockKey, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            int attempt = 0;
+            while (attempt < MAX_RETRIES) {
+                try {
+                    return generateInvoiceNumberInternal(bsYear, yearCode);
+                } catch (DataAccessException e) {
+                    attempt++;
+                    log.warn("Invoice generation attempt {} failed for {}: {}", attempt, bsYear, e.getMessage());
+                    if (attempt >= MAX_RETRIES) {
+                        throw new RuntimeException("Failed to generate invoice number after " + MAX_RETRIES + " attempts", e);
+                    }
+                    try {
+                        Thread.sleep(RETRY_DELAY_MS);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException("Invoice generation interrupted", ie);
+                    }
+                }
+            }
+            throw new RuntimeException("Should not reach here");
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private String generateInvoiceNumberInternal(int bsYear, String yearCode) {
+        Integer lastNumber = jdbcTemplate.query("""
+                    SELECT last_number
+                    FROM invoice_counter
+                    WHERE fiscal_year = ?
+                    FOR UPDATE NOWAIT
+                """,
+                rs -> rs.next() ? rs.getInt("last_number") : null,
+                bsYear);
+
+        int nextNumber;
+        if (lastNumber == null) {
+            nextNumber = 1;
+            jdbcTemplate.update("""
+                        INSERT INTO invoice_counter (fiscal_year, last_number)
+                        VALUES (?, 1)
+                    """, bsYear);
+        } else {
+            nextNumber = lastNumber + 1;
+            jdbcTemplate.update("""
+                        UPDATE invoice_counter
+                        SET last_number = ?
+                        WHERE fiscal_year = ?
+                    """, nextNumber, bsYear);
+        }
+
+        return "INV-" + yearCode + "-" + String.format("%04d", nextNumber);
+    }
+
+    /**
      * Converts last two digits of year to letter codes
      * Mapping: 0->J, 1->A, 2->B, 3->C, 4->D, 5->E, 6->F, 7->G, 8->H, 9->I
      * 
@@ -232,8 +301,7 @@ public class NumberGenerator {
      * - 2081 -> 81 -> HA (8->H, 1->A)
      * - 2090 -> 90 -> IJ (9->I, 0->J)
      */
-    private String convertYearToCode(int year) {
-        int lastTwoDigits = year % 100;
+    private String convertYearToCode(int year) {        int lastTwoDigits = year % 100;
         int firstDigit = lastTwoDigits / 10;
         int secondDigit = lastTwoDigits % 10;
 

@@ -13,6 +13,10 @@ public class MeterReadingDTO {
     private String uploadDate;
     private String verifiedDate;
     private String charges;
+    private String invoiceNumber;
+    private String taxableAmount;
+    private String vatPercent;
+    private String vatAmount;
     private List<String> receiptNumbers = new ArrayList<>();
     private String paid;
     
@@ -77,6 +81,34 @@ public class MeterReadingDTO {
     }
     public void setCharges(String charges) {
         this.charges = charges;
+    }
+
+    public String getInvoiceNumber() {
+        return invoiceNumber;
+    }
+    public void setInvoiceNumber(String invoiceNumber) {
+        this.invoiceNumber = invoiceNumber;
+    }
+
+    public String getTaxableAmount() {
+        return taxableAmount;
+    }
+    public void setTaxableAmount(String taxableAmount) {
+        this.taxableAmount = taxableAmount;
+    }
+
+    public String getVatPercent() {
+        return vatPercent;
+    }
+    public void setVatPercent(String vatPercent) {
+        this.vatPercent = vatPercent;
+    }
+
+    public String getVatAmount() {
+        return vatAmount;
+    }
+    public void setVatAmount(String vatAmount) {
+        this.vatAmount = vatAmount;
     }
     
     public List<String> getReceiptNumbers() {

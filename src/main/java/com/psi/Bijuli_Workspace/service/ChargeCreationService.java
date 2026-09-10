@@ -19,13 +19,16 @@ import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
+import com.psi.Bijuli_Workspace.model.Vat;
 import com.psi.Bijuli_Workspace.model.VerifiedMeterReadingDate;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
+import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.repository.VerifiedMeterReadingDateRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
+import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
@@ -47,6 +50,15 @@ public class ChargeCreationService {
 
     @Autowired
     private VerifiedMeterReadingDateRepository verifiedMeterReadingDateRepository;
+
+    @Autowired
+    private VatService vatService;
+
+    @Autowired
+    private VatRepository vatRepository;
+
+    @Autowired
+    private NumberGenerator numberGenerator;
 
     @Transactional
     public void createMeterReadingCharge(MeterReadingChargeDTO dto) {
@@ -87,7 +99,18 @@ public class ChargeCreationService {
         charge.setVerifiedDate(LocalDateTime.now());
         charge.setPenaltyApplicable(true);
 
+        boolean vatEnabled = vatService.isVatEnabled();
+        Vat vat = vatService.computeVat(charge, amount, consumption_units, customer.getCustomerType(), vatEnabled);
+        if (vat != null) {
+            charge.setAmount(amount.add(vat.getVatAmount()));
+            charge.setInvoiceNumber(numberGenerator.generateInvoiceNumber());
+        }
+
         chargeRepository.save(charge);
+        if (vat != null) {
+            vat.setCharge(charge);
+            vatRepository.save(vat);
+        }
         ledgerUtils.addChargeToLedger(charge, "admins");
     }
 
@@ -97,6 +120,9 @@ public class ChargeCreationService {
         int successCount = 0;
         int failureCount = 0;
         StringBuilder errorMessages = new StringBuilder();
+
+        boolean vatEnabled = vatService.isVatEnabled();
+        List<Vat> vatsToSave = new ArrayList<>();
 
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
         int newYear = bsDate.getBsYear();
@@ -161,6 +187,13 @@ public class ChargeCreationService {
                 charge.setVerifiedDate(verifiedDate);
                 charge.setPenaltyApplicable(true);
 
+                Vat vat = vatService.computeVat(charge, amount, consumptionUnits, customer.getCustomerType(), vatEnabled);
+                if (vat != null) {
+                    charge.setAmount(amount.add(vat.getVatAmount()));
+                    charge.setInvoiceNumber(numberGenerator.generateInvoiceNumber());
+                    vatsToSave.add(vat);
+                }
+
                 chargesToLedger.add(charge);
                 successCount++;
 
@@ -175,6 +208,10 @@ public class ChargeCreationService {
         }
 
         if (!chargesToLedger.isEmpty()) {
+            chargeRepository.saveAll(chargesToLedger);
+            if (!vatsToSave.isEmpty()) {
+                vatRepository.saveAll(vatsToSave);
+            }
             ledgerUtils.addChargesToLedgerBatch(chargesToLedger, "admins");
         }
 
@@ -190,6 +227,9 @@ public class ChargeCreationService {
             List<MeterReadingChargeDTO> dtoList) {
 
         List<MeterReadingBatchItemResult> results = new ArrayList<>();
+
+        boolean vatEnabled = vatService.isVatEnabled();
+        List<Vat> vatsToSave = new ArrayList<>();
 
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
         int newYear = bsDate.getBsYear();
@@ -252,6 +292,13 @@ public class ChargeCreationService {
                 charge.setVerifiedDate(verifiedDate);
                 charge.setPenaltyApplicable(true);
 
+                Vat vat = vatService.computeVat(charge, amount, consumptionUnits, customer.getCustomerType(), vatEnabled);
+                if (vat != null) {
+                    charge.setAmount(amount.add(vat.getVatAmount()));
+                    charge.setInvoiceNumber(numberGenerator.generateInvoiceNumber());
+                    vatsToSave.add(vat);
+                }
+
                 chargesToLedger.add(charge);
                 results.add(new MeterReadingBatchItemResult(dto.getCustomerId(), true, "Reading uploaded"));
 
@@ -261,6 +308,10 @@ public class ChargeCreationService {
         }
 
         if (!chargesToLedger.isEmpty()) {
+            chargeRepository.saveAll(chargesToLedger);
+            if (!vatsToSave.isEmpty()) {
+                vatRepository.saveAll(vatsToSave);
+            }
             ledgerUtils.addChargesToLedgerBatch(chargesToLedger, "admins");
         }
 

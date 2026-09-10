@@ -41,6 +41,9 @@ public class Branch {
 
     private Boolean hasOfficeReceiptCopy;
 
+    @Column(name = "vat_enabled")
+    private Boolean vatEnabled = false;
+
     // Getters and Setters
     public Long getId() {
         return id;
@@ -136,5 +139,13 @@ public class Branch {
 
     public void setHasOfficeReceiptCopy(Boolean hasOfficeReceiptCopy) {
         this.hasOfficeReceiptCopy = hasOfficeReceiptCopy;
+    }
+
+    public Boolean getVatEnabled() {
+        return vatEnabled;
+    }
+
+    public void setVatEnabled(Boolean vatEnabled) {
+        this.vatEnabled = vatEnabled;
     }
 }

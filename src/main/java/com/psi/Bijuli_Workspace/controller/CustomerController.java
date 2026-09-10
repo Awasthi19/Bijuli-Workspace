@@ -80,6 +80,7 @@ public class CustomerController {
             @RequestParam(required = false) Long customerTypeId,
             @RequestParam(required = false) Long ampereRatingId,
             @RequestParam(required = false) Long transformerId,
+            @RequestParam(required = false) Long zoneId,
             @RequestParam(required = false) String cno,
             @RequestParam(required = false) String mobile,
             @RequestParam(required = false) String sort,
@@ -90,7 +91,7 @@ public class CustomerController {
 
         Pageable pageable = PageRequest.of(page, size);
         Page<CustomerFullDetailDTO> customers = customerService.getCustomersWithFullDetails(
-                active, gender, customerTypeId, ampereRatingId, transformerId, cno, mobile, sort,
+                active, gender, customerTypeId, ampereRatingId, transformerId, zoneId, cno, mobile, sort,
                 cnoList, cnameList, cnoFrom, cnoTo, pageable);
 
         return ResponseEntity.ok(customers);

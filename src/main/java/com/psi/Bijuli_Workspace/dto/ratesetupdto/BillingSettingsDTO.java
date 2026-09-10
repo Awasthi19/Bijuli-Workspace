@@ -3,15 +3,18 @@ package com.psi.Bijuli_Workspace.dto.ratesetupdto;
 import java.util.List;
 
 import com.psi.Bijuli_Workspace.dto.reportdto.TransformerDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.ZoneDTO;
 
 public class BillingSettingsDTO {
     private List<AmpereRatingDTO> ampereRatings;
     private List<CustomerTypeDTO> customerTypes;
     private List<TransformerDTO> transformers;
+    private List<ZoneDTO> zones;
     private List<SetupChargeDTO> setupCharges;
     private List<SetupSubchargeDTO> setupSubcharges;
     private List<RateDTO> consumptionRates;
     private List<RateDTO> penaltyRates;
+    private List<VatRuleDTO> vatRules;
 
     // Getters and Setters
     public List<AmpereRatingDTO> getAmpereRatings() {
@@ -62,11 +65,27 @@ public class BillingSettingsDTO {
         this.penaltyRates = penaltyRates;
     }
 
+    public List<VatRuleDTO> getVatRules() {
+        return vatRules;
+    }
+
+    public void setVatRules(List<VatRuleDTO> vatRules) {
+        this.vatRules = vatRules;
+    }
+
     public List<TransformerDTO> getTransformers() {
         return transformers;
     }
     public void setTransformers(List<TransformerDTO> transformers) {
         this.transformers = transformers;
+    }
+
+    public List<ZoneDTO> getZones() {
+        return zones;
+    }
+
+    public void setZones(List<ZoneDTO> zones) {
+        this.zones = zones;
     }
 
 }

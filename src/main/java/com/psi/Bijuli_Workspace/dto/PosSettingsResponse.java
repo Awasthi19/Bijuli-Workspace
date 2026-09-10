@@ -6,6 +6,7 @@ public class PosSettingsResponse {
     private String receiptLogo;
     private String footerNote;
     private String phoneNumber;
+    private Boolean vatEnabled;
 
     public Long getBranchId() {
         return branchId;
@@ -45,5 +46,13 @@ public class PosSettingsResponse {
 
     public void setPhoneNumber(String phoneNumber) {
         this.phoneNumber = phoneNumber;
+    }
+
+    public Boolean getVatEnabled() {
+        return vatEnabled;
+    }
+
+    public void setVatEnabled(Boolean vatEnabled) {
+        this.vatEnabled = vatEnabled;
     }
 }
