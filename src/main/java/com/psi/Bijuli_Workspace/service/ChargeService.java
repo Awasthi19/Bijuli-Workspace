@@ -54,8 +54,8 @@ public class ChargeService {
                 paymentMethod);
     }
 
-    public void cancelCharge(Long chargeId, String cancelledBy) {
-        cancellationService.cancelCharge(chargeId, cancelledBy);
+    public String cancelCharge(Long chargeId, String cancelledBy) {
+        return cancellationService.cancelCharge(chargeId, cancelledBy);
     }
 
     public void cancelPayment(String receiptNumber, String cancelledBy) {

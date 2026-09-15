@@ -7,11 +7,15 @@ import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import jakarta.persistence.LockModeType;
+
 import com.psi.Bijuli_Workspace.dto.additional_report.MeterRankingFlatDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingReportProjection;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 
@@ -20,6 +24,17 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
     Optional<MeterReadingCharge> findTopByCustomerIdOrderByYearDescMonthDesc(Long customerId);
 
     Optional<MeterReadingCharge> findByInvoiceNumber(String invoiceNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM MeterReadingCharge m JOIN FETCH m.customer WHERE m.invoiceNumber = :invoiceNumber")
+    Optional<MeterReadingCharge> findByInvoiceNumberForUpdate(@Param("invoiceNumber") String invoiceNumber);
+
+    List<MeterReadingCharge> findByInvoiceNumberIsNotNullAndCancelledFalseOrderByUploadDateAsc();
+
+    List<MeterReadingCharge> findByInvoiceNumberIsNotNullAndInvoiceCancelledFalseOrderByUploadDateAsc();
+
+    List<MeterReadingCharge> findByYearAndMonthAndInvoiceNumberIsNotNullAndInvoiceCancelledFalseOrderByUploadDateAsc(
+            int year, int month);
 
     MeterReadingCharge findTopByCustomerAndCancelledFalseOrderByIdDesc(Customer customer);
 
@@ -48,32 +63,33 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
 
     @Query(value = """
             SELECT
-                c.id,
-                c.customer_id,
-                c.amount,
-                c.paid,
-                c.paid_date,
-                c.cancelled,
-                c.cancelled_date,
-                c.created_date,
-                c.penalty_applicable,
-                c.charge_type,
-
-                mrc.year,
-                mrc.month,
-                mrc.reading,
-                mrc.consumption_units,
-                mrc.upload_date,
-                mrc.verified_date,
-                mrc.invoice_number
+                c.id AS id,
+                c.amount AS amount,
+                mrc.year AS year,
+                mrc.month AS month,
+                mrc.reading AS reading,
+                mrc.consumption_units AS "consumptionUnits",
+                mrc.upload_date AS "uploadDate",
+                mrc.verified_date AS "verifiedDate",
+                mrc.invoice_number AS "invoiceNumber"
             FROM charge c
             JOIN meter_reading_charge mrc ON c.id = mrc.id
             WHERE c.customer_id = :customerId
               AND c.cancelled = false
               AND c.charge_type = 'M'
             ORDER BY mrc.upload_date DESC
-            """, nativeQuery = true)
-    Page<MeterReadingCharge> getMeterReadingsForCustomer(@Param("customerId") Long customerId, Pageable pageable);
+            """,
+            countQuery = """
+            SELECT COUNT(*)
+            FROM charge c
+            JOIN meter_reading_charge mrc ON c.id = mrc.id
+            WHERE c.customer_id = :customerId
+              AND c.cancelled = false
+              AND c.charge_type = 'M'
+            """,
+            nativeQuery = true)
+    Page<MeterReadingReportProjection> getMeterReadingsForCustomer(
+            @Param("customerId") Long customerId, Pageable pageable);
 
     @Query(value = """
             WITH latest_readings AS (

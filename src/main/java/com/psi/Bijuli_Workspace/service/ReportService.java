@@ -32,6 +32,7 @@ import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.MeterReadingReportProjection;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyChargeReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MonthlyRange;
 import com.psi.Bijuli_Workspace.dto.reportdto.PaymentMethodEntry;
@@ -98,7 +99,7 @@ public class ReportService {
 
     public Page<MeterReadingDTO> getMeterReadingDetails(Long customerId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
-        Page<MeterReadingCharge> readings = meterReadingChargeRepository.getMeterReadingsForCustomer(customerId,
+        Page<MeterReadingReportProjection> readings = meterReadingChargeRepository.getMeterReadingsForCustomer(customerId,
                 pageable);
         return readings.map(this::convertToMeterReadingDTO);
     }
@@ -149,6 +150,37 @@ public class ReportService {
 
         // Process payments
         processMeterReadingPayments(dto, reading);
+
+        return dto;
+    }
+
+    /**
+     * Converts the lightweight paginated report projection without loading
+     * CBMS/synchronization columns from MeterReadingCharge.
+     */
+    private MeterReadingDTO convertToMeterReadingDTO(MeterReadingReportProjection reading) {
+        MeterReadingDTO dto = new MeterReadingDTO();
+
+        dto.setChargeId(reading.getId());
+        dto.setYear(reading.getYear());
+        dto.setMonth(reading.getMonth());
+        dto.setCurrentReading(reading.getReading());
+        dto.setPreviousReading(reading.getConsumptionUnits() > 0
+                ? reading.getReading() - reading.getConsumptionUnits()
+                : 0);
+        dto.setConsumptionUnits(reading.getConsumptionUnits());
+
+        if (reading.getUploadDate() != null) {
+            dto.setUploadDate(reading.getUploadDate().toString());
+        }
+        if (reading.getVerifiedDate() != null) {
+            dto.setVerifiedDate(reading.getVerifiedDate().toString());
+        }
+
+        dto.setCharges(reading.getAmount().toString());
+        dto.setInvoiceNumber(reading.getInvoiceNumber());
+        applyVat(dto, reading.getId());
+        processMeterReadingPayments(dto, reading.getId());
 
         return dto;
     }
@@ -204,7 +236,11 @@ public class ReportService {
      * Process payments for a meter reading and updates the DTO
      */
     private void processMeterReadingPayments(MeterReadingDTO dto, MeterReadingCharge reading) {
-        List<ChargePayment> payments = reading.getPayments();
+        processMeterReadingPayments(dto, reading.getId());
+    }
+
+    private void processMeterReadingPayments(MeterReadingDTO dto, Long chargeId) {
+        List<ChargePayment> payments = chargePaymentRepository.findByChargeId(chargeId);
         List<String> receiptNumbers = new ArrayList<>();
         BigDecimal paidAmount = BigDecimal.ZERO;
 
@@ -226,6 +262,16 @@ public class ReportService {
             return null;
         }
         return vatRepository.findByChargeId(charge.getId()).orElse(null);
+    }
+
+    private void applyVat(MeterReadingDTO dto, Long chargeId) {
+        Vat vat = vatRepository.findByChargeId(chargeId).orElse(null);
+        if (vat == null) {
+            return;
+        }
+        dto.setTaxableAmount(fmt(vat.getTaxableAmount()));
+        dto.setVatPercent(fmt(vat.getVatPercent()));
+        dto.setVatAmount(fmt(vat.getVatAmount()));
     }
 
     private String fmt(BigDecimal v) {
@@ -557,6 +603,7 @@ public class ReportService {
                     DailyChargeReportDTO dto = new DailyChargeReportDTO();
                     dto.setTransaction_date(formattedBSDate);
                     dto.setTariff(report.getTariff());
+                    dto.setVat_collected(report.getVat_collected());
                     dto.setAdministrative_charge(report.getAdministrative_charge());
                     dto.setPenalty_charge(report.getPenalty_charge());
                     dto.setTotal_charges(report.getTotal_charges());
@@ -627,6 +674,7 @@ public class ReportService {
 
             // Initialize with zero values
             rangeSum.setTariff(BigDecimal.ZERO);
+            rangeSum.setVat_collected(BigDecimal.ZERO);
             rangeSum.setAdministrative_charge(BigDecimal.ZERO);
             rangeSum.setPenalty_charge(BigDecimal.ZERO);
             rangeSum.setTotal_charges(BigDecimal.ZERO);
@@ -648,6 +696,7 @@ public class ReportService {
 
                     // Add values safely (handling null values)
                     rangeSum.setTariff(safeAdd(rangeSum.getTariff(), dailyReport.getTariff()));
+                    rangeSum.setVat_collected(safeAdd(rangeSum.getVat_collected(), dailyReport.getVat_collected()));
                     rangeSum.setAdministrative_charge(
                             safeAdd(rangeSum.getAdministrative_charge(), dailyReport.getAdministrative_charge()));
                     rangeSum.setPenalty_charge(safeAdd(rangeSum.getPenalty_charge(), dailyReport.getPenalty_charge()));

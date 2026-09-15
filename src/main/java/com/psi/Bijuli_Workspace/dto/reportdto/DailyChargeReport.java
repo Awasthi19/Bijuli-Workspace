@@ -10,6 +10,7 @@ import java.time.LocalDate;
 public interface DailyChargeReport {
     LocalDate getTransaction_date();
     BigDecimal getTariff();
+    BigDecimal getVat_collected();
     BigDecimal getAdministrative_charge();
     BigDecimal getPenalty_charge();
     BigDecimal getTotal_charges();

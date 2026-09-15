@@ -20,6 +20,14 @@ public class TaxInvoiceDTO {
 
     private String invoiceDate;
     private String chargeDescription;
+    private int printCount;
+    private String copyLabel;
+    private boolean synced;
+    private boolean exported;
+    private boolean invoiceCancelled;
+    private String cbmsStatus;
+    private String cbmsResponseCode;
+    private String cbmsMessage;
 
     public String getInvoiceNumber() {
         return invoiceNumber;
@@ -124,4 +132,21 @@ public class TaxInvoiceDTO {
     public void setChargeDescription(String chargeDescription) {
         this.chargeDescription = chargeDescription;
     }
+
+    public int getPrintCount() { return printCount; }
+    public void setPrintCount(int printCount) { this.printCount = printCount; }
+    public String getCopyLabel() { return copyLabel; }
+    public void setCopyLabel(String copyLabel) { this.copyLabel = copyLabel; }
+    public boolean isSynced() { return synced; }
+    public void setSynced(boolean synced) { this.synced = synced; }
+    public boolean isExported() { return exported; }
+    public void setExported(boolean exported) { this.exported = exported; }
+    public boolean isInvoiceCancelled() { return invoiceCancelled; }
+    public void setInvoiceCancelled(boolean invoiceCancelled) { this.invoiceCancelled = invoiceCancelled; }
+    public String getCbmsStatus() { return cbmsStatus; }
+    public void setCbmsStatus(String cbmsStatus) { this.cbmsStatus = cbmsStatus; }
+    public String getCbmsMessage() { return cbmsMessage; }
+    public void setCbmsMessage(String cbmsMessage) { this.cbmsMessage = cbmsMessage; }
+    public String getCbmsResponseCode() { return cbmsResponseCode; }
+    public void setCbmsResponseCode(String cbmsResponseCode) { this.cbmsResponseCode = cbmsResponseCode; }
 }

@@ -12,6 +12,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.psi.Bijuli_Workspace.dto.DashboardData;
 import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
@@ -34,10 +37,12 @@ import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.Branch;
+import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
 import com.psi.Bijuli_Workspace.service.AdditionalReportService;
 import com.psi.Bijuli_Workspace.service.CustomerService;
 import com.psi.Bijuli_Workspace.service.MeterRankingService;
 import com.psi.Bijuli_Workspace.service.ReportService;
+import com.psi.Bijuli_Workspace.service.SalesRegisterExportService;
 
 @RestController
 @RequestMapping("/api/report")
@@ -54,6 +59,12 @@ public class ReportController {
 
     @Autowired
     private MeterRankingService meterRankingService;
+
+    @Autowired
+    private SalesRegisterExportService salesRegisterExportService;
+
+    @Autowired
+    private ChargeReportRepository chargeReportRepository;
 
     @GetMapping("/meter-reading")
     public ResponseEntity<Page<MeterReadingDTO>> getMeterReadings(
@@ -164,6 +175,13 @@ public class ReportController {
         return ResponseEntity.ok(report);
     }
 
+    @GetMapping("/cancelled-invoices")
+    public ResponseEntity<List<CancelledInvoiceDTO>> getCancelledInvoices(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(chargeReportRepository.findCancelledInvoices(startDate, endDate));
+    }
+
     @GetMapping("/unit-consumption-report")
     public ResponseEntity<Map<String, Object>> getUnitConsumptionReport(@RequestParam int year,
             @RequestParam int month) {
@@ -182,6 +200,22 @@ public class ReportController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return ResponseEntity.ok(reportService.getVatIssuedReport(startDate, endDate));
+    }
+
+    @PostMapping("/vat-issued/export")
+    public ResponseEntity<byte[]> exportVatIssuedReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            org.springframework.security.core.Authentication authentication) {
+        String user = authentication == null ? "system" : authentication.getName();
+        var result = salesRegisterExportService.export(startDate, endDate, user);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.parseMediaType("text/csv"));
+        headers.set(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=sales-register-" + startDate + "-to-" + endDate + ".csv");
+        headers.set("X-Invoices-Exported", Integer.toString(result.invoiceCount()));
+        headers.set("X-Invoices-Synced", Integer.toString(result.syncedCount()));
+        headers.set("X-Invoices-Sync-Failed", Integer.toString(result.failedSyncCount()));
+        return ResponseEntity.ok().headers(headers).body(result.content());
     }
 
 }

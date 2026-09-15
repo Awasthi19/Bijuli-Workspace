@@ -9,6 +9,7 @@ public class BranchResponse {
     private String address;
     private String email;
     private String mobile;
+    private String panNumber;
     private String footerNote;
     private String phoneNumber;
     private String receiptLogo;
@@ -38,6 +39,9 @@ public class BranchResponse {
 
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile; }
+
+    public String getPanNumber() { return panNumber; }
+    public void setPanNumber(String panNumber) { this.panNumber = panNumber; }
 
     public String getFooterNote() { return footerNote; }
     public void setFooterNote(String footerNote) { this.footerNote = footerNote; }

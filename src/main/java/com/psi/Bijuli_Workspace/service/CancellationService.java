@@ -16,6 +16,8 @@ import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
+import com.psi.Bijuli_Workspace.dto.CreditNoteResponse;
+import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
@@ -48,15 +50,37 @@ public class CancellationService {
     @Autowired
     private LedgerUtils ledgerUtils;
 
-    @Transactional
-    public void cancelCharge(Long chargeId, String cancelledBy) {
+    @Autowired
+    private AuditTrailService auditTrailService;
 
-        Charge charge = chargeRepository.findById(chargeId)
+    @Autowired
+    private CreditNoteService creditNoteService;
+
+    @Transactional
+    public String cancelCharge(Long chargeId, String cancelledBy) {
+
+        Charge charge = chargeRepository.findByIdForUpdate(chargeId)
                 .orElseThrow(() -> new RuntimeException("Charge not found with ID: " + chargeId));
 
         // A repeated request must not create a second ledger reversal.
         if (charge.isCancelled()) {
+            auditTrailService.recordFailure("CHARGE", chargeId, "CANCELLATION_BLOCKED", cancelledBy,
+                    invoiceNumber(charge), "Charge is already cancelled", null);
             throw new IllegalStateException("Charge is already cancelled: " + chargeId);
+        }
+
+        // A synchronized/exported invoice is reversed through a credit note.
+        // The charge is cancelled locally, but the original invoice itself is
+        // not marked invoice_cancelled; the credit note is its reversal.
+        if (charge instanceof MeterReadingCharge invoice && (invoice.isSynced() || invoice.isExported())) {
+            CreditNoteResponse creditNote = creditNoteService.createForCancellation(invoice, cancelledBy);
+            markCancelled(charge);
+            chargeRepository.save(charge);
+            auditTrailService.record("INVOICE", chargeId, "CREDIT_NOTE_CREATED_FOR_CANCELLATION", cancelledBy,
+                    invoice.getInvoiceNumber(), true, null, creditNote.creditNoteNumber(), null);
+            auditTrailService.record("CHARGE", chargeId, "CHARGE_CANCELLED_FOR_CREDIT_NOTE", cancelledBy,
+                    invoice.getInvoiceNumber(), true, "cancelled=false", "cancelled=true", null);
+            return creditNote.creditNoteNumber();
         }
 
         // ✅ BUSINESS RULE: Cannot cancel paid charges
@@ -136,8 +160,10 @@ public class CancellationService {
          * Cancel main charge
          * ----------------------------------
          */
-        charge.setCancelled(true);
-        charge.setCancelledDate(LocalDateTime.now());
+        markCancelled(charge);
+        if (charge instanceof MeterReadingCharge invoice) {
+            invoice.setInvoiceCancelled(true);
+        }
         charge.setPaid(false);
         charge.setPaidDate(null);
         chargeRepository.save(charge);
@@ -170,6 +196,18 @@ public class CancellationService {
                 currentBalance.subtract(totalChargeImpact));
 
         ledgerEntryRepository.save(reversalEntry);
+        auditTrailService.record("CHARGE", chargeId, "INVOICE_CANCELLED", cancelledBy,
+                invoiceNumber(charge), true, "cancelled=false", "cancelled=true", null);
+        return null;
+    }
+
+    private void markCancelled(Charge charge) {
+        charge.setCancelled(true);
+        charge.setCancelledDate(LocalDateTime.now());
+    }
+
+    private String invoiceNumber(Charge charge) {
+        return charge instanceof MeterReadingCharge invoice ? invoice.getInvoiceNumber() : null;
     }
 
     /**

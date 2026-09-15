@@ -1,0 +1,20 @@
+package com.psi.Bijuli_Workspace.dto.ird;
+
+import java.math.BigDecimal;
+
+public record IrdSalesRowDTO(
+        String date,
+        String invoiceNumber,
+        String buyerName,
+        String buyerPan,
+        BigDecimal vatExemptAmount,
+        BigDecimal taxableAmount,
+        BigDecimal vatAmount,
+        BigDecimal totalInvoiceAmount,
+        int bsYear,
+        int bsMonth,
+        boolean synced,
+        String synchronizationStatus,
+        String cbmsResponseCode,
+        String cbmsMessage) {
+}

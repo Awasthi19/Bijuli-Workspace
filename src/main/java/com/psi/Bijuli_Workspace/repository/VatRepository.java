@@ -24,7 +24,7 @@ public interface VatRepository extends JpaRepository<Vat, Long> {
             FROM Vat v
             JOIN FETCH v.charge charge
             JOIN FETCH charge.customer customer
-            WHERE charge.cancelled = false
+            WHERE charge.invoiceCancelled = false
               AND charge.invoiceNumber IS NOT NULL
               AND TRIM(charge.invoiceNumber) <> ''
               AND charge.uploadDate >= :startDateTime
@@ -34,6 +34,9 @@ public interface VatRepository extends JpaRepository<Vat, Long> {
     List<Vat> findIssuedInvoiceVats(
             @Param("startDateTime") LocalDateTime startDateTime,
             @Param("endDateTime") LocalDateTime endDateTime);
+
+    @Query("SELECT v FROM Vat v WHERE v.charge.id IN :chargeIds")
+    List<Vat> findByChargeIds(@Param("chargeIds") List<Long> chargeIds);
 
     @Query("SELECT v.charge.id, v.vatAmount FROM Vat v WHERE v.charge.id IN :chargeIds")
     List<Object[]> findVatAmountsByChargeIds(@Param("chargeIds") List<Long> chargeIds);

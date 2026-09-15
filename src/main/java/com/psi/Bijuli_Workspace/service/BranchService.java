@@ -76,6 +76,7 @@ public class BranchService {
         if (branchDetails.getAddress() != null) branch.setAddress(branchDetails.getAddress());
         if (branchDetails.getEmail() != null) branch.setEmail(branchDetails.getEmail());
         if (branchDetails.getMobile() != null) branch.setMobile(branchDetails.getMobile());
+        if (branchDetails.getPanNumber() != null) branch.setPanNumber(branchDetails.getPanNumber());
         if (branchDetails.getFooterNote() != null) branch.setFooterNote(branchDetails.getFooterNote());
         if (branchDetails.getPhoneNumber() != null) branch.setPhoneNumber(branchDetails.getPhoneNumber());
         if (branchDetails.getHasOfficeReceiptCopy() != null) branch.setHasOfficeReceiptCopy(branchDetails.getHasOfficeReceiptCopy());
@@ -185,6 +186,7 @@ public class BranchService {
         dto.setAddress(branch.getAddress());
         dto.setEmail(branch.getEmail());
         dto.setMobile(branch.getMobile());
+        dto.setPanNumber(branch.getPanNumber());
         dto.setFooterNote(branch.getFooterNote());
         dto.setPhoneNumber(branch.getPhoneNumber());
         dto.setReceiptLogo(branch.getReceiptLogo());

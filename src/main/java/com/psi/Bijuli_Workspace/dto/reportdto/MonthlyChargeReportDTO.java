@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 public class MonthlyChargeReportDTO {
     private BigDecimal tariff;
+    private BigDecimal vat_collected;
     private BigDecimal administrative_charge;
     private BigDecimal penalty_charge;
     private BigDecimal total_charges;
@@ -35,6 +36,14 @@ public class MonthlyChargeReportDTO {
 
     public void setTariff(BigDecimal tariff) {
         this.tariff = tariff;
+    }
+
+    public BigDecimal getVat_collected() {
+        return vat_collected;
+    }
+
+    public void setVat_collected(BigDecimal vat_collected) {
+        this.vat_collected = vat_collected;
     }
 
     public BigDecimal getAdministrative_charge() {

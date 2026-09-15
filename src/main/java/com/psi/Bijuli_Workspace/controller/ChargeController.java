@@ -290,13 +290,16 @@ public class ChargeController {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String cancelledBy = authentication.getName();
 
-        chargeService.cancelCharge(chargeId, cancelledBy);
+        String creditNoteNumber = chargeService.cancelCharge(chargeId, cancelledBy);
         ActivityLogger.log(
                 cancelledBy,
                 null,
                 "Cancelled by: " + cancelledBy,
                 chargeId.toString());
-        return ResponseEntity.ok("Charge cancelled and ledger updated");
+        String message = creditNoteNumber == null
+                ? "Charge cancelled and ledger updated"
+                : "Credit note created; invoice was not marked cancelled: " + creditNoteNumber;
+        return ResponseEntity.ok(message);
     }
 
     @PostMapping("/cancel-payment")
@@ -317,6 +320,13 @@ public class ChargeController {
     @GetMapping("/tax-invoice")
     public ResponseEntity<TaxInvoiceDTO> getTaxInvoice(@RequestParam String invoiceNumber) {
         return ResponseEntity.ok(taxInvoiceService.getTaxInvoice(invoiceNumber));
+    }
+
+    @GetMapping("/tax-invoice/{invoiceNumber}/print")
+    public ResponseEntity<TaxInvoiceDTO> printTaxInvoice(@PathVariable String invoiceNumber,
+            Authentication authentication) {
+        String username = authentication == null ? "system" : authentication.getName();
+        return ResponseEntity.ok(taxInvoiceService.printTaxInvoice(invoiceNumber, username));
     }
 
 }

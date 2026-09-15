@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentRawDTO;
@@ -48,14 +49,22 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                     DATE(cp.paid_date) AS date,
                     SUM(CASE WHEN cp.receipt_number_id IS NULL AND cp.cancelled = false
                          THEN cp.amount ELSE 0 END) AS prev_advance_payment,
-                    SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false AND c.charge_type = 'M'
+                    SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false
+                         AND m.invoice_cancelled = false
+                         AND c.charge_type = 'M'
                          THEN cp.amount ELSE 0 END) AS tariff,
+                    SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false
+                         AND m.invoice_cancelled = false
+                         AND c.charge_type = 'M'
+                         THEN cp.amount * COALESCE(v.vat_amount, 0) / NULLIF(c.amount, 0) ELSE 0 END) AS vat_collected,
                     SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false AND c.charge_type = 'A'
                          THEN cp.amount ELSE 0 END) AS administrative,
                     SUM(CASE WHEN cp.receipt_number_id IS NOT NULL AND cp.cancelled = false AND c.charge_type = 'P'
                          THEN cp.amount ELSE 0 END) AS penalty
                 FROM charge_payment cp
                 LEFT JOIN charge c ON cp.charge_id = c.id
+                LEFT JOIN meter_reading_charge m ON m.id = c.id
+                LEFT JOIN vat v ON v.charge_id = c.id
                 WHERE cp.paid_date >= :startDate AND cp.paid_date <= DATE(:endDate) + INTERVAL '1 day'
                 GROUP BY DATE(cp.paid_date)
             ),
@@ -74,7 +83,8 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
 
             SELECT
                 dr.date AS transaction_date,
-                COALESCE(SUM(cd.tariff), 0) AS tariff,
+                COALESCE(SUM(cd.tariff), 0) - COALESCE(SUM(cd.vat_collected), 0) AS tariff,
+                COALESCE(SUM(cd.vat_collected), 0) AS vat_collected,
                 COALESCE(SUM(cd.administrative), 0) AS administrative_charge,
                 COALESCE(SUM(cd.penalty), 0) AS penalty_charge,
                 COALESCE(SUM(cd.tariff), 0) + COALESCE(SUM(cd.administrative), 0) + COALESCE(SUM(cd.penalty), 0) AS total_charges,
@@ -127,6 +137,29 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                 COALESCE(c.cancelled_date, c.paid_date)
             """, nativeQuery = true)
     List<CancelledChargeDTO> findChargesInDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    @Query(value = """
+            SELECT
+                c.id AS charge_id,
+                m.invoice_number AS invoice_number,
+                c.amount AS invoice_total,
+                cust.id AS customer_id,
+                cust.customers_name_english AS customer_name,
+                c.cancelled_date AS cancelled_date,
+                'CANCELLED' AS status
+            FROM charge c
+            JOIN meter_reading_charge m ON c.id = m.id
+            JOIN customer cust ON c.customer_id = cust.id
+            WHERE m.invoice_cancelled = true
+              AND m.invoice_number IS NOT NULL
+              AND TRIM(m.invoice_number) <> ''
+              AND c.cancelled_date >= :startDate
+              AND c.cancelled_date < DATE(:endDate) + INTERVAL '1 day'
+            ORDER BY c.cancelled_date DESC, c.id DESC
+            """, nativeQuery = true)
+    List<CancelledInvoiceDTO> findCancelledInvoices(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
 

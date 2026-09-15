@@ -30,6 +30,9 @@ public class Branch {
     private String email;
     private String mobile;
 
+    @Column(name = "pan_number", length = 50)
+    private String panNumber;
+
     // POS Fields
     @Column(length = 255)
     private String receiptLogo;
@@ -91,6 +94,14 @@ public class Branch {
 
     public void setMobile(String mobile) {
         this.mobile = mobile;
+    }
+
+    public String getPanNumber() {
+        return panNumber;
+    }
+
+    public void setPanNumber(String panNumber) {
+        this.panNumber = panNumber;
     }
 
     public String getPhoto() {

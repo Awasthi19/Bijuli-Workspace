@@ -11,6 +11,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
 import com.psi.Bijuli_Workspace.dto.MeterInfoDTO;
@@ -59,6 +61,9 @@ public class ChargeCreationService {
 
     @Autowired
     private NumberGenerator numberGenerator;
+
+    @Autowired
+    private AuditTrailService auditTrailService;
 
     @Transactional
     public void createMeterReadingCharge(MeterReadingChargeDTO dto) {
@@ -110,6 +115,7 @@ public class ChargeCreationService {
         if (vat != null) {
             vat.setCharge(charge);
             vatRepository.save(vat);
+            recordInvoiceIssuance(charge);
         }
         ledgerUtils.addChargeToLedger(charge, "admins");
     }
@@ -212,6 +218,8 @@ public class ChargeCreationService {
             if (!vatsToSave.isEmpty()) {
                 vatRepository.saveAll(vatsToSave);
             }
+            chargesToLedger.stream().filter(c -> c.getInvoiceNumber() != null)
+                    .forEach(this::recordInvoiceIssuance);
             ledgerUtils.addChargesToLedgerBatch(chargesToLedger, "admins");
         }
 
@@ -312,6 +320,8 @@ public class ChargeCreationService {
             if (!vatsToSave.isEmpty()) {
                 vatRepository.saveAll(vatsToSave);
             }
+            chargesToLedger.stream().filter(c -> c.getInvoiceNumber() != null)
+                    .forEach(this::recordInvoiceIssuance);
             ledgerUtils.addChargesToLedgerBatch(chargesToLedger, "admins");
         }
 
@@ -336,6 +346,19 @@ public class ChargeCreationService {
         ledgerUtils.addChargeToLedger(charge, entryBy);
 
         return charge.getId();
+    }
+
+    private void recordInvoiceIssuance(MeterReadingCharge charge) {
+        String user = currentUser();
+        auditTrailService.record("INVOICE", charge.getId(), "INVOICE_CREATED", user,
+                charge.getInvoiceNumber(), true, null, "is_synced=false,is_exported=false", null);
+        auditTrailService.record("INVOICE", charge.getId(), "INVOICE_ISSUED", user,
+                charge.getInvoiceNumber(), true, null, charge.getInvoiceNumber(), null);
+    }
+
+    private String currentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication == null ? "system" : authentication.getName();
     }
 
     @Transactional
