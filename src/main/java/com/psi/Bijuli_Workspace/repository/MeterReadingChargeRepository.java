@@ -3,6 +3,7 @@ package com.psi.Bijuli_Workspace.repository;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.time.LocalDateTime;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,6 +36,21 @@ public interface MeterReadingChargeRepository extends JpaRepository<MeterReading
 
     List<MeterReadingCharge> findByYearAndMonthAndInvoiceNumberIsNotNullAndInvoiceCancelledFalseOrderByUploadDateAsc(
             int year, int month);
+
+    @Query("""
+            SELECT m
+            FROM MeterReadingCharge m
+            JOIN FETCH m.customer
+            WHERE m.invoiceCancelled = true
+              AND m.invoiceNumber IS NOT NULL
+              AND TRIM(m.invoiceNumber) <> ''
+              AND m.cancelledDate >= :startDateTime
+              AND m.cancelledDate < :endDateTime
+            ORDER BY m.cancelledDate DESC, m.id DESC
+            """)
+    List<MeterReadingCharge> findCancelledInvoiceCharges(
+            @Param("startDateTime") LocalDateTime startDateTime,
+            @Param("endDateTime") LocalDateTime endDateTime);
 
     MeterReadingCharge findTopByCustomerAndCancelledFalseOrderByIdDesc(Customer customer);
 

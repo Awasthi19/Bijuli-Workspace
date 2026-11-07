@@ -4,7 +4,7 @@ import com.psi.Bijuli_Workspace.dto.CbmsSyncResult;
 import java.util.List;
 
 public record IrdSubmissionResponse(
-        IrdPeriodSummaryDTO summary,
+        IrdPeriodListDTO summary,
         List<CbmsSyncResult> invoiceResults,
         List<CbmsSyncResult> creditNoteResults) {
 }

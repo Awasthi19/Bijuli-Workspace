@@ -293,6 +293,161 @@ public class NumberGenerator {
     }
 
     /**
+     * Generates a fiscal-year based purchase number.
+     * Format: PUR-[YearCode]-XXXX (for example, PUR-HB-0001).
+     */
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public String generatePurchaseNumber() {
+        return generatePurchaseDocumentNumber("purchase-" + fiscalYearForToday(), "purchase_counter", "PUR");
+    }
+
+    /**
+     * Generates a fiscal-year based purchase return/debit-note number.
+     * Format: DN-[YearCode]-XXXX (for example, DN-HB-0001).
+     */
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public String generatePurchaseReturnNumber() {
+        return generatePurchaseDocumentNumber("purchase-return-" + fiscalYearForToday(),
+                "purchase_return_counter", "DN");
+    }
+
+    private String generatePurchaseDocumentNumber(String lockKey, String counterTable, String prefix) {
+        BSDate today = BSDateConverter.getCurrentBSDate();
+        int bsYear = today.getBsMonth() >= 4 ? today.getBsYear() : today.getBsYear() - 1;
+        String yearCode = convertYearToCode(bsYear);
+        ReentrantLock lock = locks.computeIfAbsent(lockKey, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            int attempt = 0;
+            while (attempt < MAX_RETRIES) {
+                try {
+                    return generatePurchaseDocumentNumberInternal(bsYear, yearCode, counterTable, prefix);
+                } catch (DataAccessException e) {
+                    attempt++;
+                    log.warn("{} number generation attempt {} failed for {}: {}", prefix, attempt, bsYear,
+                            e.getMessage());
+                    if (attempt >= MAX_RETRIES) {
+                        throw new RuntimeException("Failed to generate " + prefix + " number after "
+                                + MAX_RETRIES + " attempts", e);
+                    }
+                    try {
+                        Thread.sleep(RETRY_DELAY_MS);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException(prefix + " number generation interrupted", ie);
+                    }
+                }
+            }
+            throw new RuntimeException("Should not reach here");
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private String generatePurchaseDocumentNumberInternal(int bsYear, String yearCode,
+            String counterTable, String prefix) {
+        Integer lastNumber = jdbcTemplate.query("""
+                    SELECT last_number
+                    FROM %s
+                    WHERE fiscal_year = ?
+                    FOR UPDATE NOWAIT
+                """.formatted(counterTable),
+                rs -> rs.next() ? rs.getInt("last_number") : null,
+                bsYear);
+
+        int nextNumber;
+        if (lastNumber == null) {
+            nextNumber = 1;
+            jdbcTemplate.update("""
+                        INSERT INTO %s (fiscal_year, last_number)
+                        VALUES (?, 1)
+                    """.formatted(counterTable), bsYear);
+        } else {
+            nextNumber = lastNumber + 1;
+            jdbcTemplate.update("""
+                        UPDATE %s
+                        SET last_number = ?
+                        WHERE fiscal_year = ?
+                    """.formatted(counterTable), nextNumber, bsYear);
+        }
+
+        return prefix + "-" + yearCode + "-" + String.format("%04d", nextNumber);
+    }
+
+    private int fiscalYearForToday() {
+        BSDate today = BSDateConverter.getCurrentBSDate();
+        return today.getBsMonth() >= 4 ? today.getBsYear() : today.getBsYear() - 1;
+    }
+
+    /**
+     * Generates a gapless, fiscal-year based credit-note number.
+     * Format: CN-[YearCode]-XXXX (for example, CN-HB-0001).
+     */
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public String generateCreditNoteNumber() {
+        BSDate today = BSDateConverter.getCurrentBSDate();
+        int bsYear = today.getBsMonth() >= 4 ? today.getBsYear() : today.getBsYear() - 1;
+        String yearCode = convertYearToCode(bsYear);
+
+        String lockKey = "credit-note-" + bsYear;
+        ReentrantLock lock = locks.computeIfAbsent(lockKey, k -> new ReentrantLock());
+        lock.lock();
+        try {
+            int attempt = 0;
+            while (attempt < MAX_RETRIES) {
+                try {
+                    return generateCreditNoteNumberInternal(bsYear, yearCode);
+                } catch (DataAccessException e) {
+                    attempt++;
+                    log.warn("Credit-note generation attempt {} failed for {}: {}", attempt, bsYear, e.getMessage());
+                    if (attempt >= MAX_RETRIES) {
+                        throw new RuntimeException("Failed to generate credit note number after "
+                                + MAX_RETRIES + " attempts", e);
+                    }
+                    try {
+                        Thread.sleep(RETRY_DELAY_MS);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException("Credit-note generation interrupted", ie);
+                    }
+                }
+            }
+            throw new RuntimeException("Should not reach here");
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private String generateCreditNoteNumberInternal(int bsYear, String yearCode) {
+        Integer lastNumber = jdbcTemplate.query("""
+                    SELECT last_number
+                    FROM credit_note_counter
+                    WHERE fiscal_year = ?
+                    FOR UPDATE NOWAIT
+                """,
+                rs -> rs.next() ? rs.getInt("last_number") : null,
+                bsYear);
+
+        int nextNumber;
+        if (lastNumber == null) {
+            nextNumber = 1;
+            jdbcTemplate.update("""
+                        INSERT INTO credit_note_counter (fiscal_year, last_number)
+                        VALUES (?, 1)
+                    """, bsYear);
+        } else {
+            nextNumber = lastNumber + 1;
+            jdbcTemplate.update("""
+                        UPDATE credit_note_counter
+                        SET last_number = ?
+                        WHERE fiscal_year = ?
+                    """, nextNumber, bsYear);
+        }
+
+        return "CN-" + yearCode + "-" + String.format("%04d", nextNumber);
+    }
+
+    /**
      * Converts last two digits of year to letter codes
      * Mapping: 0->J, 1->A, 2->B, 3->C, 4->D, 5->E, 6->F, 7->G, 8->H, 9->I
      * 

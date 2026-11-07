@@ -1,7 +1,7 @@
 package com.psi.Bijuli_Workspace.controller;
 
+import com.psi.Bijuli_Workspace.dto.AuditTrailResponse;
 import com.psi.Bijuli_Workspace.dto.AuditTrailFilterOptions;
-import com.psi.Bijuli_Workspace.model.AuditTrail;
 import com.psi.Bijuli_Workspace.service.AuditTrailService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,17 +27,13 @@ public class AuditTrailController {
     }
 
     @GetMapping
-    public Page<AuditTrail> search(
+    public Page<AuditTrailResponse> search(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String userId,
             @RequestParam(required = false) String action,
-            @RequestParam(required = false) String entityType,
-            @RequestParam(required = false) Boolean success,
-            @RequestParam(required = false) String invoiceNumber,
+            @RequestParam(required = false) String search,
             @PageableDefault(size = 50) Pageable pageable) {
-        return service.search(from == null ? null : from.atStartOfDay(),
-                to == null ? null : to.plusDays(1).atStartOfDay(), userId, action,
-                entityType, success, invoiceNumber, pageable);
+        return service.search(from, to, userId, action, search, pageable);
     }
 }

@@ -18,6 +18,7 @@ import com.psi.Bijuli_Workspace.dto.AdministrativeChargeDTO;
 import com.psi.Bijuli_Workspace.dto.MeterInfoDTO;
 import com.psi.Bijuli_Workspace.dto.MeterReadingBatchItemResult;
 import com.psi.Bijuli_Workspace.dto.MeterReadingChargeDTO;
+import com.psi.Bijuli_Workspace.enums.AuditAction;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
@@ -350,10 +351,11 @@ public class ChargeCreationService {
 
     private void recordInvoiceIssuance(MeterReadingCharge charge) {
         String user = currentUser();
-        auditTrailService.record("INVOICE", charge.getId(), "INVOICE_CREATED", user,
-                charge.getInvoiceNumber(), true, null, "is_synced=false,is_exported=false", null);
-        auditTrailService.record("INVOICE", charge.getId(), "INVOICE_ISSUED", user,
-                charge.getInvoiceNumber(), true, null, charge.getInvoiceNumber(), null);
+        var customer = charge.getCustomer();
+        auditTrailService.record(AuditAction.INVOICE_ISSUED, user, charge.getInvoiceNumber(),
+                charge.getAmount(), customer == null ? null : customer.getCustomersNameEnglish(),
+                customer == null ? null : customer.getPanNumber(),
+                customer == null ? null : customer.getCustomerNo());
     }
 
     private String currentUser() {

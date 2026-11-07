@@ -2,8 +2,6 @@ package com.psi.Bijuli_Workspace.repository;
 
 import com.psi.Bijuli_Workspace.model.CreditNote;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -36,10 +34,9 @@ public interface CreditNoteRepository extends JpaRepository<CreditNote, Long> {
             AND c.creditNoteDate <= COALESCE(:endDate, c.creditNoteDate)
             ORDER BY c.createdAt DESC
             """)
-    Page<CreditNote> search(@Param("invoiceNumber") String invoiceNumber,
+    List<CreditNote> search(@Param("invoiceNumber") String invoiceNumber,
             @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            Pageable pageable);
+            @Param("endDate") LocalDate endDate);
     boolean existsByOriginalInvoiceId(Long invoiceId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

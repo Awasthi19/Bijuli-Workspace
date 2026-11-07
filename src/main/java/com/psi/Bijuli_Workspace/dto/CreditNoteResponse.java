@@ -7,23 +7,38 @@ public record CreditNoteResponse(
         BigDecimal localTaxExemptReturnValue,
         BigDecimal taxableReturn,
         BigDecimal totalInvoiceAmount,
-        BigDecimal tax,
+        BigDecimal vatAmount,
         String invoiceNumber,
         String creditNoteNumber,
-        String buyerName,
-        String buyerPan,
-        LocalDate date) {
+        String customerName,
+        String customerPanNumber,
+        String creditNoteDateBs,
+        String invoiceDate,
+        String reason,
+        String customerNo,
+        String customerAddress,
+        String periodLabel,
+        String chargeDescription,
+        Integer consumptionUnits,
+        String unit,
+        BigDecimal totalReturn,
+        BigDecimal vatPercent,
+        boolean synced,
+        boolean exported) {
 
     /**
-     * Compatibility constructor for credit-note creation callers. The report
-     * response intentionally does not expose creation, CBMS, or export data.
+     * Compatibility constructor for existing credit-note creation callers.
      */
     public CreditNoteResponse(String creditNoteNumber, String originalInvoiceNumber,
             LocalDate creditNoteDate, String customer, String reason, BigDecimal taxableAmount,
             BigDecimal vat, BigDecimal total, boolean synced, java.time.LocalDateTime createdAt,
             String createdBy, String status, String cbmsCode, String message) {
-        this(exemptReturn(total, taxableAmount, vat), taxableAmount, null, vat,
-                originalInvoiceNumber, creditNoteNumber, customer, null, creditNoteDate);
+        this(
+                exemptReturn(total, taxableAmount, vat), taxableAmount, null, vat,
+                originalInvoiceNumber, creditNoteNumber, customer, null,
+                null, null, reason,
+                null, null, null, null, null, null, null, null,
+                synced, false);
     }
 
     private static BigDecimal exemptReturn(BigDecimal total, BigDecimal taxable, BigDecimal tax) {

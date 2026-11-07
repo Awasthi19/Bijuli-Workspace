@@ -1,6 +1,7 @@
 package com.psi.Bijuli_Workspace.dto.ird;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 public record IrdSalesRowDTO(
         String date,
@@ -14,7 +15,8 @@ public record IrdSalesRowDTO(
         int bsYear,
         int bsMonth,
         boolean synced,
-        String synchronizationStatus,
-        String cbmsResponseCode,
-        String cbmsMessage) {
+        LocalDateTime syncDate,
+        String chargeDescription,
+        int consumptionUnits,
+        BigDecimal vatPercent) {
 }

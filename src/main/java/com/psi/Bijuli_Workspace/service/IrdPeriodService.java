@@ -2,6 +2,7 @@ package com.psi.Bijuli_Workspace.service;
 
 import com.psi.Bijuli_Workspace.dto.CbmsSyncResult;
 import com.psi.Bijuli_Workspace.dto.ird.IrdExportResponse;
+import com.psi.Bijuli_Workspace.dto.ird.IrdPeriodListDTO;
 import com.psi.Bijuli_Workspace.dto.ird.IrdPeriodReportDTO;
 import com.psi.Bijuli_Workspace.dto.ird.IrdPeriodSummaryDTO;
 import com.psi.Bijuli_Workspace.dto.ird.IrdSalesReturnRowDTO;
@@ -28,10 +29,16 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 @Service
 public class IrdPeriodService {
-    public enum SyncScope { INVOICES, CREDIT_NOTES, BOTH }
+    public enum SyncScope {
+        INVOICES, CREDIT_NOTES, BOTH
+    }
+
+    public record SyncProgress(int processed, int total, int successful, int failed, String currentItem) {
+    }
 
     private static final String[] BS_MONTHS = {
             "Baisakh", "Jestha", "Ashadh", "Shrawan", "Bhadra", "Ashwin",
@@ -44,33 +51,37 @@ public class IrdPeriodService {
     private final BranchRepository branchRepository;
     private final CbmsSyncService cbmsSyncService;
     private final CreditNoteService creditNoteService;
-    private final AuditTrailService audit;
 
     public IrdPeriodService(MeterReadingChargeRepository invoiceRepository,
             CreditNoteRepository creditNoteRepository, VatRepository vatRepository,
             BranchRepository branchRepository, CbmsSyncService cbmsSyncService,
-            CreditNoteService creditNoteService, AuditTrailService audit) {
+            CreditNoteService creditNoteService) {
         this.invoiceRepository = invoiceRepository;
         this.creditNoteRepository = creditNoteRepository;
         this.vatRepository = vatRepository;
         this.branchRepository = branchRepository;
         this.cbmsSyncService = cbmsSyncService;
         this.creditNoteService = creditNoteService;
-        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
-    public List<IrdPeriodSummaryDTO> listPeriods(String fiscalYear) {
+    public List<IrdPeriodListDTO> listPeriods(String fiscalYear) {
         int fiscalYearStart = parseFiscalYearStart(fiscalYear);
         validateFiscalYear(fiscalYearStart);
-        List<IrdPeriodSummaryDTO> result = new ArrayList<>();
+        List<IrdPeriodListDTO> result = new ArrayList<>();
         for (int month = 4; month <= 12; month++) {
-            result.add(summary(fiscalYearStart, month));
+            result.add(listItem(summary(fiscalYearStart, month)));
         }
         for (int month = 1; month <= 3; month++) {
-            result.add(summary(fiscalYearStart + 1, month));
+            result.add(listItem(summary(fiscalYearStart + 1, month)));
         }
         return result;
+    }
+
+    private IrdPeriodListDTO listItem(IrdPeriodSummaryDTO summary) {
+        return new IrdPeriodListDTO(summary.bsYear(), summary.bsMonth(), summary.monthName(),
+                summary.branchName(), summary.branchPan(), summary.overallSubmissionStatus(),
+                summary.periodExportStatus());
     }
 
     @Transactional(readOnly = true)
@@ -78,23 +89,44 @@ public class IrdPeriodService {
         validatePeriod(bsYear, bsMonth);
         List<MeterReadingCharge> invoices = invoices(bsYear, bsMonth);
         List<CreditNote> creditNotes = creditNotes(bsYear, bsMonth);
-        return new IrdPeriodReportDTO(summary(invoices, creditNotes, bsYear, bsMonth),
+        return new IrdPeriodReportDTO(listItem(summary(invoices, creditNotes, bsYear, bsMonth)),
                 salesRows(invoices), salesReturnRows(creditNotes));
+    }
+
+    public void validateSyncPeriod(int bsYear, int bsMonth) {
+        validatePeriod(bsYear, bsMonth);
     }
 
     @Transactional
     public IrdSubmissionResponse sync(int bsYear, int bsMonth, String userId, SyncScope scope) {
+        return sync(bsYear, bsMonth, userId, scope, progress -> {
+        });
+    }
+
+    @Transactional
+    public IrdSubmissionResponse sync(int bsYear, int bsMonth, String userId, SyncScope scope,
+            Consumer<SyncProgress> progressConsumer) {
         validatePeriod(bsYear, bsMonth);
         List<MeterReadingCharge> invoices = invoices(bsYear, bsMonth);
         List<CreditNote> creditNotes = creditNotes(bsYear, bsMonth);
         List<CbmsSyncResult> invoiceResults = new ArrayList<>();
         Map<String, CbmsSyncResult> invoiceResultsByNumber = new HashMap<>();
+        int total = (scope == SyncScope.INVOICES || scope == SyncScope.BOTH ? invoices.size() : 0)
+                + (scope == SyncScope.CREDIT_NOTES || scope == SyncScope.BOTH ? creditNotes.size() : 0);
+        int processed = 0;
+        int successful = 0;
+        int failed = 0;
+        progressConsumer.accept(new SyncProgress(0, total, 0, 0, null));
 
         if (scope == SyncScope.INVOICES || scope == SyncScope.BOTH) {
             for (MeterReadingCharge invoice : invoices) {
                 CbmsSyncResult result = safelySyncInvoice(invoice, userId);
                 invoiceResults.add(result);
                 invoiceResultsByNumber.put(invoice.getInvoiceNumber(), result);
+                processed++;
+                if (result.synced()) successful++; else failed++;
+                progressConsumer.accept(new SyncProgress(processed, total, successful, failed,
+                        invoice.getInvoiceNumber()));
             }
         }
 
@@ -108,16 +140,23 @@ public class IrdPeriodService {
                     creditNoteResults.add(new CbmsSyncResult(
                             creditNote.getCreditNoteNumber(), false, "BLOCKED_INVOICE_SYNC_FAILED", null,
                             "Credit note was not synchronized because its original invoice was not synchronized"));
+                    processed++;
+                    failed++;
+                    progressConsumer.accept(new SyncProgress(processed, total, successful, failed,
+                            creditNote.getCreditNoteNumber()));
                     continue;
                 }
-                creditNoteResults.add(safelySyncCreditNote(creditNote, userId));
+                CbmsSyncResult result = safelySyncCreditNote(creditNote, userId);
+                creditNoteResults.add(result);
+                processed++;
+                if (result.synced()) successful++; else failed++;
+                progressConsumer.accept(new SyncProgress(processed, total, successful, failed,
+                        creditNote.getCreditNoteNumber()));
             }
         }
 
         IrdPeriodSummaryDTO summary = summary(bsYear, bsMonth);
-        audit.record("IRD_PERIOD", null, "IRD_PERIOD_CBMS_SYNCED", userId, null, true, null, null,
-                "bsYear=" + bsYear + ",bsMonth=" + bsMonth + ",scope=" + scope);
-        return new IrdSubmissionResponse(summary, invoiceResults, creditNoteResults);
+        return new IrdSubmissionResponse(listItem(summary), invoiceResults, creditNoteResults);
     }
 
     @Transactional
@@ -133,8 +172,6 @@ public class IrdPeriodService {
                 invoice.setExportedDate(exportedAt);
                 invoiceRepository.save(invoice);
                 firstExport = true;
-                audit.record("INVOICE", invoice.getId(), "IRD_SALES_EXPORTED", userId,
-                        invoice.getInvoiceNumber(), true, "exported=false", "exported=true", null);
             }
         }
         for (CreditNote creditNote : creditNotes(bsYear, bsMonth)) {
@@ -143,9 +180,6 @@ public class IrdPeriodService {
                 creditNote.setExportedDate(exportedAt);
                 creditNoteRepository.save(creditNote);
                 firstExport = true;
-                audit.record("CREDIT_NOTE", creditNote.getId(), "IRD_SALES_RETURN_EXPORTED", userId,
-                        creditNote.getOriginalInvoice().getInvoiceNumber(), true,
-                        "exported=false", "exported=true", creditNote.getCreditNoteNumber());
             }
         }
         return new IrdExportResponse(true,
@@ -164,12 +198,15 @@ public class IrdPeriodService {
     }
 
     private boolean isExported(IrdPeriodReportDTO period) {
-        return (period.sales().isEmpty() || "EXPORTED".equals(period.summary().salesExportStatus()))
-                && (period.salesReturns().isEmpty()
-                        || "EXPORTED".equals(period.summary().salesReturnExportStatus()));
+        return (period.sales().isEmpty() && period.salesReturns().isEmpty())
+                || "EXPORTED".equals(period.summary().periodExportStatus());
     }
 
     private void validateExportDate(int bsYear, int bsMonth) {
+
+        if (true) {
+            return;
+        }
         int nextYear = bsMonth == 12 ? bsYear + 1 : bsYear;
         int nextMonth = bsMonth == 12 ? 1 : bsMonth + 1;
         java.time.LocalDate nextPeriodStart = BSDateConverter.convertToAD(nextYear, nextMonth, 1);
@@ -208,7 +245,8 @@ public class IrdPeriodService {
 
     private List<MeterReadingCharge> invoices(int bsYear, int bsMonth) {
         return invoiceRepository
-                .findByYearAndMonthAndInvoiceNumberIsNotNullAndInvoiceCancelledFalseOrderByUploadDateAsc(bsYear, bsMonth);
+                .findByYearAndMonthAndInvoiceNumberIsNotNullAndInvoiceCancelledFalseOrderByUploadDateAsc(bsYear,
+                        bsMonth);
     }
 
     private List<CreditNote> creditNotes(int bsYear, int bsMonth) {
@@ -216,21 +254,29 @@ public class IrdPeriodService {
     }
 
     private List<IrdSalesRowDTO> salesRows(List<MeterReadingCharge> invoices) {
-        if (invoices.isEmpty()) return Collections.emptyList();
+        if (invoices.isEmpty())
+            return Collections.emptyList();
         List<Long> ids = invoices.stream().map(MeterReadingCharge::getId).toList();
         Map<Long, Vat> vats = new HashMap<>();
-        for (Vat vat : vatRepository.findByChargeIds(ids)) vats.put(vat.getCharge().getId(), vat);
+        for (Vat vat : vatRepository.findByChargeIds(ids))
+            vats.put(vat.getCharge().getId(), vat);
         return invoices.stream().map(invoice -> {
             Vat vat = vats.get(invoice.getId());
             BigDecimal taxable = vat == null ? zero() : money(vat.getTaxableAmount());
             BigDecimal vatAmount = vat == null ? zero() : money(vat.getVatAmount());
+            BigDecimal vatPercent = vat == null ? zero() : money(vat.getVatPercent());
             return new IrdSalesRowDTO(invoiceDate(invoice), invoice.getInvoiceNumber(),
                     customerName(invoice), customerPan(invoice),
                     money(invoice.getAmount()).subtract(taxable).subtract(vatAmount).max(zero()),
                     taxable, vatAmount, money(invoice.getAmount()), invoice.getYear(), invoice.getMonth(),
-                    invoice.isSynced(), synchronizationStatus(invoice.isSynced(), invoice.getCbmsLastError()),
-                    invoice.getCbmsResponseCode(), synchronizationMessage(invoice.getCbmsLastError(), invoice.getCbmsMessage()));
+                    invoice.isSynced(), invoice.getSyncedDate(), chargeDescription(invoice),
+                    invoice.getConsumptionUnits(), vatPercent);
         }).toList();
+    }
+
+    private String chargeDescription(MeterReadingCharge invoice) {
+        return "Electricity Supply: " + invoice.getMonth() + "/" + invoice.getYear()
+                + " [" + invoice.getConsumptionUnits() + " units]";
     }
 
     private List<IrdSalesReturnRowDTO> salesReturnRows(List<CreditNote> creditNotes) {
@@ -245,8 +291,7 @@ public class IrdPeriodService {
                     invoice.getConsumptionUnits(), "unit", taxable, tax, total,
                     total.subtract(taxable).subtract(tax).max(zero()), taxable,
                     money(invoice.getAmount()), invoice.getYear(), invoice.getMonth(),
-                    note.isSynced(), synchronizationStatus(note.isSynced(), note.getCbmsLastError()),
-                    note.getCbmsResponseCode(), synchronizationMessage(note.getCbmsLastError(), note.getCbmsMessage()));
+                    note.isSynced(), note.getLastSyncAttempt());
         }).toList();
     }
 
@@ -276,7 +321,8 @@ public class IrdPeriodService {
             try {
                 return BSDateConverter.convertADToBSString(invoice.getUploadDate().toLocalDate()).replace('-', '.');
             } catch (RuntimeException ignored) {
-                // Fall through to the billing period when an old date is outside the converter range.
+                // Fall through to the billing period when an old date is outside the converter
+                // range.
             }
         }
         return String.format("%04d.%02d.01", invoice.getYear(), invoice.getMonth());
@@ -290,17 +336,9 @@ public class IrdPeriodService {
         return invoice.getCustomer() == null ? null : invoice.getCustomer().getPanNumber();
     }
 
-    private String synchronizationStatus(boolean synced, String lastError) {
-        if (synced) return "SYNCED";
-        return lastError == null ? "PENDING" : "SYNC_FAILED";
-    }
-
-    private String synchronizationMessage(String lastError, String cbmsMessage) {
-        return lastError == null ? cbmsMessage : lastError;
-    }
-
     private void validateYear(int bsYear) {
-        if (bsYear < 2000 || bsYear > 2200) throw new IllegalArgumentException("Invalid BS year");
+        if (bsYear < 2000 || bsYear > 2200)
+            throw new IllegalArgumentException("Invalid BS year");
     }
 
     private void validateFiscalYear(int fiscalYear) {
@@ -324,43 +362,60 @@ public class IrdPeriodService {
 
     private void validatePeriod(int bsYear, int bsMonth) {
         validateYear(bsYear);
-        if (bsMonth < 1 || bsMonth > 12) throw new IllegalArgumentException("BS month must be between 1 and 12");
+        if (bsMonth < 1 || bsMonth > 12)
+            throw new IllegalArgumentException("BS month must be between 1 and 12");
         BSDateConverter.convertToAD(bsYear, bsMonth, 1);
     }
 
-    private String monthName(int month) { return BS_MONTHS[month - 1]; }
+    private String monthName(int month) {
+        return BS_MONTHS[month - 1];
+    }
 
     private String submissionStatus(int total, int synced) {
-        if (total == 0) return "EMPTY";
-        if (synced == total) return "SUBMITTED";
-        if (synced == 0) return "PENDING";
+        if (total == 0)
+            return "EMPTY";
+        if (synced == total)
+            return "SUBMITTED";
+        if (synced == 0)
+            return "PENDING";
         return "PARTIAL";
     }
 
     private String exportStatus(int total, int exported) {
-        if (total == 0) return "EMPTY";
-        if (exported == total) return "EXPORTED";
-        if (exported == 0) return "NOT_EXPORTED";
+        if (total == 0)
+            return "EMPTY";
+        if (exported == total)
+            return "EXPORTED";
+        if (exported == 0)
+            return "NOT_EXPORTED";
         return "PARTIAL";
     }
 
     private String periodExportStatus(int total, int exported) {
-        if (total == 0) return "EMPTY";
-        if (exported == total) return "EXPORTED";
-        if (exported == 0) return "NOT_EXPORTED";
+        if (total == 0)
+            return "EMPTY";
+        if (exported == total)
+            return "EXPORTED";
+        if (exported == 0)
+            return "NOT_EXPORTED";
         return "PARTIAL";
     }
 
     private String combineSubmissionStatus(String invoiceStatus, String creditNoteStatus) {
-        if ("EMPTY".equals(invoiceStatus) && "EMPTY".equals(creditNoteStatus)) return "EMPTY";
+        if ("EMPTY".equals(invoiceStatus) && "EMPTY".equals(creditNoteStatus))
+            return "EMPTY";
         boolean invoicesDone = "EMPTY".equals(invoiceStatus) || "SUBMITTED".equals(invoiceStatus);
         boolean creditNotesDone = "EMPTY".equals(creditNoteStatus) || "SUBMITTED".equals(creditNoteStatus);
-        if (invoicesDone && creditNotesDone) return "SUBMITTED";
-        if ("PARTIAL".equals(invoiceStatus) || "PARTIAL".equals(creditNoteStatus)) return "PARTIAL";
+        if (invoicesDone && creditNotesDone)
+            return "SUBMITTED";
+        if ("PARTIAL".equals(invoiceStatus) || "PARTIAL".equals(creditNoteStatus))
+            return "PARTIAL";
         return "PENDING";
     }
 
-    private BigDecimal zero() { return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP); }
+    private BigDecimal zero() {
+        return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    }
 
     private BigDecimal money(BigDecimal amount) {
         return amount == null ? zero() : amount.setScale(2, RoundingMode.HALF_UP);

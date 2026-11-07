@@ -22,17 +22,15 @@ public class CbmsSyncService {
     private final CreditNoteService creditNoteService;
     private final VatRepository vatRepository;
     private final CbmsClient client;
-    private final AuditTrailService audit;
 
     public CbmsSyncService(MeterReadingChargeRepository invoiceRepository, CreditNoteRepository creditNoteRepository,
             CreditNoteService creditNoteService, VatRepository vatRepository,
-            CbmsClient client, AuditTrailService audit) {
+            CbmsClient client) {
         this.invoiceRepository = invoiceRepository;
         this.creditNoteRepository = creditNoteRepository;
         this.creditNoteService = creditNoteService;
         this.vatRepository = vatRepository;
         this.client = client;
-        this.audit = audit;
     }
 
     @Transactional
@@ -49,8 +47,6 @@ public class CbmsSyncService {
 
         charge.setLastSyncAttempt(LocalDateTime.now());
         invoiceRepository.saveAndFlush(charge);
-        audit.record("INVOICE", charge.getId(), "CBMS_SYNC_STARTED", userId, invoiceNumber, true,
-                null, null, null);
         try {
             CbmsClient.CbmsResponse response = client.postBill(charge);
             charge.setCbmsResponseCode(response.code());
@@ -60,19 +56,14 @@ public class CbmsSyncService {
             charge.setCbmsLastError(response.success() ? null : response.message());
             invoiceRepository.save(charge);
             if (response.success()) {
-                audit.record("INVOICE", charge.getId(), "CBMS_SYNC_SUCCEEDED", userId, invoiceNumber, true,
-                        null, null, response.code());
                 return new CbmsSyncResult(invoiceNumber, true, "SYNCED", response.code(), response.message());
             }
-            audit.recordFailure("INVOICE", charge.getId(), "CBMS_SYNC_FAILED", userId, invoiceNumber,
-                    response.message(), response.code());
             return new CbmsSyncResult(invoiceNumber, false, "SYNC_FAILED", response.code(), response.message());
         } catch (Exception e) {
             String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             charge.setSynced(false);
             charge.setCbmsLastError(message.substring(0, Math.min(2000, message.length())));
             invoiceRepository.save(charge);
-            audit.recordFailure("INVOICE", charge.getId(), "CBMS_SYNC_FAILED", userId, invoiceNumber, message, null);
             return new CbmsSyncResult(invoiceNumber, false, "SYNC_FAILED", "NETWORK_ERROR", message);
         }
     }

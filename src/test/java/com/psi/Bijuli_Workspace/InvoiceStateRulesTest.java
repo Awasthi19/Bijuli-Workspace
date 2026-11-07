@@ -66,8 +66,6 @@ class InvoiceStateRulesTest {
         org.junit.jupiter.api.Assertions.assertFalse(invoice.isInvoiceCancelled());
         verify(chargeRepository).save(invoice);
         verify(creditNoteService).createForCancellation(invoice, "tester");
-        verify(auditTrailService).record(any(), eq(10L), eq("CREDIT_NOTE_CREATED_FOR_CANCELLATION"), eq("tester"),
-                eq("INV-10"), eq(true), any(), any(), isNull());
     }
 
     private static void set(Object target, String field, Object value) {

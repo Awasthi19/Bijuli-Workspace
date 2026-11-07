@@ -17,6 +17,7 @@ import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 import com.psi.Bijuli_Workspace.dto.CreditNoteResponse;
+import com.psi.Bijuli_Workspace.enums.AuditAction;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
@@ -64,8 +65,6 @@ public class CancellationService {
 
         // A repeated request must not create a second ledger reversal.
         if (charge.isCancelled()) {
-            auditTrailService.recordFailure("CHARGE", chargeId, "CANCELLATION_BLOCKED", cancelledBy,
-                    invoiceNumber(charge), "Charge is already cancelled", null);
             throw new IllegalStateException("Charge is already cancelled: " + chargeId);
         }
 
@@ -76,10 +75,11 @@ public class CancellationService {
             CreditNoteResponse creditNote = creditNoteService.createForCancellation(invoice, cancelledBy);
             markCancelled(charge);
             chargeRepository.save(charge);
-            auditTrailService.record("INVOICE", chargeId, "CREDIT_NOTE_CREATED_FOR_CANCELLATION", cancelledBy,
-                    invoice.getInvoiceNumber(), true, null, creditNote.creditNoteNumber(), null);
-            auditTrailService.record("CHARGE", chargeId, "CHARGE_CANCELLED_FOR_CREDIT_NOTE", cancelledBy,
-                    invoice.getInvoiceNumber(), true, "cancelled=false", "cancelled=true", null);
+            Customer auditCustomer = invoice.getCustomer();
+            auditTrailService.record(AuditAction.INVOICE_CANCELLED, cancelledBy, invoice.getInvoiceNumber(),
+                    invoice.getAmount(), auditCustomer == null ? null : auditCustomer.getCustomersNameEnglish(),
+                    auditCustomer == null ? null : auditCustomer.getPanNumber(),
+                    auditCustomer == null ? null : auditCustomer.getCustomerNo());
             return creditNote.creditNoteNumber();
         }
 
@@ -196,8 +196,11 @@ public class CancellationService {
                 currentBalance.subtract(totalChargeImpact));
 
         ledgerEntryRepository.save(reversalEntry);
-        auditTrailService.record("CHARGE", chargeId, "INVOICE_CANCELLED", cancelledBy,
-                invoiceNumber(charge), true, "cancelled=false", "cancelled=true", null);
+        Customer auditCustomer = charge.getCustomer();
+        auditTrailService.record(AuditAction.INVOICE_CANCELLED, cancelledBy, invoiceNumber(charge),
+                charge.getAmount(), auditCustomer == null ? null : auditCustomer.getCustomersNameEnglish(),
+                auditCustomer == null ? null : auditCustomer.getPanNumber(),
+                auditCustomer == null ? null : auditCustomer.getCustomerNo());
         return null;
     }
 

@@ -22,9 +22,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.psi.Bijuli_Workspace.dto.DashboardData;
+import com.psi.Bijuli_Workspace.dto.CancelledInvoiceResponse;
 import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
-import com.psi.Bijuli_Workspace.dto.reportdto.CancelledInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
@@ -37,12 +37,12 @@ import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.Branch;
-import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
 import com.psi.Bijuli_Workspace.service.AdditionalReportService;
 import com.psi.Bijuli_Workspace.service.CustomerService;
 import com.psi.Bijuli_Workspace.service.MeterRankingService;
 import com.psi.Bijuli_Workspace.service.ReportService;
 import com.psi.Bijuli_Workspace.service.SalesRegisterExportService;
+import com.psi.Bijuli_Workspace.service.TaxInvoiceService;
 
 @RestController
 @RequestMapping("/api/report")
@@ -64,7 +64,7 @@ public class ReportController {
     private SalesRegisterExportService salesRegisterExportService;
 
     @Autowired
-    private ChargeReportRepository chargeReportRepository;
+    private TaxInvoiceService taxInvoiceService;
 
     @GetMapping("/meter-reading")
     public ResponseEntity<Page<MeterReadingDTO>> getMeterReadings(
@@ -176,10 +176,10 @@ public class ReportController {
     }
 
     @GetMapping("/cancelled-invoices")
-    public ResponseEntity<List<CancelledInvoiceDTO>> getCancelledInvoices(
+    public ResponseEntity<List<CancelledInvoiceResponse>> getCancelledInvoices(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        return ResponseEntity.ok(chargeReportRepository.findCancelledInvoices(startDate, endDate));
+        return ResponseEntity.ok(taxInvoiceService.getCancelledInvoices(startDate, endDate));
     }
 
     @GetMapping("/unit-consumption-report")

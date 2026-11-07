@@ -837,19 +837,32 @@ public class ReportService {
 
     private VatIssuedInvoiceDTO toVatIssuedInvoice(Vat vat) {
         MeterReadingCharge charge = vat.getCharge();
+        var customer = charge.getCustomer();
+        String periodLabel = charge.getMonth() + "/" + charge.getYear();
+        BigDecimal taxableAmount = money(vat.getTaxableAmount());
+        BigDecimal vatAmount = money(vat.getVatAmount());
+        BigDecimal invoiceTotal = money(charge.getAmount());
+        BigDecimal vatExemptAmount = invoiceTotal
+                .subtract(taxableAmount)
+                .subtract(vatAmount);
+
         return new VatIssuedInvoiceDTO(
                 charge.getInvoiceNumber(),
-                charge.getUploadDate().toLocalDate(),
-                charge.getCustomer().getCustomerNo(),
-                charge.getCustomer().getCustomersNameEnglish(),
-                charge.getCustomer().getPanNumber(),
-                money(vat.getTaxableAmount()),
+                customer == null ? null : customer.getCustomerNo(),
+                customer == null ? null : customer.getCustomersNameEnglish(),
+                customer == null ? null : customer.getAddressEnglish(),
+                customer == null ? null : customer.getPanNumber(),
+                periodLabel,
+                charge.getConsumptionUnits(),
+                taxableAmount,
                 money(vat.getVatPercent()),
-                money(vat.getVatAmount()),
-                money(charge.getAmount())
-                        .subtract(money(vat.getTaxableAmount()))
-                        .subtract(money(vat.getVatAmount())),
-                money(charge.getAmount()));
+                vatAmount,
+                invoiceTotal,
+                toBs(charge.getUploadDate()),
+                "Electricity Supply: " + periodLabel + " [" + charge.getConsumptionUnits() + " units]",
+                charge.getPrintCount(),
+                copyLabelFor(charge.getPrintCount()),
+                vatExemptAmount);
     }
 
     private VatIssuedSummaryDTO summarizeIssuedInvoices(List<VatIssuedInvoiceDTO> invoices) {
@@ -874,6 +887,25 @@ public class ReportService {
         return amount == null
                 ? BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP)
                 : amount.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private String toBs(LocalDateTime dateTime) {
+        if (dateTime == null) {
+            return null;
+        }
+        try {
+            BSDate bs = BSDateConverter.convertToBS(
+                    dateTime.getYear(), dateTime.getMonthValue(), dateTime.getDayOfMonth());
+            return String.format("%04d-%02d-%02d", bs.getBsYear(), bs.getBsMonth(), bs.getBsDay());
+        } catch (Exception e) {
+            return dateTime.toLocalDate().toString();
+        }
+    }
+
+    private String copyLabelFor(int printCount) {
+        return printCount > 1
+                ? "Copy of Original (" + (printCount - 1) + ")"
+                : null;
     }
 
     private void validateDateRange(LocalDate startDate, LocalDate endDate) {

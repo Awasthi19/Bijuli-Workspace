@@ -3,7 +3,6 @@ package com.psi.Bijuli_Workspace;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.VatRepository;
-import com.psi.Bijuli_Workspace.service.AuditTrailService;
 import com.psi.Bijuli_Workspace.service.CbmsClient;
 import com.psi.Bijuli_Workspace.service.CbmsSyncService;
 import org.junit.jupiter.api.Test;
@@ -22,7 +21,6 @@ class CbmsSyncServiceTest {
     @Mock MeterReadingChargeRepository invoiceRepository;
     @Mock VatRepository vatRepository;
     @Mock CbmsClient client;
-    @Mock AuditTrailService audit;
     @InjectMocks CbmsSyncService service;
 
     @Test
@@ -49,7 +47,6 @@ class CbmsSyncServiceTest {
         assertFalse(result.synced());
         assertFalse(invoice.isSynced());
         assertEquals("CBMS unavailable", invoice.getCbmsLastError());
-        verify(audit).recordFailure(any(), eq(1L), eq("CBMS_SYNC_FAILED"), eq("tester"), eq("INV-1"), any(), eq("500"));
     }
 
     private MeterReadingCharge invoice() {

@@ -2,22 +2,23 @@ package com.psi.Bijuli_Workspace.service;
 
 import com.psi.Bijuli_Workspace.dto.CbmsSyncResult;
 import com.psi.Bijuli_Workspace.dto.CreditNoteResponse;
+import com.psi.Bijuli_Workspace.dto.CreditNoteReportResponse;
+import com.psi.Bijuli_Workspace.enums.AuditAction;
 import com.psi.Bijuli_Workspace.model.CreditNote;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.Vat;
 import com.psi.Bijuli_Workspace.repository.CreditNoteRepository;
 import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
+import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 import org.springframework.stereotype.Service;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
+import java.math.RoundingMode;
 
 @Service
 public class CreditNoteService {
@@ -25,13 +26,15 @@ public class CreditNoteService {
     private final VatRepository vatRepository;
     private final CbmsClient client;
     private final AuditTrailService audit;
+    private final NumberGenerator numberGenerator;
 
     public CreditNoteService(CreditNoteRepository repository, VatRepository vatRepository,
-            CbmsClient client, AuditTrailService audit) {
+            CbmsClient client, AuditTrailService audit, NumberGenerator numberGenerator) {
         this.repository = repository;
         this.vatRepository = vatRepository;
         this.client = client;
         this.audit = audit;
+        this.numberGenerator = numberGenerator;
     }
 
     @Transactional
@@ -43,25 +46,26 @@ public class CreditNoteService {
 
     private CreditNoteResponse createForInvoice(MeterReadingCharge invoice, String userId) {
         if (!invoice.isSynced() && !invoice.isExported()) {
-            audit.recordFailure("INVOICE", invoice.getId(), "CREDIT_NOTE_CREATION_BLOCKED", userId,
-                    invoice.getInvoiceNumber(), "Credit note is only available after sync or export", null);
             throw new IllegalStateException("Credit note is available only after the invoice is synchronized or exported");
         }
         Vat vat = vatRepository.findByChargeId(invoice.getId()).orElse(null);
         CreditNote note = new CreditNote();
-        note.setCreditNoteNumber("CN-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
+        note.setCreditNoteNumber(numberGenerator.generateCreditNoteNumber());
         note.setOriginalInvoice(invoice);
         note.setCreditNoteDate(LocalDate.now());
         note.setReason("Meter reading mismatch");
-        note.setCustomerName(invoice.getCustomer().getCustomersNameEnglish());
+        note.setCustomerName(invoice.getCustomer() == null ? null : invoice.getCustomer().getCustomersNameEnglish());
         note.setTaxableAmount(vat == null ? BigDecimal.ZERO : money(vat.getTaxableAmount()));
         note.setVatAmount(vat == null ? BigDecimal.ZERO : money(vat.getVatAmount()));
         note.setTotal(money(invoice.getAmount()));
         note.setCreatedBy(userId);
         note.setSynced(false);
         CreditNote saved = repository.save(note);
-        audit.record("CREDIT_NOTE", saved.getId(), "CREDIT_NOTE_CREATED", userId,
-                invoice.getInvoiceNumber(), true, null, saved.getCreditNoteNumber(), null);
+        var customer = invoice.getCustomer();
+        audit.record(AuditAction.CREDIT_NOTE_CREATED, userId, saved.getCreditNoteNumber(), saved.getTotal(),
+                customer == null ? null : customer.getCustomersNameEnglish(),
+                customer == null ? null : customer.getPanNumber(),
+                customer == null ? null : customer.getCustomerNo());
         return toResponse(saved);
     }
 
@@ -72,9 +76,6 @@ public class CreditNoteService {
         if (note.isSynced()) return new CbmsSyncResult(creditNoteNumber, true, "ALREADY_SYNCED",
                 note.getCbmsResponseCode(), "Credit note is already synchronized");
         if (!note.getOriginalInvoice().isSynced()) {
-            audit.recordFailure("CREDIT_NOTE", note.getId(), "CREDIT_NOTE_SYNC_BLOCKED", userId,
-                    note.getOriginalInvoice().getInvoiceNumber(),
-                    "Credit note CBMS synchronization requires its original invoice to be synchronized", null);
             return new CbmsSyncResult(creditNoteNumber, false, "BLOCKED_INVOICE_SYNC_FAILED", null,
                     "Credit note was not synchronized because its original invoice was not synchronized");
         }
@@ -86,15 +87,11 @@ public class CreditNoteService {
             note.setCbmsResponseCode(response.code()); note.setCbmsMessage(response.message()); note.setSynced(response.success());
             note.setCbmsLastError(response.success() ? null : response.message());
             repository.save(note);
-            audit.record("CREDIT_NOTE", note.getId(), response.success() ? "CREDIT_NOTE_SYNCED" : "CREDIT_NOTE_SYNC_FAILED",
-                    userId, note.getOriginalInvoice().getInvoiceNumber(), response.success(), null, null, response.code());
             return new CbmsSyncResult(creditNoteNumber, response.success(), response.success() ? "SYNCED" : "SYNC_FAILED",
                     response.code(), response.message());
         } catch (Exception e) {
             String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             note.setSynced(false); note.setCbmsLastError(message); repository.save(note);
-            audit.recordFailure("CREDIT_NOTE", note.getId(), "CREDIT_NOTE_SYNC_FAILED", userId,
-                    note.getOriginalInvoice().getInvoiceNumber(), message, null);
             return new CbmsSyncResult(creditNoteNumber, false, "SYNC_FAILED", "NETWORK_ERROR", message);
         }
     }
@@ -103,29 +100,105 @@ public class CreditNoteService {
     public List<CreditNoteResponse> list() { return repository.findAllByOrderByCreatedAtDesc().stream().map(this::toResponse).toList(); }
 
     @Transactional(readOnly = true)
-    public Page<CreditNoteResponse> report(String invoiceNumber, Pageable pageable) {
-        return report(invoiceNumber, null, null, pageable);
-    }
-
-    @Transactional(readOnly = true)
-    public Page<CreditNoteResponse> report(String invoiceNumber, LocalDate startDate,
-            LocalDate endDate, Pageable pageable) {
+    public List<CreditNoteReportResponse> report(String invoiceNumber, LocalDate startDate,
+            LocalDate endDate) {
         if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
             throw new IllegalArgumentException("startDate must be on or before endDate");
         }
-        return repository.search(invoiceNumber, startDate, endDate, pageable).map(this::toResponse);
+        return repository.search(invoiceNumber, startDate, endDate).stream()
+                .map(this::toReportResponse)
+                .toList();
+    }
+
+    private CreditNoteReportResponse toReportResponse(CreditNote n) {
+        MeterReadingCharge originalInvoice = n.getOriginalInvoice();
+        var customer = originalInvoice.getCustomer();
+        Vat vat = originalInvoice.getId() == null ? null
+                : vatRepository.findByChargeId(originalInvoice.getId()).orElse(null);
+        BigDecimal taxableAmount = money(n.getTaxableAmount());
+        BigDecimal vatAmount = money(n.getVatAmount());
+        BigDecimal vatPercent = vat == null || vat.getVatPercent() == null
+                ? deriveVatPercent(taxableAmount, vatAmount)
+                : money(vat.getVatPercent());
+        String periodLabel = String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear());
+        String customerName = customer == null ? n.getCustomerName() : customer.getCustomersNameEnglish();
+
+        return new CreditNoteReportResponse(
+                originalInvoice.getInvoiceNumber(),
+                n.getCreditNoteNumber(),
+                customer == null ? null : customer.getCustomerNo(),
+                customerName,
+                customer == null ? null : customer.getAddressEnglish(),
+                customer == null ? null : customer.getPanNumber(),
+                periodLabel,
+                originalInvoice.getConsumptionUnits(),
+                taxableAmount,
+                vatPercent,
+                vatAmount,
+                money(originalInvoice.getAmount()),
+                invoiceDate(originalInvoice),
+                bsDate(n.getCreditNoteDate()),
+                "Electricity Consumption - " + periodLabel,
+                n.getReason());
     }
 
     private CreditNoteResponse toResponse(CreditNote n) {
         MeterReadingCharge originalInvoice = n.getOriginalInvoice();
+        var customer = originalInvoice.getCustomer();
+        Vat vat = originalInvoice.getId() == null ? null
+                : vatRepository.findByChargeId(originalInvoice.getId()).orElse(null);
         BigDecimal taxableReturn = money(n.getTaxableAmount());
         BigDecimal tax = money(n.getVatAmount());
         BigDecimal totalReturn = money(n.getTotal());
         BigDecimal localTaxExemptReturnValue = totalReturn.subtract(taxableReturn).subtract(tax).max(BigDecimal.ZERO);
+        BigDecimal vatPercent = vat == null || vat.getVatPercent() == null
+                ? deriveVatPercent(taxableReturn, tax)
+                : money(vat.getVatPercent());
+        String customerName = customer == null ? n.getCustomerName() : customer.getCustomersNameEnglish();
+        String invoiceDate = invoiceDate(originalInvoice);
         return new CreditNoteResponse(localTaxExemptReturnValue, taxableReturn,
                 money(originalInvoice.getAmount()), tax, originalInvoice.getInvoiceNumber(),
-                n.getCreditNoteNumber(), originalInvoice.getCustomer().getCustomersNameEnglish(),
-                originalInvoice.getCustomer().getPanNumber(), n.getCreditNoteDate());
+                n.getCreditNoteNumber(), customerName, customer == null ? null : customer.getPanNumber(),
+                bsDate(n.getCreditNoteDate()), invoiceDate,
+                n.getReason(), customer == null ? null : customer.getCustomerNo(),
+                customer == null ? null : customer.getAddressEnglish(),
+                String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear()),
+                "Electricity Consumption - " + String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear()),
+                originalInvoice.getConsumptionUnits(), "unit", totalReturn,
+                vatPercent, n.isSynced(), n.isExported());
     }
-    private BigDecimal money(BigDecimal value) { return value == null ? BigDecimal.ZERO.setScale(2) : value.setScale(2); }
+
+    private BigDecimal money(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO.setScale(2) : value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal deriveVatPercent(BigDecimal taxable, BigDecimal tax) {
+        return taxable.signum() == 0 ? BigDecimal.ZERO.setScale(2)
+                : tax.multiply(BigDecimal.valueOf(100)).divide(taxable, 2, RoundingMode.HALF_UP);
+    }
+
+    private String invoiceDate(MeterReadingCharge invoice) {
+        if (invoice.getUploadDate() != null) {
+            try {
+                return BSDateConverter.convertADToBSString(invoice.getUploadDate().toLocalDate()).replace('.', '-');
+            } catch (RuntimeException ignored) {
+                // Older records can predate the converter's supported range.
+            }
+        }
+        return String.format("%04d-%02d-01", invoice.getYear(), invoice.getMonth());
+    }
+
+    private String bsDate(LocalDate date) {
+        if (date == null) return null;
+        try {
+            return BSDateConverter.convertADToBSString(date).replace('.', '-');
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private String synchronizationStatus(boolean synced, String lastError) {
+        if (synced) return "SYNCED";
+        return lastError == null ? "PENDING" : "SYNC_FAILED";
+    }
 }

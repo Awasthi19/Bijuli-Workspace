@@ -18,12 +18,11 @@ public class SalesRegisterExportService {
     private final VatRepository vatRepository;
     private final MeterReadingChargeRepository invoiceRepository;
     private final CbmsSyncService syncService;
-    private final AuditTrailService audit;
 
     public SalesRegisterExportService(VatRepository vatRepository, MeterReadingChargeRepository invoiceRepository,
-            CbmsSyncService syncService, AuditTrailService audit) {
+            CbmsSyncService syncService) {
         this.vatRepository = vatRepository; this.invoiceRepository = invoiceRepository;
-        this.syncService = syncService; this.audit = audit;
+        this.syncService = syncService;
     }
 
     @Transactional
@@ -32,8 +31,6 @@ public class SalesRegisterExportService {
             throw new IllegalArgumentException("Valid startDate and endDate are required");
         }
         List<Vat> vats = vatRepository.findIssuedInvoiceVats(startDate.atStartOfDay(), endDate.plusDays(1).atStartOfDay());
-        audit.record("SALES_REGISTER", null, "SALES_REGISTER_EXPORT_STARTED", userId, null, true, null, null,
-                "invoiceCount=" + vats.size());
         List<CbmsSyncResult> syncResults = new ArrayList<>();
         try {
             for (Vat vat : vats) {
@@ -47,16 +44,11 @@ public class SalesRegisterExportService {
                 invoice.setExported(true);
                 invoice.setExportedDate(java.time.LocalDateTime.now());
                 invoiceRepository.save(invoice);
-                audit.record("INVOICE", invoice.getId(), "SALES_REGISTER_EXPORTED", userId,
-                        invoice.getInvoiceNumber(), true, "exported=false", "exported=true", null);
                 exported++;
             }
-            audit.record("SALES_REGISTER", null, "SALES_REGISTER_EXPORTED", userId, null, true, null, null,
-                    "invoiceCount=" + exported);
             long synced = syncResults.stream().filter(CbmsSyncResult::synced).count();
             return new ExportedRegister(csv, vats.size(), (int) synced, vats.size() - (int) synced);
         } catch (Exception e) {
-            audit.recordFailure("SALES_REGISTER", null, "SALES_REGISTER_EXPORT_FAILED", userId, null, e.getMessage(), null);
             throw e;
         }
     }
