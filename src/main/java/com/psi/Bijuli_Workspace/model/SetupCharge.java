@@ -3,7 +3,6 @@ package com.psi.Bijuli_Workspace.model;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -19,13 +18,6 @@ public class SetupCharge {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;
-
-    /**
-     * System-defined setup charge groups are seeded for every tenant and must
-     * remain available because application workflows look them up by name.
-     */
-    @Column(name = "system_defined", nullable = false)
-    private boolean systemDefined;
 
     @OneToMany(mappedBy = "setupCharge", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<SetupSubcharge> charges;
@@ -45,14 +37,6 @@ public class SetupCharge {
 
     public void setName(String name) {
         this.name = name;
-    }
-
-    public boolean isSystemDefined() {
-        return systemDefined;
-    }
-
-    public void setSystemDefined(boolean systemDefined) {
-        this.systemDefined = systemDefined;
     }
 
     public List<SetupSubcharge> getCharges() {

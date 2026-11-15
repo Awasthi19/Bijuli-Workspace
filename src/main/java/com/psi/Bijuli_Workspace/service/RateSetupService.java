@@ -256,17 +256,13 @@ public class RateSetupService {
     public SetupChargeDTO updateSetupCharge(Long id, String name) {
         SetupCharge entity = setupChargeRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Setup Charge not found"));
-        rejectSystemDefinedSetupCharge(entity, "rename");
         entity.setName(name);
         return toSetupChargeDTO(setupChargeRepository.save(entity));
     }
 
     @Transactional
     public void deleteSetupCharge(Long id) {
-        SetupCharge entity = setupChargeRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Setup Charge not found"));
-        rejectSystemDefinedSetupCharge(entity, "delete");
-        setupChargeRepository.delete(entity);
+        setupChargeRepository.deleteById(id);
     }
 
     // Setup Subcharge Operations
@@ -300,15 +296,7 @@ public class RateSetupService {
         SetupCharge parent = subcharge.getSetupCharge();
 
         if (parent != null) {
-            rejectSystemDefinedSetupCharge(parent, "delete its subcharges from");
             parent.getCharges().remove(subcharge);
-        }
-    }
-
-    private void rejectSystemDefinedSetupCharge(SetupCharge entity, String operation) {
-        if (entity.isSystemDefined()) {
-            throw new IllegalStateException(
-                    "System-defined setup charge '" + entity.getName() + "' cannot " + operation + ".");
         }
     }
 
