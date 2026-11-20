@@ -28,6 +28,10 @@ import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentRawDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.ChargedReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.ChargedReportRow;
+import com.psi.Bijuli_Workspace.dto.reportdto.ChargedReportRowDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.ChargedReportSummaryDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
@@ -631,6 +635,63 @@ public class ReportService {
         ReportDTO reportDTO = new ReportDTO(dailyChargeReportDTOs, collectorPaymentMethodReport, cancelledCharges,
                 cancelledReceipts, individualAdministrativeCharges, discountAmount);
         return reportDTO;
+    }
+
+    public ChargedReportDTO getChargedReport(LocalDate startDate, LocalDate endDate) {
+        if (endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("endDate cannot be before startDate");
+        }
+
+        List<ChargedReportRowDTO> rows = chargeReportRepository
+                .getChargedReport(startDate, endDate.plusDays(1))
+                .stream()
+                .map(this::toChargedReportRow)
+                .collect(Collectors.toList());
+
+        ChargedReportSummaryDTO summary = new ChargedReportSummaryDTO();
+        for (ChargedReportRowDTO row : rows) {
+            summary.setPreviousDue(summary.getPreviousDue().add(row.getPreviousDue()));
+            summary.setTariffCharged(summary.getTariffCharged().add(row.getTariffCharged()));
+            summary.setPenaltyCharged(summary.getPenaltyCharged().add(row.getPenaltyCharged()));
+            summary.setAdministrativeCharges(summary.getAdministrativeCharges().add(row.getAdministrativeCharges()));
+            summary.setTotalReceivable(summary.getTotalReceivable().add(row.getTotalReceivable()));
+            summary.setCollected(summary.getCollected().add(row.getCollected()));
+            summary.setClosingDue(summary.getClosingDue().add(row.getClosingDue()));
+        }
+
+        List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
+                .getCollectorPaymentMethodRaw(startDate, endDate);
+        List<CollectorPaymentMethodReportDTO> collectionBreakdown = buildCollectorReport(rawRows);
+        List<IndividualAdminChargesDTO> administrativeChargesBreakdown = chargeReportRepository
+                .findBilledAdministrativeCharges(startDate, endDate.plusDays(1));
+
+        ChargedReportDTO report = new ChargedReportDTO();
+        report.setRows(rows);
+        report.setSummary(summary);
+        report.setCollectionBreakdown(collectionBreakdown);
+        report.setAdministrativeChargesBreakdown(administrativeChargesBreakdown);
+        return report;
+    }
+
+    private ChargedReportRowDTO toChargedReportRow(ChargedReportRow row) {
+        ChargedReportRowDTO dto = new ChargedReportRowDTO();
+        dto.setCustomerId(row.getCustomerId());
+        dto.setCustomerNumber(row.getCustomerNumber());
+        dto.setCustomerName(row.getCustomerName());
+        dto.setReceiptNo(row.getReceiptNo());
+        dto.setConsumptionUnits(row.getConsumptionUnits());
+        dto.setPreviousDue(safeMoney(row.getPreviousDue()));
+        dto.setTariffCharged(safeMoney(row.getTariffCharged()));
+        dto.setPenaltyCharged(safeMoney(row.getPenaltyCharged()));
+        dto.setAdministrativeCharges(safeMoney(row.getAdministrativeCharges()));
+        dto.setTotalReceivable(safeMoney(row.getTotalReceivable()));
+        dto.setCollected(safeMoney(row.getCollected()));
+        dto.setClosingDue(safeMoney(row.getClosingDue()));
+        return dto;
+    }
+
+    private BigDecimal safeMoney(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     public List<DailyReceiptDetailDTO> getDailyReport(LocalDate date) {

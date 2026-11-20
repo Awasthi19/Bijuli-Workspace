@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.ChargedReportRow;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentRawDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyChargeReport;
@@ -21,6 +22,102 @@ import com.psi.Bijuli_Workspace.model.Charge;
 
 @Repository
 public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
+
+    /**
+     * Customer-wise billed report. Charges are recognized by their creation date;
+     * collections are recognized by receipt ledger date. Customers with a due,
+     * charge, or collection in the requested period are included even when they
+     * have no receipt number.
+     */
+    @Query(value = """
+            WITH opening_balance AS (
+                SELECT DISTINCT ON (le.customer_id)
+                    le.customer_id,
+                    le.balance
+                FROM ledger_entry le
+                WHERE le.date < :startDate
+                ORDER BY le.customer_id, le.date DESC, le.id DESC
+            ),
+            current_charges AS (
+                SELECT
+                    c.customer_id,
+                    SUM(CASE WHEN c.charge_type = 'M' THEN m.consumption_units ELSE NULL END) AS consumption_units,
+                    SUM(CASE WHEN c.charge_type = 'M' THEN c.amount ELSE 0 END) AS tariff_charged,
+                    SUM(CASE WHEN c.charge_type = 'P' THEN c.amount ELSE 0 END) AS penalty_charged,
+                    SUM(CASE WHEN c.charge_type = 'A' THEN c.amount ELSE 0 END) AS administrative_charges
+                FROM charge c
+                LEFT JOIN meter_reading_charge m ON m.id = c.id
+                WHERE c.created_date >= :startDate
+                  AND c.created_date < :endDateExclusive
+                  AND c.cancelled = false
+                  AND (c.charge_type <> 'M' OR m.invoice_cancelled = false)
+                GROUP BY c.customer_id
+            ),
+            period_collections AS (
+                SELECT
+                    le.customer_id,
+                    STRING_AGG(DISTINCT rn.name, ', ' ORDER BY rn.name) AS receipt_no,
+                    SUM(le.credit) AS collected
+                FROM ledger_entry le
+                JOIN receipt_number rn ON rn.id = le.receipt_number_id
+                WHERE le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                  AND le.receipt_number_id IS NOT NULL
+                  AND rn.cancelled = false
+                  AND le.credit > 0
+                GROUP BY le.customer_id
+            ),
+            closing_balance AS (
+                SELECT DISTINCT ON (le.customer_id)
+                    le.customer_id,
+                    le.balance
+                FROM ledger_entry le
+                WHERE le.date < :endDateExclusive
+                ORDER BY le.customer_id, le.date DESC, le.id DESC
+            )
+            SELECT
+                cust.id AS customer_id,
+                cust.customer_no AS customer_number,
+                cust.customers_name_english AS customer_name,
+                pc.receipt_no AS receipt_no,
+                cc.consumption_units AS consumption_units,
+                COALESCE(ob.balance, 0) AS previous_due,
+                COALESCE(cc.tariff_charged, 0) AS tariff_charged,
+                COALESCE(cc.penalty_charged, 0) AS penalty_charged,
+                COALESCE(cc.administrative_charges, 0) AS administrative_charges,
+                COALESCE(ob.balance, 0)
+                    + COALESCE(cc.tariff_charged, 0)
+                    + COALESCE(cc.penalty_charged, 0)
+                    + COALESCE(cc.administrative_charges, 0) AS total_receivable,
+                COALESCE(pc.collected, 0) AS collected,
+                COALESCE(cb.balance, 0) AS closing_due
+            FROM customer cust
+            LEFT JOIN opening_balance ob ON ob.customer_id = cust.id
+            LEFT JOIN current_charges cc ON cc.customer_id = cust.id
+            LEFT JOIN period_collections pc ON pc.customer_id = cust.id
+            LEFT JOIN closing_balance cb ON cb.customer_id = cust.id
+            ORDER BY cust.customer_no, cust.id
+            """, nativeQuery = true)
+    List<ChargedReportRow> getChargedReport(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDateExclusive") LocalDate endDateExclusive);
+
+    @Query(value = """
+            SELECT
+                SUM(c.amount) AS amount,
+                ac.description AS description
+            FROM charge c
+            JOIN administrative_charge ac ON ac.id = c.id
+            WHERE c.charge_type = 'A'
+              AND c.created_date >= :startDate
+              AND c.created_date < :endDateExclusive
+              AND c.cancelled = false
+            GROUP BY ac.description
+            ORDER BY ac.description
+            """, nativeQuery = true)
+    List<IndividualAdminChargesDTO> findBilledAdministrativeCharges(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDateExclusive") LocalDate endDateExclusive);
 
     /**
      * Optimized query to get charge summary with advance payments calculation

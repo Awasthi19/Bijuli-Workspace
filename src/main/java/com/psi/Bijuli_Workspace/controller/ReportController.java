@@ -25,6 +25,7 @@ import com.psi.Bijuli_Workspace.dto.DashboardData;
 import com.psi.Bijuli_Workspace.dto.CancelledInvoiceResponse;
 import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
+import com.psi.Bijuli_Workspace.dto.reportdto.ChargedReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.LedgerReportDTO;
@@ -104,6 +105,13 @@ public class ReportController {
             @RequestParam LocalDate endDate) {
         ReportDTO report = reportService.getGeneralReport(startDate, endDate);
         return ResponseEntity.ok(report);
+    }
+
+    @GetMapping("/charged-report")
+    public ResponseEntity<ChargedReportDTO> getChargedReport(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(reportService.getChargedReport(startDate, endDate));
     }
 
     @GetMapping("/daily-report")
