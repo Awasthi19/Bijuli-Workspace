@@ -310,7 +310,7 @@ public class AdditionalReportService {
 
     private String displayLabel(ChargeDisplayType type) {
         return switch (type) {
-            case METER_READING -> "विद्युत महसुल";
+            case METER_READING -> "महसुल";
             case ADMINISTRATIVE -> "विविध शुल्क";
             case PENALTY -> "जरिवाना";
             default -> "अन्य शुल्क";

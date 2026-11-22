@@ -371,7 +371,7 @@ public class PaymentService {
                         Object charge = entry.getCharge();
 
                         if (charge instanceof MeterReadingCharge meterCharge) {
-                            description = "Electricity Charge : " + meterCharge.getMonth() + "/" + meterCharge.getYear()
+                            description = "Tariff : " + meterCharge.getMonth() + "/" + meterCharge.getYear()
                                     + " [" + meterCharge.getConsumptionUnits() + " units]";
                             reference = String.valueOf(meterCharge.getConsumptionUnits());
 
@@ -649,7 +649,7 @@ public class PaymentService {
      */
     private String buildChargeDescription(Charge charge) {
         if (charge instanceof MeterReadingCharge mc) {
-            return "Electricity Charge: " + mc.getMonth() + "/" + mc.getYear()
+            return "Tariff: " + mc.getMonth() + "/" + mc.getYear()
                     + " [" + mc.getConsumptionUnits() + " units]";
         } else if (charge instanceof AdministrativeCharge ac) {
             return "Administrative Charge: " + ac.getDescription();
@@ -800,7 +800,7 @@ public class PaymentService {
 
             if (charge instanceof MeterReadingCharge mc) {
                 dto.setChargeDescription(
-                        "विद्युत महसुल : " + mc.getMonth() + "/" + mc.getYear() + " [" + mc.getConsumptionUnits()
+                        "महसुल : " + mc.getMonth() + "/" + mc.getYear() + " [" + mc.getConsumptionUnits()
                                 + " युनिट]");
             } else if (charge instanceof AdministrativeCharge ac) {
                 dto.setChargeDescription(ac.getDescription());
@@ -900,8 +900,8 @@ public class PaymentService {
             case SANRACHANA -> "संरचना (समष्टि)";
             case SANRACHANA_PENALTY -> "जरिवाना : संरचना";
             case BIMA -> "बीमा (समष्टि)";
-            case METER_READING -> "विद्युत महसुल (एकत्रित)";
-            case METER_READING_PENALTY -> "जरिवाना : विद्युत महसुल";
+            case METER_READING -> "महसुल (एकत्रित)";
+            case METER_READING_PENALTY -> "जरिवाना : महसुल";
             default -> "अन्य शुल्क";
         };
     }

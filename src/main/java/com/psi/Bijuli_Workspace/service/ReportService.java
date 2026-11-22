@@ -521,7 +521,7 @@ public class ReportService {
 
     private String getChargeRemarks(Charge charge) {
         if (charge instanceof MeterReadingCharge meterCharge) {
-            return "Electricity Charge: " + meterCharge.getMonth() + "/" + meterCharge.getYear()
+            return "Tariff: " + meterCharge.getMonth() + "/" + meterCharge.getYear()
                     + " [" + meterCharge.getConsumptionUnits() + " units]";
         }
 

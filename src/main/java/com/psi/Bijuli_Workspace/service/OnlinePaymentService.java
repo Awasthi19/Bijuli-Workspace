@@ -173,7 +173,7 @@ public class OnlinePaymentService {
 
     private String buildChargeDescription(Charge charge) {
         if (charge instanceof MeterReadingCharge mc) {
-            return "Electricity Charge: " + mc.getMonth() + "/" + mc.getYear()
+            return "Tariff: " + mc.getMonth() + "/" + mc.getYear()
                     + " [" + mc.getConsumptionUnits() + " units]";
         } else if (charge instanceof AdministrativeCharge ac) {
             return "Administrative Charge: " + ac.getDescription();
