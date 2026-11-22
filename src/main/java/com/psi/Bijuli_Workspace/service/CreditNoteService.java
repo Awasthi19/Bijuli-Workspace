@@ -138,7 +138,7 @@ public class CreditNoteService {
                 money(originalInvoice.getAmount()),
                 invoiceDate(originalInvoice),
                 bsDate(n.getCreditNoteDate()),
-                "Electricity Consumption - " + periodLabel,
+                "Tariff - " + periodLabel,
                 n.getReason());
     }
 
@@ -163,7 +163,7 @@ public class CreditNoteService {
                 n.getReason(), customer == null ? null : customer.getCustomerNo(),
                 customer == null ? null : customer.getAddressEnglish(),
                 String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear()),
-                "Electricity Consumption - " + String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear()),
+                "Tariff - " + String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear()),
                 originalInvoice.getConsumptionUnits(), "unit", totalReturn,
                 vatPercent, n.isSynced(), n.isExported());
     }

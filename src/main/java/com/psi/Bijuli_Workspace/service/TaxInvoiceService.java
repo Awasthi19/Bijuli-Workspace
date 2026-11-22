@@ -92,7 +92,7 @@ public class TaxInvoiceService {
                 vatAmount,
                 money(charge.getAmount()),
                 toBs(charge.getUploadDate()),
-                "Electricity Supply: " + periodLabel + " [" + charge.getConsumptionUnits() + " units]",
+                "Tariff: " + periodLabel + " [" + charge.getConsumptionUnits() + " units]",
                 charge.isInvoiceCancelled(),
                 toBs(charge.getCancelledDate()),
                 "Meter reading mismatch");
@@ -109,7 +109,7 @@ public class TaxInvoiceService {
             dto.setInvoiceDate(toBs(charge.getUploadDate()));
         }
 
-        dto.setChargeDescription("Electricity Supply: " + charge.getMonth() + "/" + charge.getYear()
+        dto.setChargeDescription("Tariff: " + charge.getMonth() + "/" + charge.getYear()
                 + " [" + charge.getConsumptionUnits() + " units]");
 
         Customer customer = charge.getCustomer();

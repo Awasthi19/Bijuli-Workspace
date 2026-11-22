@@ -528,7 +528,7 @@ public class ReportService {
         if (charge instanceof PenaltyCharge pc) {
             Charge source = pc.getSourceCharge();
             if (source instanceof MeterReadingCharge mrc) {
-                return "Penalty: Electricity " + mrc.getMonth() + "/" + mrc.getYear();
+                return "Penalty: Tariff " + mrc.getMonth() + "/" + mrc.getYear();
             }
             if (source instanceof AdministrativeCharge ac) {
                 return "Penalty: Administrative - " + ac.getDescription();
@@ -920,7 +920,7 @@ public class ReportService {
                 vatAmount,
                 invoiceTotal,
                 toBs(charge.getUploadDate()),
-                "Electricity Supply: " + periodLabel + " [" + charge.getConsumptionUnits() + " units]",
+                "Tariff: " + periodLabel + " [" + charge.getConsumptionUnits() + " units]",
                 charge.getPrintCount(),
                 copyLabelFor(charge.getPrintCount()),
                 vatExemptAmount);

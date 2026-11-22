@@ -390,7 +390,7 @@ public class PaymentService {
                             Charge source = pc.getSourceCharge();
 
                             if (source instanceof MeterReadingCharge meterCharge) {
-                                description = "Penalty Charge : Electricity "
+                                description = "Penalty Charge : Tariff "
                                         + meterCharge.getMonth() + "/"
                                         + meterCharge.getYear() + " ["
                                         + meterCharge.getConsumptionUnits() + " units]";
@@ -657,7 +657,7 @@ public class PaymentService {
             // Already-persisted penalty charges (e.g. partially paid, carried over)
             Charge source = pc.getSourceCharge();
             if (source instanceof MeterReadingCharge mc) {
-                return "Penalty Charge: Electricity " + mc.getMonth() + "/"
+                return "Penalty Charge: Tariff " + mc.getMonth() + "/"
                         + mc.getYear() + " [" + mc.getConsumptionUnits() + " units]";
             } else if (source instanceof AdministrativeCharge ac) {
                 return "Penalty Charge: Administrative - " + ac.getDescription();
@@ -672,7 +672,7 @@ public class PaymentService {
      */
     private String buildPenaltyDescription(Charge sourceCharge) {
         if (sourceCharge instanceof MeterReadingCharge mc) {
-            return "Penalty Charge: Electricity " + mc.getMonth() + "/"
+            return "Penalty Charge: Tariff " + mc.getMonth() + "/"
                     + mc.getYear() + " [" + mc.getConsumptionUnits() + " units]";
         } else if (sourceCharge instanceof AdministrativeCharge ac) {
             return "Penalty Charge: Administrative - " + ac.getDescription();

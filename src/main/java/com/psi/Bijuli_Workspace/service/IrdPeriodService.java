@@ -275,7 +275,7 @@ public class IrdPeriodService {
     }
 
     private String chargeDescription(MeterReadingCharge invoice) {
-        return "Electricity Supply: " + invoice.getMonth() + "/" + invoice.getYear()
+        return "Tariff: " + invoice.getMonth() + "/" + invoice.getYear()
                 + " [" + invoice.getConsumptionUnits() + " units]";
     }
 
@@ -287,7 +287,7 @@ public class IrdPeriodService {
             BigDecimal total = money(note.getTotal());
             return new IrdSalesReturnRowDTO(invoiceDate(invoice), invoice.getInvoiceNumber(),
                     note.getCreditNoteNumber(), customerName(invoice), customerPan(invoice),
-                    "Electricity Consumption - " + String.format("%02d/%d", invoice.getMonth(), invoice.getYear()),
+                    "Tariff - " + String.format("%02d/%d", invoice.getMonth(), invoice.getYear()),
                     invoice.getConsumptionUnits(), "unit", taxable, tax, total,
                     total.subtract(taxable).subtract(tax).max(zero()), taxable,
                     money(invoice.getAmount()), invoice.getYear(), invoice.getMonth(),
