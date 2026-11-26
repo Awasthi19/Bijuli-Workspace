@@ -16,6 +16,8 @@ import com.psi.Bijuli_Workspace.accounting.model.VoucherEntry;
 @Repository
 public interface VoucherEntryRepository extends JpaRepository<VoucherEntry, Long> {
 
+  boolean existsByAccountId(Long accountId);
+
   // =========================
   // POSTED ENTRIES ONLY
   // =========================

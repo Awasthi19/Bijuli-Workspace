@@ -191,7 +191,53 @@ public class AccountService {
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Account not found with id: " + id));
 
+        if (request.getCode() != null && !request.getCode().equals(account.getCode())) {
+            if (accountRepository.existsByCodeAndIdNot(request.getCode(), id)) {
+                throw new RuntimeException(
+                        "Account with code " + request.getCode() + " already exists");
+            }
+            account.setCode(request.getCode());
+        }
+
         account.setName(request.getName());
+
+        boolean hasTransactions = voucherEntryRepository.existsByAccountId(id);
+
+        if (request.getType() != null && request.getType() != account.getType()) {
+            if (hasTransactions) {
+                throw new RuntimeException(
+                        "Account type cannot be changed because transactions exist for this account");
+            }
+            account.setType(request.getType());
+        }
+
+        if (request.isParentAccountIdProvided()) {
+            Long currentParentId = account.getParentAccount() == null
+                    ? null
+                    : account.getParentAccount().getId();
+            Long requestedParentId = request.getParentAccountId();
+
+            if (!java.util.Objects.equals(currentParentId, requestedParentId)) {
+                if (hasTransactions) {
+                    throw new RuntimeException(
+                            "Parent account cannot be changed because transactions exist for this account");
+                }
+
+                Account parentAccount = null;
+                if (requestedParentId != null) {
+                    if (id.equals(requestedParentId)) {
+                        throw new RuntimeException("An account cannot be its own parent");
+                    }
+                    parentAccount = accountRepository.findById(requestedParentId)
+                            .orElseThrow(() -> new RuntimeException(
+                                    "Parent account not found with id: " + requestedParentId));
+                    if (isCircularReference(account, parentAccount)) {
+                        throw new RuntimeException("Cannot set parent account because it creates a circular hierarchy");
+                    }
+                }
+                account.setParentAccount(parentAccount);
+            }
+        }
 
         if (request.getActive() != null) {
             account.setActive(request.getActive());
@@ -213,7 +259,17 @@ public class AccountService {
                     "Cannot delete account with sub-accounts. Delete sub-accounts first.");
         }
 
-        accountRepository.deleteById(id);
+        if (voucherEntryRepository.existsByAccountId(id)) {
+            throw new RuntimeException(
+                    "Cannot delete account because transactions exist for this account");
+        }
+
+        if (openingBalanceRepository.existsByAccountId(id)) {
+            throw new RuntimeException(
+                    "Cannot delete account because opening balances exist for this account");
+        }
+
+        accountRepository.delete(account);
     }
 
     // =========================

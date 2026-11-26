@@ -18,6 +18,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
        boolean existsByCode(String code);
 
+       boolean existsByCodeAndIdNot(String code, Long id);
+
        List<Account> findByType(AccountType type);
 
        List<Account> findByActiveTrue();

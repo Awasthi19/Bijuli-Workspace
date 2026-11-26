@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 import com.psi.Bijuli_Workspace.config.PlatformProperties;
 import com.psi.Bijuli_Workspace.platform.dto.OnlinePaymentTenantResponse;
 import com.psi.Bijuli_Workspace.platform.dto.PlatformTenantRequest;
-import com.psi.Bijuli_Workspace.platform.dto.PlatformTenantResponse;
+import com.psi.Bijuli_Workspace.platform.model.PlatformTenant;
 
 @Repository
 public class PlatformTenantRepository {
@@ -23,7 +23,7 @@ public class PlatformTenantRepository {
         this.platformProperties = platformProperties;
     }
 
-    public List<PlatformTenantResponse> findAll() {
+    public List<PlatformTenant> findAll() {
         String sql = """
                 SELECT id, identifier, name, online_payment_enabled, active, created_at, updated_at
                 FROM %s.tenants
@@ -52,14 +52,14 @@ public class PlatformTenantRepository {
         return jdbcTemplate.query(sql, onlinePaymentRowMapper());
     }
 
-    public Optional<PlatformTenantResponse> findByIdentifier(String identifier) {
+    public Optional<PlatformTenant> findByIdentifier(String identifier) {
         String sql = """
                 SELECT id, identifier, name, online_payment_enabled, active, created_at, updated_at
                 FROM %s.tenants
                 WHERE identifier = ?
                 LIMIT 1
                 """.formatted(platformProperties.getSchema());
-        List<PlatformTenantResponse> tenants = jdbcTemplate.query(sql, tenantRowMapper(), identifier);
+        List<PlatformTenant> tenants = jdbcTemplate.query(sql, tenantRowMapper(), identifier);
         return tenants.stream().findFirst();
     }
 
@@ -110,17 +110,17 @@ public class PlatformTenantRepository {
         jdbcTemplate.update(sql, identifier);
     }
 
-    private RowMapper<PlatformTenantResponse> tenantRowMapper() {
+    private RowMapper<PlatformTenant> tenantRowMapper() {
         return (rs, rowNum) -> {
-            PlatformTenantResponse response = new PlatformTenantResponse();
-            response.setId(rs.getLong("id"));
-            response.setIdentifier(rs.getString("identifier"));
-            response.setName(rs.getString("name"));
-            response.setOnlinePaymentEnabled(rs.getBoolean("online_payment_enabled"));
-            response.setActive(rs.getBoolean("active"));
-            response.setCreatedAt(rs.getObject("created_at", java.time.OffsetDateTime.class));
-            response.setUpdatedAt(rs.getObject("updated_at", java.time.OffsetDateTime.class));
-            return response;
+            PlatformTenant tenant = new PlatformTenant();
+            tenant.setId(rs.getLong("id"));
+            tenant.setIdentifier(rs.getString("identifier"));
+            tenant.setName(rs.getString("name"));
+            tenant.setOnlinePaymentEnabled(rs.getBoolean("online_payment_enabled"));
+            tenant.setActive(rs.getBoolean("active"));
+            tenant.setCreatedAt(rs.getObject("created_at", java.time.OffsetDateTime.class));
+            tenant.setUpdatedAt(rs.getObject("updated_at", java.time.OffsetDateTime.class));
+            return tenant;
         };
     }
 

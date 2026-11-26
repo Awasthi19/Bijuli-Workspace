@@ -19,6 +19,8 @@ public interface AccountOpeningBalanceRepository
 
         boolean existsByAccountIdAndFinancialYearId(Long accountId, Long financialYearId);
 
+        boolean existsByAccountId(Long accountId);
+
         Optional<AccountOpeningBalance> findByAccountIdAndFinancialYearId(Long accountId, Long financialYearId);
 
         List<AccountOpeningBalance> findByFinancialYearId(Long financialYearId);

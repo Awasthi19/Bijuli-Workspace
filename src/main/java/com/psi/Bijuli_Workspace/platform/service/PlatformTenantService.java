@@ -12,6 +12,7 @@ import com.psi.Bijuli_Workspace.config.TenantProperties;
 import com.psi.Bijuli_Workspace.platform.dto.OnlinePaymentTenantResponse;
 import com.psi.Bijuli_Workspace.platform.dto.PlatformTenantRequest;
 import com.psi.Bijuli_Workspace.platform.dto.PlatformTenantResponse;
+import com.psi.Bijuli_Workspace.platform.model.PlatformTenant;
 import com.psi.Bijuli_Workspace.platform.repository.PlatformTenantRepository;
 
 @Service
@@ -32,7 +33,9 @@ public class PlatformTenantService {
 
     @Cacheable("platformTenants")
     public List<PlatformTenantResponse> getAllTenants() {
-        return platformTenantRepository.findAll();
+        return platformTenantRepository.findAll().stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Cacheable("platformOnlinePaymentTenants")
@@ -82,7 +85,20 @@ public class PlatformTenantService {
     private PlatformTenantResponse refreshAndFetch(String identifier) {
         refreshTenantRegistry();
         return platformTenantRepository.findByIdentifier(identifier)
+                .map(this::toResponse)
                 .orElseThrow(() -> new IllegalStateException("Tenant not found after save: " + identifier));
+    }
+
+    private PlatformTenantResponse toResponse(PlatformTenant tenant) {
+        PlatformTenantResponse response = new PlatformTenantResponse();
+        response.setId(tenant.getId());
+        response.setIdentifier(tenant.getIdentifier());
+        response.setName(tenant.getName());
+        response.setOnlinePaymentEnabled(tenant.isOnlinePaymentEnabled());
+        response.setActive(tenant.isActive());
+        response.setCreatedAt(tenant.getCreatedAt());
+        response.setUpdatedAt(tenant.getUpdatedAt());
+        return response;
     }
 
     private PlatformTenantRequest normalizeAndValidate(PlatformTenantRequest request) {

@@ -24,10 +24,14 @@ import com.psi.Bijuli_Workspace.model.Charge;
 public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
 
     /**
-     * Customer-wise billed report. Charges are recognized by their creation date;
-     * collections are recognized by receipt ledger date. Customers with a due,
-     * charge, or collection in the requested period are included even when they
-     * have no receipt number.
+     * Customer-wise billed report.
+     *
+     * Charges and receipts are recognized as they existed at the end of the
+     * requested period. This is important for historical reports: cancelling a
+     * charge or receipt after a period has closed must not rewrite that period.
+     * Reversals and non-cash ledger credits are folded into the existing report
+     * columns as signed period activity. No extra reconciliation column is
+     * required by the API.
      */
     @Query(value = """
             WITH opening_balance AS (
@@ -49,8 +53,26 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                 LEFT JOIN meter_reading_charge m ON m.id = c.id
                 WHERE c.created_date >= :startDate
                   AND c.created_date < :endDateExclusive
-                  AND c.cancelled = false
-                  AND (c.charge_type <> 'M' OR m.invoice_cancelled = false)
+                  AND (c.cancelled = false OR c.cancelled_date >= :endDateExclusive)
+                  AND (c.charge_type <> 'M'
+                       OR m.invoice_cancelled = false
+                       OR c.cancelled_date >= :endDateExclusive)
+                GROUP BY c.customer_id
+            ),
+            opening_charge_reversals AS (
+                SELECT
+                    c.customer_id,
+                    SUM(CASE WHEN c.charge_type = 'M' THEN le.debit - le.credit ELSE 0 END) AS tariff_reversed,
+                    SUM(CASE WHEN c.charge_type = 'P' THEN le.debit - le.credit ELSE 0 END) AS penalty_reversed,
+                    SUM(CASE WHEN c.charge_type = 'A' THEN le.debit - le.credit ELSE 0 END) AS administrative_reversed
+                FROM charge c
+                JOIN ledger_entry le ON le.charge_id = c.id
+                WHERE c.created_date < :startDate
+                  AND c.cancelled_date >= :startDate
+                  AND c.cancelled_date < :endDateExclusive
+                  AND le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                  AND le.date >= c.cancelled_date
                 GROUP BY c.customer_id
             ),
             period_collections AS (
@@ -63,8 +85,54 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                 WHERE le.date >= :startDate
                   AND le.date < :endDateExclusive
                   AND le.receipt_number_id IS NOT NULL
-                  AND rn.cancelled = false
+                  AND (rn.cancelled = false OR rn.cancelled_date >= :endDateExclusive)
                   AND le.credit > 0
+                GROUP BY le.customer_id
+            ),
+            opening_receipt_reversals AS (
+                SELECT
+                    le.customer_id,
+                    SUM(le.debit - le.credit) AS reversed_collection
+                FROM receipt_number rn
+                JOIN ledger_entry le ON le.receipt_number_id = rn.id
+                WHERE rn.cancelled_date >= :startDate
+                  AND rn.cancelled_date < :endDateExclusive
+                  AND le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                  AND le.date >= rn.cancelled_date
+                  AND EXISTS (
+                      SELECT 1
+                      FROM ledger_entry original_payment
+                      WHERE original_payment.receipt_number_id = rn.id
+                        AND original_payment.credit > 0
+                        AND original_payment.date < :startDate
+                  )
+                GROUP BY le.customer_id
+            ),
+            discount_adjustments AS (
+                SELECT
+                    le.customer_id,
+                    SUM(le.debit - le.credit) AS adjustment
+                FROM ledger_entry le
+                JOIN discount d ON d.ledger_entry_id = le.id
+                WHERE le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                GROUP BY le.customer_id
+            ),
+            unlinked_adjustments AS (
+                SELECT
+                    le.customer_id,
+                    SUM(le.debit - le.credit) AS adjustment
+                FROM ledger_entry le
+                LEFT JOIN discount d ON d.ledger_entry_id = le.id
+                WHERE le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                  AND le.charge_id IS NULL
+                  AND le.receipt_number_id IS NULL
+                  AND d.id IS NULL
+                  -- Legacy charge reversals may not have a charge_id.
+                  -- They are already neutralized by the current-period charge.
+                  AND COALESCE(le.credit, 0) >= 0
                 GROUP BY le.customer_id
             ),
             closing_balance AS (
@@ -74,46 +142,111 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                 FROM ledger_entry le
                 WHERE le.date < :endDateExclusive
                 ORDER BY le.customer_id, le.date DESC, le.id DESC
+            ),
+            report_totals AS (
+                SELECT
+                    cust.id AS customer_id,
+                    cust.customer_no AS customer_number,
+                    cust.customers_name_english AS customer_name,
+                    pc.receipt_no AS receipt_no,
+                    cc.consumption_units AS consumption_units,
+                    COALESCE(ob.balance, 0) AS previous_due,
+                    COALESCE(cc.tariff_charged, 0) + COALESCE(ocr.tariff_reversed, 0) AS tariff_charged,
+                    COALESCE(cc.penalty_charged, 0) + COALESCE(ocr.penalty_reversed, 0) AS penalty_charged,
+                    COALESCE(cc.administrative_charges, 0)
+                        + COALESCE(ocr.administrative_reversed, 0)
+                        + COALESCE(da.adjustment, 0)
+                        + COALESCE(ua.adjustment, 0) AS administrative_charges,
+                    COALESCE(pc.collected, 0) - COALESCE(orr.reversed_collection, 0) AS collected,
+                    COALESCE(cb.balance, 0) AS closing_due
+                FROM customer cust
+                LEFT JOIN opening_balance ob ON ob.customer_id = cust.id
+                LEFT JOIN current_charges cc ON cc.customer_id = cust.id
+                LEFT JOIN opening_charge_reversals ocr ON ocr.customer_id = cust.id
+                LEFT JOIN period_collections pc ON pc.customer_id = cust.id
+                LEFT JOIN opening_receipt_reversals orr ON orr.customer_id = cust.id
+                LEFT JOIN discount_adjustments da ON da.customer_id = cust.id
+                LEFT JOIN unlinked_adjustments ua ON ua.customer_id = cust.id
+                LEFT JOIN closing_balance cb ON cb.customer_id = cust.id
             )
             SELECT
-                cust.id AS customer_id,
-                cust.customer_no AS customer_number,
-                cust.customers_name_english AS customer_name,
-                pc.receipt_no AS receipt_no,
-                cc.consumption_units AS consumption_units,
-                COALESCE(ob.balance, 0) AS previous_due,
-                COALESCE(cc.tariff_charged, 0) AS tariff_charged,
-                COALESCE(cc.penalty_charged, 0) AS penalty_charged,
-                COALESCE(cc.administrative_charges, 0) AS administrative_charges,
-                COALESCE(ob.balance, 0)
-                    + COALESCE(cc.tariff_charged, 0)
-                    + COALESCE(cc.penalty_charged, 0)
-                    + COALESCE(cc.administrative_charges, 0) AS total_receivable,
-                COALESCE(pc.collected, 0) AS collected,
-                COALESCE(cb.balance, 0) AS closing_due
-            FROM customer cust
-            LEFT JOIN opening_balance ob ON ob.customer_id = cust.id
-            LEFT JOIN current_charges cc ON cc.customer_id = cust.id
-            LEFT JOIN period_collections pc ON pc.customer_id = cust.id
-            LEFT JOIN closing_balance cb ON cb.customer_id = cust.id
-            ORDER BY cust.customer_no, cust.id
+                customer_id,
+                customer_number,
+                customer_name,
+                receipt_no,
+                consumption_units,
+                previous_due,
+                tariff_charged,
+                penalty_charged,
+                administrative_charges,
+                previous_due + tariff_charged + penalty_charged + administrative_charges AS total_receivable,
+                collected,
+                closing_due
+            FROM report_totals
+            ORDER BY customer_number, customer_id
             """, nativeQuery = true)
     List<ChargedReportRow> getChargedReport(
             @Param("startDate") LocalDate startDate,
             @Param("endDateExclusive") LocalDate endDateExclusive);
 
     @Query(value = """
-            SELECT
-                SUM(c.amount) AS amount,
-                ac.description AS description
-            FROM charge c
-            JOIN administrative_charge ac ON ac.id = c.id
-            WHERE c.charge_type = 'A'
-              AND c.created_date >= :startDate
-              AND c.created_date < :endDateExclusive
-              AND c.cancelled = false
-            GROUP BY ac.description
-            ORDER BY ac.description
+            SELECT SUM(amount) AS amount, description
+            FROM (
+                SELECT
+                    SUM(c.amount) AS amount,
+                    ac.description AS description
+                FROM charge c
+                JOIN administrative_charge ac ON ac.id = c.id
+                WHERE c.charge_type = 'A'
+                  AND c.created_date >= :startDate
+                  AND c.created_date < :endDateExclusive
+                  AND (c.cancelled = false OR c.cancelled_date >= :endDateExclusive)
+                GROUP BY ac.description
+
+                UNION ALL
+
+                SELECT
+                    SUM(le.debit - le.credit) AS amount,
+                    'Miscellaneous charge reversal / income adjustment' AS description
+                FROM charge c
+                JOIN ledger_entry le ON le.charge_id = c.id
+                WHERE c.charge_type = 'A'
+                  AND c.created_date < :startDate
+                  AND c.cancelled_date >= :startDate
+                  AND c.cancelled_date < :endDateExclusive
+                  AND le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                  AND le.date >= c.cancelled_date
+                HAVING COUNT(*) > 0
+
+                UNION ALL
+
+                SELECT
+                    SUM(le.debit - le.credit) AS amount,
+                    'Discount adjustment' AS description
+                FROM ledger_entry le
+                JOIN discount d ON d.ledger_entry_id = le.id
+                WHERE le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                HAVING COUNT(*) > 0
+
+                UNION ALL
+
+                SELECT
+                    SUM(le.debit - le.credit) AS amount,
+                    'Other receivable adjustment' AS description
+                FROM ledger_entry le
+                LEFT JOIN discount d ON d.ledger_entry_id = le.id
+                WHERE le.date >= :startDate
+                  AND le.date < :endDateExclusive
+                  AND le.charge_id IS NULL
+                  AND le.receipt_number_id IS NULL
+                  AND d.id IS NULL
+                  AND COALESCE(le.credit, 0) >= 0
+                HAVING COUNT(*) > 0
+            ) activity
+            GROUP BY description
+            ORDER BY description
             """, nativeQuery = true)
     List<IndividualAdminChargesDTO> findBilledAdministrativeCharges(
             @Param("startDate") LocalDate startDate,
@@ -295,25 +428,50 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
             @Param("endDate") LocalDate endDate);
 
     @Query(value = """
+            WITH collection_activity AS (
+                SELECT
+                    le.entry_by AS collector,
+                    SUBSTRING(rn.name, 2, 1) AS payment_prefix,
+                    le.credit AS amount,
+                    rn.name AS receipt_name
+                FROM ledger_entry le
+                JOIN receipt_number rn ON le.receipt_number_id = rn.id
+                WHERE le.date >= :startDate
+                  AND le.date < DATE(:endDate) + INTERVAL '1 day'
+                  AND (rn.cancelled = false
+                       OR rn.cancelled_date >= DATE(:endDate) + INTERVAL '1 day')
+
+                UNION ALL
+
+                SELECT
+                    le.entry_by AS collector,
+                    SUBSTRING(rn.name, 2, 1) AS payment_prefix,
+                    -(le.debit - le.credit) AS amount,
+                    rn.name AS receipt_name
+                FROM receipt_number rn
+                JOIN ledger_entry le ON le.receipt_number_id = rn.id
+                WHERE rn.cancelled_date >= :startDate
+                  AND rn.cancelled_date < DATE(:endDate) + INTERVAL '1 day'
+                  AND le.date >= :startDate
+                  AND le.date < DATE(:endDate) + INTERVAL '1 day'
+                  AND le.date >= rn.cancelled_date
+                  AND EXISTS (
+                      SELECT 1
+                      FROM ledger_entry original_payment
+                      WHERE original_payment.receipt_number_id = rn.id
+                        AND original_payment.credit > 0
+                        AND original_payment.date < :startDate
+                  )
+            )
             SELECT
-                le.entry_by AS collector,
-                SUBSTRING(rn.name, 2, 1) AS payment_prefix,
-                SUM(le.credit) AS amount,
-                MIN(rn.name) AS min_receipt,
-                MAX(rn.name) AS max_receipt
-            FROM
-                ledger_entry le
-            JOIN
-                receipt_number rn ON le.receipt_number_id = rn.id
-            WHERE
-                le.date >= :startDate
-                AND le.date <= DATE(:endDate) + INTERVAL '1 day'
-                AND le.receipt_number_id IS NOT NULL
-                AND rn.cancelled = false
-            GROUP BY
-                le.entry_by, SUBSTRING(rn.name, 2, 1)
-            ORDER BY
-                le.entry_by, SUBSTRING(rn.name, 2, 1)
+                collector,
+                payment_prefix,
+                SUM(amount) AS amount,
+                MIN(receipt_name) AS min_receipt,
+                MAX(receipt_name) AS max_receipt
+            FROM collection_activity
+            GROUP BY collector, payment_prefix
+            ORDER BY collector, payment_prefix
             """, nativeQuery = true)
     List<CollectorPaymentRawDTO> getCollectorPaymentMethodRaw(
             @Param("startDate") LocalDate startDate,
