@@ -12,6 +12,7 @@ import com.psi.Bijuli_Workspace.dto.posdto.v2.PosV2CustomerMeterDTO;
 public class PosV3CustomerDTO {
     private Long customerId;
     private String customerName;
+    private String customerNameNepali;
     private String customerNo;
     private String mobileNumber;
     private AmpereRatingDTO ampereRating;
@@ -26,6 +27,8 @@ public class PosV3CustomerDTO {
     public void setCustomerId(Long customerId) { this.customerId = customerId; }
     public String getCustomerName() { return customerName; }
     public void setCustomerName(String customerName) { this.customerName = customerName; }
+    public String getCustomerNameNepali() { return customerNameNepali; }
+    public void setCustomerNameNepali(String customerNameNepali) { this.customerNameNepali = customerNameNepali; }
     public String getCustomerNo() { return customerNo; }
     public void setCustomerNo(String customerNo) { this.customerNo = customerNo; }
     public String getMobileNumber() { return mobileNumber; }

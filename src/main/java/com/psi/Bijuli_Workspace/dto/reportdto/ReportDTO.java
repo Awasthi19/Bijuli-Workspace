@@ -6,8 +6,6 @@ import java.util.List;
 public class ReportDTO {
     private List<DailyChargeReportDTO> dailyChargeReport;
     private List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport;
-    private List<CancelledChargeDTO> cancelledCharges;
-    private List<CancelledReceiptDTO> cancelledReceipts;
     private List<IndividualAdminChargesDTO> individualAdministrativeCharges;
 
     private BigDecimal discountAmount;
@@ -16,11 +14,9 @@ public class ReportDTO {
     public ReportDTO() {
     }
 
-    public ReportDTO(List<DailyChargeReportDTO> dailyChargeReport, List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport, List<CancelledChargeDTO> cancelledCharges, List<CancelledReceiptDTO> cancelledReceipts, List<IndividualAdminChargesDTO> individualAdministrativeCharges, BigDecimal discountAmount) {
+    public ReportDTO(List<DailyChargeReportDTO> dailyChargeReport, List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport, List<IndividualAdminChargesDTO> individualAdministrativeCharges, BigDecimal discountAmount) {
         this.dailyChargeReport = dailyChargeReport;
         this.collectorPaymentMethodReport = collectorPaymentMethodReport;
-        this.cancelledCharges = cancelledCharges;
-        this.cancelledReceipts = cancelledReceipts;
         this.individualAdministrativeCharges = individualAdministrativeCharges;
         this.discountAmount = discountAmount;
     }
@@ -37,18 +33,6 @@ public class ReportDTO {
     }
     public void setCollectorPaymentMethodReport(List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport) {
         this.collectorPaymentMethodReport = collectorPaymentMethodReport;
-    }
-    public List<CancelledChargeDTO> getCancelledCharges() {
-        return cancelledCharges;
-    }
-    public void setCancelledCharges(List<CancelledChargeDTO> cancelledCharges) {
-        this.cancelledCharges = cancelledCharges;
-    }
-    public List<CancelledReceiptDTO> getCancelledReceipts() {
-        return cancelledReceipts;
-    }
-    public void setCancelledReceipts(List<CancelledReceiptDTO> cancelledReceipts) {
-        this.cancelledReceipts = cancelledReceipts;
     }
     public List<IndividualAdminChargesDTO> getIndividualAdministrativeCharges() {
         return individualAdministrativeCharges;

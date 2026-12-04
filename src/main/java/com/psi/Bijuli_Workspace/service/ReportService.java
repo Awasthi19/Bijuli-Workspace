@@ -622,18 +622,14 @@ public class ReportService {
         List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
                 .getCollectorPaymentMethodRaw(startDate, endDate);
         List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = buildCollectorReport(rawRows);
-        List<CancelledChargeDTO> cancelledCharges = chargeReportRepository
-                .findChargesInDateRange(startDate, endDate);
-        List<CancelledReceiptDTO> cancelledReceipts = chargeReportRepository
-                .findCancelledReceipts(startDate, endDate);
         List<IndividualAdminChargesDTO> individualAdministrativeCharges = chargeReportRepository
                 .findIndividualAdministrativeCharges(startDate, endDate);
 
         // get the discount for the date range
         BigDecimal discountAmount = chargeReportRepository.getDiscountSumAmountByDateBetween(startDate, endDate);
 
-        ReportDTO reportDTO = new ReportDTO(dailyChargeReportDTOs, collectorPaymentMethodReport, cancelledCharges,
-                cancelledReceipts, individualAdministrativeCharges, discountAmount);
+        ReportDTO reportDTO = new ReportDTO(dailyChargeReportDTOs, collectorPaymentMethodReport,
+                individualAdministrativeCharges, discountAmount);
         return reportDTO;
     }
 

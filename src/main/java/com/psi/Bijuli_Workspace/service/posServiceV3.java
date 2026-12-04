@@ -218,6 +218,42 @@ public class posServiceV3 {
         return result;
     }
 
+    /**
+     * Uses the v3 snapshot unchanged except for supplying meter context to
+     * customers whose reading is already complete.
+     */
+    public PosV3DownloadDataDTO getDownloadSnapshotV4() throws Exception {
+        PosV3DownloadDataDTO snapshot = getDownloadSnapshot();
+        if (snapshot.getCustomers() == null || snapshot.getCustomers().isEmpty()) {
+            return snapshot;
+        }
+
+        Set<Long> customerIds = snapshot.getCustomers().stream()
+                .filter(customer -> customer.getMeterReadingContext() == null)
+                .map(PosV3CustomerDTO::getCustomerId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (customerIds.isEmpty()) {
+            return snapshot;
+        }
+        Map<Long, Customer> customerMap = customerRepository.findAllById(customerIds).stream()
+                .collect(Collectors.toMap(Customer::getId, customer -> customer));
+        Map<Long, Integer> latestReadingMap = meterReadingChargeRepository
+                .findTopByCustomerIdInAndCancelledFalseOrderByIdDesc(customerIds).stream()
+                .collect(Collectors.toMap(reading -> reading.getCustomer().getId(), MeterReadingCharge::getReading));
+
+        for (PosV3CustomerDTO dto : snapshot.getCustomers()) {
+            if (dto.getMeterReadingContext() != null) continue;
+            Customer customer = customerMap.get(dto.getCustomerId());
+            if (customer == null) continue;
+            PosV2CustomerMeterDTO meter = new PosV2CustomerMeterDTO();
+            meter.setSerial(customer.getMeterSerial());
+            meter.setPreviousReading(latestReadingMap.getOrDefault(customer.getId(), 0));
+            dto.setMeterReadingContext(meter);
+        }
+        return snapshot;
+    }
+
     private com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO toVatRuleDTO(VatRule r) {
         com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO dto = new com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO();
         dto.setId(r.getId());

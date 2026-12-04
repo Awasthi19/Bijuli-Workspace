@@ -10,6 +10,9 @@ public class CacheConfig {
 
     @Bean
     public CacheManager cacheManager() {
-        return new ConcurrentMapCacheManager("platformTenants", "platformOnlinePaymentTenants");
+        return new ConcurrentMapCacheManager(
+                "platformTenants",
+                "platformOnlinePaymentTenants",
+                "platformOnlinePaymentTenantsByUtilityType");
     }
 }

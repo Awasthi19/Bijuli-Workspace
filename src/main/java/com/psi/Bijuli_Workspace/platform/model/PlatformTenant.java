@@ -12,6 +12,7 @@ public class PlatformTenant {
     private Long id;
     private String identifier;
     private String name;
+    private String utilityType;
     private boolean onlinePaymentEnabled;
     private boolean active;
     private OffsetDateTime createdAt;
@@ -39,6 +40,14 @@ public class PlatformTenant {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getUtilityType() {
+        return utilityType;
+    }
+
+    public void setUtilityType(String utilityType) {
+        this.utilityType = utilityType;
     }
 
     public boolean isOnlinePaymentEnabled() {

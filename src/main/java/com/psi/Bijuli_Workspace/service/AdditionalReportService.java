@@ -18,8 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.psi.Bijuli_Workspace.dto.ChargePaymentDTO;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
-import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentRawDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
@@ -158,10 +156,6 @@ public class AdditionalReportService {
         List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
                 .getCollectorPaymentMethodRaw(startDate, endDate);
         List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport = buildCollectorReport(rawRows);
-        List<CancelledChargeDTO> cancelledCharges = chargeReportRepository
-                .findChargesInDateRange(startDate, endDate);
-        List<CancelledReceiptDTO> cancelledReceipts = chargeReportRepository
-                .findCancelledReceipts(startDate, endDate);
         List<IndividualAdminChargesDTO> individualAdministrativeCharges = chargeReportRepository
                 .findIndividualAdministrativeCharges(startDate, endDate);
 
@@ -170,8 +164,6 @@ public class AdditionalReportService {
 
         // Set all report data
         report.setCollectorPaymentMethodReport(collectorPaymentMethodReport);
-        report.setCancelledCharges(cancelledCharges);
-        report.setCancelledReceipts(cancelledReceipts);
         report.setIndividualAdministrativeCharges(individualAdministrativeCharges);
         report.setDiscountAmount(discountAmount);
 

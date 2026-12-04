@@ -5,8 +5,6 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.CancelledChargeDTO;
-import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 
@@ -21,8 +19,6 @@ public class GeneralReportWithReceipts {
     
     // Additional report data
     private List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport;
-    private List<CancelledChargeDTO> cancelledCharges;
-    private List<CancelledReceiptDTO> cancelledReceipts;
     private List<IndividualAdminChargesDTO> individualAdministrativeCharges;
     private BigDecimal discountAmount;
     
@@ -63,18 +59,6 @@ public class GeneralReportWithReceipts {
     }
     public void setCollectorPaymentMethodReport(List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport) {
         this.collectorPaymentMethodReport = collectorPaymentMethodReport;
-    }
-    public List<CancelledChargeDTO> getCancelledCharges() {
-        return cancelledCharges;
-    }
-    public void setCancelledCharges(List<CancelledChargeDTO> cancelledCharges) {
-        this.cancelledCharges = cancelledCharges;
-    }
-    public List<CancelledReceiptDTO> getCancelledReceipts() {
-        return cancelledReceipts;
-    }
-    public void setCancelledReceipts(List<CancelledReceiptDTO> cancelledReceipts) {
-        this.cancelledReceipts = cancelledReceipts;
     }
     public List<IndividualAdminChargesDTO> getIndividualAdministrativeCharges() {
         return individualAdministrativeCharges;

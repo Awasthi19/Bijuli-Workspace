@@ -3,37 +3,39 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Platform Login</title>
+    <title>Bijuli Platform — Sign in</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="/platform/styles.css">
 </head>
 <body data-page="login">
-    <div class="background-orb orb-one"></div>
-    <div class="background-orb orb-two"></div>
-
-    <main class="login-shell">
-        <section class="login-card">
-            <p class="eyebrow">Bijuli Platform</p>
-            <h1>Super Admin Login</h1>
-            <p class="lede">
-                Sign in from the browser and go straight to the platform dashboard without Postman.
-            </p>
-
-            <form id="platformLoginForm" class="stack-form">
-                <label>
-                    <span>Username</span>
-                    <input name="username" placeholder="superadmin" required>
-                </label>
-                <label>
-                    <span>Password</span>
-                    <input name="password" type="password" placeholder="Enter password" required>
-                </label>
-                <button class="button accent" type="submit">Login</button>
-            </form>
-
-            <p id="loginMessage" class="inline-message">Use your platform super-admin credentials.</p>
+    <main class="login-page">
+        <section class="login-visual">
+            <div class="login-brand">
+                <div class="brand-mark">B</div>
+                <div><strong>Bijuli</strong><span>Platform</span></div>
+            </div>
+            <div class="login-visual-copy">
+                
+                <h1>Run every tenant and bill from one place.</h1>
+                <p>Manage organisations, record charges and payments, and control the due message each tenant admin sees.</p>
+            </div>
+            <svg class="dial" viewBox="0 0 320 320" aria-hidden="true"><circle cx="160" cy="160" r="150" class="d-ring"/><circle cx="160" cy="160" r="128" class="d-minor" stroke-dasharray="1.5 9.85"/><circle cx="160" cy="160" r="128" class="d-major" stroke-dasharray="2.5 79.18"/><line class="needle" x1="160" y1="160" x2="160" y2="52"/><circle cx="160" cy="160" r="9" class="d-hub"/></svg>
+            <div class="login-visual-foot">Platform administrators only</div>
+        </section>
+        <section class="login-panel">
+            <div class="login-card">
+                
+                <h2>Sign in</h2>
+                <p class="login-subtitle">Use your platform administrator credentials to continue.</p>
+                <form id="platformLoginForm" class="stack-form">
+                    <label><span>Username</span><input name="username" placeholder="superadmin" autocomplete="username" required></label>
+                    <label><span>Password</span><input name="password" type="password" placeholder="Enter password" autocomplete="current-password" required></label>
+                    <button class="button button-primary button-full" type="submit">Sign in</button>
+                </form>
+                <p id="loginMessage" class="inline-message">Your session is protected.</p>
+            </div>
         </section>
     </main>
-
     <script src="/platform/app.js"></script>
 </body>
 </html>

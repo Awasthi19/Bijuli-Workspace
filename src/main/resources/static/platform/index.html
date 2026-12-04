@@ -3,97 +3,284 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Platform Dashboard</title>
+    <title>Bijuli Platform — Control Centre</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="/platform/styles.css">
 </head>
 <body data-page="dashboard">
-    <div class="background-orb orb-one"></div>
-    <div class="background-orb orb-two"></div>
-
-    <main class="shell">
-        <section class="hero">
-            <div>
-                <p class="eyebrow">Bijuli Platform</p>
-                <h1>Super Admin Control Panel</h1>
-                <p class="lede">
-                    Manage tenant registry and inspect online payment availability from the browser.
-                </p>
-            </div>
-            <div class="hero-actions">
-                <div class="identity-card">
-                    <span class="identity-label">Signed in as</span>
-                    <strong id="currentUser">Platform Admin</strong>
-                </div>
-                <div class="toolbar">
-                    <button id="refreshButton" class="button accent" type="button">Refresh Registry</button>
-                    <button id="logoutButton" class="button ghost" type="button">Logout</button>
+    <div class="app-shell">
+        <aside class="sidebar" aria-label="Platform navigation">
+            <div class="brand-lockup">
+                <div class="brand-mark">B</div>
+                <div>
+                    <strong>Bijuli</strong>
+                    <span>Platform</span>
                 </div>
             </div>
-        </section>
 
-        <section class="status-strip">
-            <div class="status-box">
-                <span class="status-title">Registry Status</span>
-                <strong id="registryCount">0 tenants</strong>
-            </div>
-            <div class="status-box">
-                <span class="status-title">Online Payment</span>
-                <strong id="onlinePaymentCount">0 enabled</strong>
-            </div>
-            <div class="status-box status-box-wide">
-                <span class="status-title">Message</span>
-                <strong id="globalMessage">Ready.</strong>
-            </div>
-        </section>
+            <div class="sidebar-label">Workspace</div>
+            <nav class="main-nav">
+                <button class="nav-item active" type="button" data-view="overview">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Overview</span>
+                </button>
+                <button class="nav-item" type="button" data-view="tenants">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-2 8 2v16M9 9h2M13 9h2M9 13h2M13 13h2M10 21v-4h4v4"/></svg><span>Tenants</span>
+                </button>
+                <button class="nav-item" type="button" data-view="billing">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Billing &amp; alerts</span>
+                </button>
+                <button class="nav-item" type="button" data-view="analytics">
+                    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17M8 16v-4M12 16V8M16 16v-7M20 16v-11"/></svg><span>Reports</span>
+                </button>
+            </nav>
 
-        <section class="grid">
-            <article class="panel">
-                <div class="panel-header">
-                    <h2>Create Tenant</h2>
-                    <p>Add a tenant to the platform schema and refresh the runtime registry cache.</p>
+            <div class="sidebar-foot">
+                <div class="sidebar-user">
+                    <div class="avatar" id="userAvatar">A</div>
+                    <div>
+                        <strong id="sidebarUser">Platform Admin</strong>
+                        <span>Super administrator</span>
+                    </div>
+                </div>
+                <button id="logoutButton" class="sidebar-logout" type="button">Sign out</button>
+            </div>
+        </aside>
+
+        <main class="workspace">
+            <header class="topbar">
+                <div>
+                    <span class="breadcrumb">Platform / <strong id="pageLabel">Overview</strong></span>
+                    <h1 id="pageTitle">Good to see you.</h1>
+                </div>
+                <div class="topbar-actions">
+                    <div class="topbar-user"><span id="currentUser">Platform Admin</span></div>
+                </div>
+            </header>
+
+            <div id="globalMessage" class="global-message" role="status">Workspace is ready.</div>
+
+            <section class="view active-view" data-view-panel="overview">
+                <div class="view-intro">
+                    <div>
+
+                        <h2>Platform overview</h2>
+                        <p>Keep an eye on tenant health and SaaS operations from one place.</p>
+                    </div>
+                    <button class="button button-primary" type="button" data-view="tenants">+ Add tenant</button>
                 </div>
 
-                <form id="createTenantForm" class="stack-form">
-                    <label>
-                        <span>Identifier</span>
-                        <input name="identifier" placeholder="tenant6" required>
-                    </label>
-                    <label>
-                        <span>Name</span>
-                        <input name="name" placeholder="Tenant 6" required>
-                    </label>
-                    <label class="toggle-row">
-                        <input type="checkbox" name="onlinePaymentEnabled">
-                        <span>Online payment enabled</span>
-                    </label>
-                    <label class="toggle-row">
-                        <input type="checkbox" name="active" checked>
-                        <span>Active</span>
-                    </label>
-                    <button class="button accent" type="submit">Create Tenant</button>
+                <div class="overview-top">
+                    <article class="meter-plate">
+                        <div><h3>Registered tenants</h3><p>Organisations in the platform registry</p></div>
+                        <div id="registryCount" class="register"></div>
+                    </article>
+                    <article class="stat-block"><strong id="onlinePaymentCount">0</strong><span>tenants accept online payments</span></article>
+                </div>
+
+                <div class="overview-grid">
+                    <article class="surface-card overview-callout">
+                        <div class="callout-icon">₨</div>
+                        <div>
+
+                            <h3>Billing is ready when you are.</h3>
+                            <p>Select a tenant to record a charge, apply a payment, or control the due message shown to its admin.</p>
+                            <button class="text-button" type="button" data-view="billing">Open billing centre</button>
+                        </div>
+                    </article>
+                    <article class="surface-card overview-list">
+                        <div class="card-heading">
+                            <div><h3>Online payments</h3></div>
+                            <button class="text-button" type="button" data-view="tenants">View tenants</button>
+                        </div>
+                        <div id="onlinePaymentList" class="mini-list"></div>
+                    </article>
+                </div>
+            </section>
+
+            <section class="view" data-view-panel="tenants" hidden>
+                <div class="view-intro">
+                    <div>
+
+                        <h2>Tenants</h2>
+                        <p>Create, update, and manage the organisations using your platform.</p>
+                    </div>
+                </div>
+
+                <article class="surface-card directory-card tenant-directory-card">
+                    <div class="card-heading">
+                        <div>
+                            <h3>Tenant directory</h3>
+                            <span class="muted-caption">Live tenants are listed here.</span>
+                        </div>
+                        <button class="button button-primary" type="button" data-open-modal="realTenantModal">Add tenant</button>
+                    </div>
+                    <div id="tenantList" class="tenant-list"></div>
+                </article>
+
+                <details class="surface-card settings-card dummy-management">
+                    <summary>Dummy tenants · Demo data</summary>
+                    <p class="form-help">JSON-only demo records. They do not create a tenant schema or tenant guard.</p>
+                    <div class="dummy-management-toolbar">
+                        <button class="button button-dark" type="button" data-open-modal="dummyTenantModal" data-dummy-mode="create">Add dummy tenant</button>
+                        <span id="dummySelectionCount" class="muted-caption" aria-live="polite">0 selected</span>
+                        <button id="dummyBulkEditButton" class="button button-outline" type="button" disabled>Edit selected</button>
+                        <button id="dummyBulkDeleteButton" class="button button-danger" type="button" disabled>Delete selected</button>
+                    </div>
+                    <form id="dummyBulkAddForm" class="dummy-json-import">
+                        <label for="dummyBulkJson"><span>Bulk add from JSON</span></label>
+                        <p class="form-help">Paste a JSON array of tenant objects. Leave out identifiers; the system generates dummy1, dummy2, and so on.</p>
+                        <textarea id="dummyBulkJson" name="json" rows="7" spellcheck="false" placeholder='[
+  { "name": "Demo Tenant 1", "utilityType": "BIDDHUT", "onlinePaymentEnabled": true },
+  { "name": "Demo Tenant 2", "utilityType": "KHANEPANI", "onlinePaymentEnabled": false }
+]'></textarea>
+                        <label class="toggle-row dummy-replace-option"><input id="dummyReplaceAll" type="checkbox"><span>Replace all existing dummy tenants with this JSON</span></label>
+                        <button id="dummyBulkAddSubmit" class="button button-outline" type="submit">Add tenants from JSON</button>
+                    </form>
+                    <div id="dummyTenantList" class="dummy-tenant-list"></div>
+                </details>
+            </section>
+
+            <div id="realTenantModal" class="modal" hidden>
+                <div class="modal-backdrop" data-close-modal="realTenantModal"></div>
+                <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="realTenantModalTitle">
+                    <div class="modal-heading"><div><h3 id="realTenantModalTitle">Add tenant</h3><p class="card-subtitle">Creates the tenant schema and registry entry.</p></div><button class="modal-close" type="button" aria-label="Close" data-close-modal="realTenantModal">×</button></div>
+                    <form id="createTenantForm" class="stack-form">
+                        <label><span>Identifier</span><input name="identifier" placeholder="tenant6" required></label>
+                        <label><span>Display name</span><input name="name" placeholder="Tenant 6" required></label>
+                        <label><span>Utility type</span><select name="utilityType" required><option value="BIDDHUT">Biddhut</option><option value="KHANEPANI">Khanepani</option></select></label>
+                        <label class="toggle-row"><input type="checkbox" name="onlinePaymentEnabled"><span>Enable online payments</span></label>
+                        <label class="toggle-row"><input type="checkbox" name="active" checked><span>Tenant is active</span></label>
+                        <button class="button button-primary button-full" type="submit">Add tenant</button>
+                    </form>
+                </section>
+            </div>
+
+            <div id="dummyTenantModal" class="modal" hidden>
+                <div class="modal-backdrop" data-close-modal="dummyTenantModal"></div>
+                <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dummyTenantModalTitle">
+                    <div class="modal-heading"><div><h3 id="dummyTenantModalTitle">Add dummy tenant</h3><p class="card-subtitle">JSON-only demo data. Identifier is generated as dummy1, dummy2, …</p></div><button class="modal-close" type="button" aria-label="Close" data-close-modal="dummyTenantModal">×</button></div>
+                    <form id="createDummyTenantForm" class="stack-form">
+                        <label><span>Identifier</span><input value="Auto-generated: dummy1, dummy2, …" readonly></label>
+                        <label><span>Name</span><input name="name" placeholder="Demo Khanepani 01" required></label>
+                        <label><span>Utility type</span><select name="utilityType" required><option value="BIDDHUT">Biddhut</option><option value="KHANEPANI">Khanepani</option></select></label>
+                        <label class="toggle-row"><input type="checkbox" name="onlinePaymentEnabled"><span>Online payments enabled</span></label>
+                        <div class="json-preview">
+                            <div class="json-preview-heading"><span>Stored JSON</span><small>platform.dummy_tenants.data</small></div>
+                            <pre id="dummyTenantJson" aria-live="polite"></pre>
+                        </div>
+                        <button class="button button-dark button-full" type="submit">Add dummy tenant</button>
+                    </form>
+                </section>
+            </div>
+
+            <div id="dummyBulkEditModal" class="modal" hidden>
+                <div class="modal-backdrop" data-close-modal="dummyBulkEditModal"></div>
+                <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="dummyBulkEditTitle">
+                    <div class="modal-heading"><div><h3 id="dummyBulkEditTitle">Edit selected dummy tenants</h3><p id="dummyBulkEditDescription" class="card-subtitle"></p></div><button class="modal-close" type="button" aria-label="Close" data-close-modal="dummyBulkEditModal">×</button></div>
+                    <form id="dummyBulkEditForm" class="stack-form">
+                        <label><span>Utility type</span><select name="utilityType"><option value="">Keep each current value</option><option value="BIDDHUT">Biddhut</option><option value="KHANEPANI">Khanepani</option></select></label>
+                        <label><span>Online payments</span><select name="onlinePaymentEnabled"><option value="">Keep each current value</option><option value="true">Enable</option><option value="false">Disable</option></select></label>
+                        <p class="form-help">Names and any field set to “Keep current value” stay unchanged for each selected tenant.</p>
+                        <button class="button button-primary button-full" type="submit">Apply to selected tenants</button>
+                    </form>
+                </section>
+            </div>
+
+            <section class="view" data-view-panel="billing" hidden>
+                <div class="view-intro">
+                    <div>
+
+                        <h2>Billing &amp; alerts</h2>
+                        <p>Manage SaaS charges, payments, and due notifications per tenant.</p>
+                    </div>
+                    <div class="billing-toolbar">
+                        <label><span>Tenant</span><div class="combo"><input id="tenantSearch" type="text" role="combobox" aria-expanded="false" aria-controls="tenantOptions" aria-autocomplete="list" autocomplete="off" placeholder="Search tenants"><ul id="tenantOptions" class="combo-list" role="listbox" hidden></ul><select id="billingTenantSelect" hidden tabindex="-1" aria-hidden="true"></select></div></label>
+                        <button id="billingRefreshButton" class="button button-outline" type="button">Refresh</button>
+                    </div>
+                </div>
+
+                <div id="billingEmpty" class="empty-state">Create or select a tenant to manage billing.</div>
+
+                <div id="billingContent" hidden>
+                    <div class="billing-summary">
+                        <article class="balance-card"><span>Current balance (NPR)</span><div id="billingBalance" class="register"></div><small id="billingDueStatus">No amount due</small></article>
+                        <article class="billing-stat"><span>Total charges</span><strong id="billingTotalCharges">NPR 0.00</strong><small>all recorded charges</small></article>
+                        <article class="billing-stat"><span>Total payments</span><strong id="billingTotalPayments">NPR 0.00</strong><small>all recorded payments</small></article>
+                        <article class="billing-stat"><span>Tenant alert</span><strong id="billingAlertStatus">Inactive</strong><small>shown at tenant login</small></article>
+                    </div>
+
+                    <article class="surface-card ledger-card">
+                        <div class="card-heading ledger-heading">
+                            <div><h3>Tenant ledger</h3><p class="card-subtitle">Add a row, type across the cells, then save. Dates use BS YYYY-MM-DD.</p></div>
+                            <div class="ledger-toolbar">
+                                <button id="addChargeRow" class="button button-primary" type="button">+ Add charge</button>
+                                <button id="addPaymentRow" class="button button-outline" type="button">+ Add payment</button>
+                            </div>
+                        </div>
+                        <p id="ledgerMessage" role="status" class="form-help"></p>
+                        <div class="ledger-table-wrap" tabindex="0" aria-label="Tenant ledger, scroll horizontally for all columns">
+                                <table class="ledger-table">
+                                <thead><tr><th scope="col">Date (BS)</th><th scope="col">Charge type / Entry</th><th scope="col">Particulars / Description</th><th scope="col">Vch / Bill No.</th><th scope="col">Hosting period (BS)</th><th scope="col" class="amount-column">Debit (Dr.) NPR</th><th scope="col" class="amount-column">Credit (Cr.) NPR</th><th scope="col" class="amount-column">Balance (NPR)</th><th scope="col">Dr/Cr</th><th scope="col">Actions</th></tr></thead>
+                                <tbody id="billingLedger"></tbody>
+                            </table>
+                        </div>
+                    </article>
+                    <div class="billing-settings">
+                        <details class="surface-card settings-card">
+                            <summary>Hosting rate &amp; charge types</summary>
+                            <form id="hostingPlanForm" class="settings-form">
+                                <p class="form-help">Set the first billable BS month and monthly rate. Saved charges retain their original rates. Missing months appear in the hosting report; charges are added when you save a ledger row.</p>
+                                <label><span>First billable month (BS)</span><input name="startMonthBs" placeholder="2083-01" pattern="[0-9]{4}-[0-9]{2}" required></label>
+                                <label><span>Monthly rate (NPR)</span><input name="monthlyRate" type="number" min="0.01" step="0.01" required></label>
+                                <button class="button button-primary" type="submit">Save hosting rate</button>
+                            </form>
+                            <form id="chargeTypeForm" class="settings-form">
+                                <label><span>New charge type</span><input name="name" maxlength="100" placeholder="e.g. Maintenance" required></label>
+                                <button class="button button-outline" type="submit">Add charge type</button>
+                            </form>
+                            <p id="chargeTypesList" class="form-help"></p>
+                        </details>
+                        <details class="surface-card settings-card">
+                            <summary>Due alert settings</summary>
+                            <form id="billingAlertForm" class="stack-form">
+                                <p id="billingAlertHelp" class="form-help">The alert becomes active automatically when the balance is due.</p>
+                                <label class="toggle-row"><input name="enabled" type="checkbox" checked><span>Enable due alert for this tenant</span></label>
+                                <label><span>Message shown to tenant admin</span><textarea name="message" rows="3"></textarea></label>
+                                <button class="button button-dark" type="submit">Save alert settings</button>
+                            </form>
+                        </details>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view" data-view-panel="analytics" hidden>
+                <div class="view-intro">
+                    <div><h2>Billing reports</h2><p>Review tenant balances, charge types, and monthly hosting dues.</p></div>
+                    <div class="ledger-toolbar"><button id="analyticsRefreshButton" class="button button-outline" type="button">Refresh reports</button><button id="exportReport" class="button button-outline" type="button">Export CSV</button><button id="printReport" class="button button-outline" type="button">Print</button></div>
+                </div>
+                <form id="reportFilters" class="surface-card report-filters">
+                    <label><span>Report</span><select id="reportKind"><option value="tenants">By tenant</option><option value="charges">Charge details</option><option value="types">By charge type</option><option value="hosting">Hosting dues</option></select></label>
+                    <label><span>Tenant</span><select id="reportTenant"><option value="">All tenants</option></select></label>
+                    <label><span>Charge type</span><select id="reportChargeType"><option value="">All types</option></select></label>
+                    <label><span>Hosting through month (BS)</span><input id="reportMonth" placeholder="2083-08" pattern="[0-9]{4}-[0-9]{2}" required></label>
+                    <button class="button button-primary" type="submit">Generate report</button>
                 </form>
-            </article>
-        </section>
-
-        <section class="grid two-up">
-            <article class="panel">
-                <div class="panel-header">
-                    <h2>All Tenants</h2>
-                    <p>Edit name, online payment flag, or active status directly from the browser.</p>
+                <div id="analyticsEmpty" class="empty-state" hidden>No report data available.</div>
+                <div id="analyticsContent" hidden>
+                    <p id="reportScope" class="report-scope"></p>
+                    <div id="reportTotals" class="report-totals"></div>
+                    <div class="surface-card report-paper">
+                        <h3 id="reportTitle"></h3>
+                        <div class="ledger-table-wrap" tabindex="0" aria-label="Report table">
+                            <table class="report-table"><thead id="reportHead"></thead><tbody id="reportBody"></tbody><tfoot id="reportFoot"></tfoot></table>
+                        </div>
+                    </div>
                 </div>
-                <div id="tenantList" class="tenant-list"></div>
-            </article>
+            </section>
+        </main>
+    </div>
 
-            <article class="panel">
-                <div class="panel-header">
-                    <h2>Online Payment Enabled</h2>
-                    <p>This is the same public-facing list exposed by the backend.</p>
-                </div>
-                <div id="onlinePaymentList" class="mini-list"></div>
-            </article>
-        </section>
-    </main>
-
+    <script src="/platform/billing.js"></script>
     <script src="/platform/app.js"></script>
 </body>
 </html>

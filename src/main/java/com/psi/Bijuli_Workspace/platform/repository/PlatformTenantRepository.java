@@ -25,7 +25,7 @@ public class PlatformTenantRepository {
 
     public List<PlatformTenant> findAll() {
         String sql = """
-                SELECT id, identifier, name, online_payment_enabled, active, created_at, updated_at
+                SELECT id, identifier, name, utility_type, online_payment_enabled, active, created_at, updated_at
                 FROM %s.tenants
                 ORDER BY id
                 """.formatted(platformProperties.getSchema());
@@ -44,7 +44,7 @@ public class PlatformTenantRepository {
 
     public List<OnlinePaymentTenantResponse> findOnlinePaymentEnabledTenants() {
         String sql = """
-                SELECT identifier, name
+                SELECT identifier, name, utility_type
                 FROM %s.tenants
                 WHERE active = true AND online_payment_enabled = true
                 ORDER BY id
@@ -52,9 +52,19 @@ public class PlatformTenantRepository {
         return jdbcTemplate.query(sql, onlinePaymentRowMapper());
     }
 
+    public List<OnlinePaymentTenantResponse> findOnlinePaymentEnabledTenantsByUtilityType(String utilityType) {
+        String sql = """
+                SELECT identifier, name, utility_type
+                FROM %s.tenants
+                WHERE active = true AND online_payment_enabled = true AND utility_type = ?
+                ORDER BY id
+                """.formatted(platformProperties.getSchema());
+        return jdbcTemplate.query(sql, onlinePaymentRowMapper(), utilityType);
+    }
+
     public Optional<PlatformTenant> findByIdentifier(String identifier) {
         String sql = """
-                SELECT id, identifier, name, online_payment_enabled, active, created_at, updated_at
+                SELECT id, identifier, name, utility_type, online_payment_enabled, active, created_at, updated_at
                 FROM %s.tenants
                 WHERE identifier = ?
                 LIMIT 1
@@ -77,13 +87,14 @@ public class PlatformTenantRepository {
 
     public void insert(PlatformTenantRequest request) {
         String sql = """
-                INSERT INTO %s.tenants (identifier, name, online_payment_enabled, active)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO %s.tenants (identifier, name, utility_type, online_payment_enabled, active)
+                VALUES (?, ?, ?, ?, ?)
                 """.formatted(platformProperties.getSchema());
         jdbcTemplate.update(
                 sql,
                 request.getIdentifier(),
                 request.getName(),
+                request.getUtilityType(),
                 request.getOnlinePaymentEnabled(),
                 request.getActive());
     }
@@ -91,12 +102,13 @@ public class PlatformTenantRepository {
     public void update(String identifier, PlatformTenantRequest request) {
         String sql = """
                 UPDATE %s.tenants
-                SET name = ?, online_payment_enabled = ?, active = ?, updated_at = CURRENT_TIMESTAMP
+                SET name = ?, utility_type = ?, online_payment_enabled = ?, active = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE identifier = ?
                 """.formatted(platformProperties.getSchema());
         jdbcTemplate.update(
                 sql,
                 request.getName(),
+                request.getUtilityType(),
                 request.getOnlinePaymentEnabled(),
                 request.getActive(),
                 identifier);
@@ -116,6 +128,7 @@ public class PlatformTenantRepository {
             tenant.setId(rs.getLong("id"));
             tenant.setIdentifier(rs.getString("identifier"));
             tenant.setName(rs.getString("name"));
+            tenant.setUtilityType(rs.getString("utility_type"));
             tenant.setOnlinePaymentEnabled(rs.getBoolean("online_payment_enabled"));
             tenant.setActive(rs.getBoolean("active"));
             tenant.setCreatedAt(rs.getObject("created_at", java.time.OffsetDateTime.class));
@@ -129,6 +142,7 @@ public class PlatformTenantRepository {
             OnlinePaymentTenantResponse response = new OnlinePaymentTenantResponse();
             response.setIdentifier(rs.getString("identifier"));
             response.setName(rs.getString("name"));
+            response.setUtilityType(rs.getString("utility_type"));
             return response;
         };
     }
