@@ -85,6 +85,20 @@ public class posServiceV3 {
     private BranchService branchService;
 
     public PosV3DownloadDataDTO getDownloadSnapshot() throws Exception {
+        return getDownloadSnapshotInternal(true, false, false);
+    }
+
+    /**
+     * Builds the v4 download from all active customers. Unlike v3, v4 does
+     * not add customers based on their positive ledger balance. It adds the
+     * Nepali name and always includes meter-reading context.
+     */
+    public PosV3DownloadDataDTO getDownloadSnapshotV4() throws Exception {
+        return getDownloadSnapshotInternal(false, true, true);
+    }
+
+    private PosV3DownloadDataDTO getDownloadSnapshotInternal(boolean includePositiveBalanceCustomers,
+            boolean includeNepaliNames, boolean includeMeterContextForAllCustomers) throws Exception {
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
         int newYear = bsDate.getBsYear();
         int newMonth = bsDate.getBsMonth();
@@ -102,22 +116,45 @@ public class posServiceV3 {
                         d -> ((Number) d[1]).intValue()));
         Set<Long> meterReadingCustomerIds = previousReadingMap.keySet();
 
-        // Pool 2: customers with a positive ledger balance (reading may or may not be done)
-        Set<Long> positiveBalanceCustomerIds = new java.util.HashSet<>(ledgerEntryRepository.findCustomerIdsWithPositiveBalance());
-
-        // Union both pools — process each customer only once
         Set<Long> allCustomerIds = new java.util.HashSet<>();
         allCustomerIds.addAll(meterReadingCustomerIds);
-        allCustomerIds.addAll(positiveBalanceCustomerIds);
+        List<Customer> activeCustomers = null;
+        if (includePositiveBalanceCustomers) {
+            // v3 also includes customers who still owe money after their
+            // reading has been completed.
+            allCustomerIds.addAll(new java.util.HashSet<>(ledgerEntryRepository.findCustomerIdsWithPositiveBalance()));
+        } else {
+            // v4 deliberately has no positive-ledger filter: include every
+            // active customer, regardless of payment state or reading state.
+            activeCustomers = customerRepository.findAllActiveCustomers();
+            allCustomerIds.addAll(activeCustomers.stream()
+                    .map(Customer::getId)
+                    .collect(Collectors.toSet()));
+        }
 
         List<PosV3CustomerDTO> customers = new ArrayList<>();
 
         if (!allCustomerIds.isEmpty()) {
             List<Long> customerIdList = new ArrayList<>(allCustomerIds);
 
-            Map<Long, Customer> customerMap = customerRepository.findAllById(customerIdList)
-                    .stream()
+            List<Customer> customersForMap = activeCustomers != null
+                    ? activeCustomers
+                    : customerRepository.findAllById(customerIdList);
+            Map<Long, Customer> customerMap = customersForMap.stream()
                     .collect(Collectors.toMap(Customer::getId, c -> c));
+
+            Set<Long> completedReadingCustomerIds = new java.util.HashSet<>(allCustomerIds);
+            completedReadingCustomerIds.removeAll(meterReadingCustomerIds);
+            Map<Long, Integer> latestReadingMap = includeMeterContextForAllCustomers
+                    && !completedReadingCustomerIds.isEmpty()
+                    ? meterReadingChargeRepository.findTopByCustomerIdInAndCancelledFalseOrderByIdDesc(
+                            completedReadingCustomerIds)
+                            .stream()
+                            .collect(Collectors.toMap(
+                                    reading -> reading.getCustomer().getId(),
+                                    MeterReadingCharge::getReading,
+                                    (first, second) -> second))
+                    : new HashMap<>();
 
             Map<Long, BigDecimal> balanceMap = getLatestBalancesForCustomers(customerIdList);
             Map<Long, List<Charge>> unpaidChargesMap = getUnpaidChargesByCustomers(customerIdList);
@@ -174,16 +211,23 @@ public class posServiceV3 {
                 PosV3CustomerDTO dto = new PosV3CustomerDTO();
                 dto.setCustomerId(customerId);
                 dto.setCustomerName(customer.getCustomersNameEnglish());
+                if (includeNepaliNames) {
+                    dto.setCustomerNameNepali(customer.getCustomersNameNepali());
+                }
                 dto.setCustomerNo(customer.getCustomerNo());
                 dto.setMobileNumber(customer.getMobileNumber());
                 dto.setAmpereRating(ampereRatingDTO);
                 dto.setCustomerType(customerTypeDTO);
                 dto.setRequiresMeterReading(requiresMeterReading);
 
-                if (requiresMeterReading) {
+                if (requiresMeterReading || includeMeterContextForAllCustomers) {
                     PosV2CustomerMeterDTO meter = new PosV2CustomerMeterDTO();
                     meter.setSerial(customer.getMeterSerial());
-                    meter.setPreviousReading(previousReadingMap.get(customerId));
+                    meter.setPreviousReading(requiresMeterReading
+                            ? previousReadingMap.getOrDefault(customerId,
+                                    latestReadingMap.getOrDefault(customerId, 0))
+                            : latestReadingMap.getOrDefault(customerId,
+                                    previousReadingMap.getOrDefault(customerId, 0)));
                     dto.setMeterReadingContext(meter);
                 }
 
@@ -216,42 +260,6 @@ public class posServiceV3 {
         result.setReadingPeriod(readingPeriod);
         result.setCustomers(customers);
         return result;
-    }
-
-    /**
-     * Uses the v3 snapshot unchanged except for supplying meter context to
-     * customers whose reading is already complete.
-     */
-    public PosV3DownloadDataDTO getDownloadSnapshotV4() throws Exception {
-        PosV3DownloadDataDTO snapshot = getDownloadSnapshot();
-        if (snapshot.getCustomers() == null || snapshot.getCustomers().isEmpty()) {
-            return snapshot;
-        }
-
-        Set<Long> customerIds = snapshot.getCustomers().stream()
-                .filter(customer -> customer.getMeterReadingContext() == null)
-                .map(PosV3CustomerDTO::getCustomerId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        if (customerIds.isEmpty()) {
-            return snapshot;
-        }
-        Map<Long, Customer> customerMap = customerRepository.findAllById(customerIds).stream()
-                .collect(Collectors.toMap(Customer::getId, customer -> customer));
-        Map<Long, Integer> latestReadingMap = meterReadingChargeRepository
-                .findTopByCustomerIdInAndCancelledFalseOrderByIdDesc(customerIds).stream()
-                .collect(Collectors.toMap(reading -> reading.getCustomer().getId(), MeterReadingCharge::getReading));
-
-        for (PosV3CustomerDTO dto : snapshot.getCustomers()) {
-            if (dto.getMeterReadingContext() != null) continue;
-            Customer customer = customerMap.get(dto.getCustomerId());
-            if (customer == null) continue;
-            PosV2CustomerMeterDTO meter = new PosV2CustomerMeterDTO();
-            meter.setSerial(customer.getMeterSerial());
-            meter.setPreviousReading(latestReadingMap.getOrDefault(customer.getId(), 0));
-            dto.setMeterReadingContext(meter);
-        }
-        return snapshot;
     }
 
     private com.psi.Bijuli_Workspace.dto.ratesetupdto.VatRuleDTO toVatRuleDTO(VatRule r) {
