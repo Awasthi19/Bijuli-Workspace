@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
 import com.psi.Bijuli_Workspace.utils.JwtUtil;
+import com.psi.Bijuli_Workspace.customerportal.CustomerPrincipal;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -38,6 +39,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String authorizationHeader = request.getHeader("Authorization");
 
+        // The public login must use only the tenant supplied in its request body.
+        if ("/api/customer/auth/login".equals(request.getServletPath())) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
             String token = authorizationHeader.substring(7);
 
@@ -45,6 +52,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String username = jwtUtil.extractUsername(token);
                 String tenant = jwtUtil.extractBranchId(token);
                 String scope = jwtUtil.extractScope(token);
+
+                // Customer credentials must never authenticate an admin API request.
+                if ("CUSTOMER".equals(scope)
+                        && !request.getServletPath().startsWith("/api/customer/")
+                        && !"/api/charges/bill".equals(request.getServletPath())) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
                 if (tenant != null) {
                     if (!isValidTenant(tenant)) {
@@ -56,15 +71,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (username != null &&
                         SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                    User userDetails = new User(
-                            username,
-                            "",
-                            "PLATFORM_ADMIN".equals(scope)
-                                    ? Collections.singletonList(new SimpleGrantedAuthority("ROLE_PLATFORM_ADMIN"))
-                                    : Collections.emptyList());
+                    Object principal;
+                    java.util.Collection<SimpleGrantedAuthority> authorities;
+                    if ("CUSTOMER".equals(scope)) {
+                        Long customerId = jwtUtil.extractUserId(token);
+                        if (customerId == null || tenant == null) {
+                            filterChain.doFilter(request, response);
+                            return;
+                        }
+                        principal = new CustomerPrincipal(customerId, tenant);
+                        authorities = Collections.singletonList(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
+                    } else {
+                        authorities = "PLATFORM_ADMIN".equals(scope)
+                                ? Collections.singletonList(new SimpleGrantedAuthority("ROLE_PLATFORM_ADMIN"))
+                                : Collections.emptyList();
+                        principal = new User(username, "", authorities);
+                    }
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities());
+                            principal, null, authorities);
 
                     authentication.setDetails(
                             new WebAuthenticationDetailsSource().buildDetails(request));

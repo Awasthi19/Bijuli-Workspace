@@ -69,6 +69,32 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
 
     Page<LedgerEntry> findByCustomerId(Long customerId, Pageable pageable);
 
+    @Query(value = """
+            SELECT le FROM LedgerEntry le JOIN FETCH le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+            ORDER BY le.date DESC, le.id DESC
+            """, countQuery = """
+            SELECT COUNT(le) FROM LedgerEntry le JOIN le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+            """)
+    Page<LedgerEntry> findCustomerReceiptEntries(@Param("customerId") Long customerId, Pageable pageable);
+
+    @Query("""
+            SELECT COALESCE(SUM(le.credit), 0) FROM LedgerEntry le JOIN le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+            AND le.date >= :since
+            """)
+    BigDecimal sumCustomerPaymentsSince(@Param("customerId") Long customerId,
+            @Param("since") LocalDateTime since);
+
+    @Query("""
+            SELECT le FROM LedgerEntry le JOIN FETCH le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+            ORDER BY le.date DESC, le.id DESC
+            LIMIT 1
+            """)
+    Optional<LedgerEntry> findLatestCustomerReceiptEntry(@Param("customerId") Long customerId);
+
     Page<LedgerEntry> findByCustomerIdAndDateBetween(
             Long customerId,
             LocalDateTime startDate,

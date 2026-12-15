@@ -14,6 +14,9 @@ public class DiscountResponseDTO {
     private LocalDateTime date;
     private String appliedBy;
     private BigDecimal balanceAfter;
+    private LocalDateTime cancelledAt;
+    private String cancelledBy;
+    private String cancellationReason;
 
     public DiscountResponseDTO() {}
 
@@ -57,4 +60,10 @@ public class DiscountResponseDTO {
 
     public BigDecimal getBalanceAfter() { return balanceAfter; }
     public void setBalanceAfter(BigDecimal balanceAfter) { this.balanceAfter = balanceAfter; }
+    public LocalDateTime getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(LocalDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+    public String getCancelledBy() { return cancelledBy; }
+    public void setCancelledBy(String cancelledBy) { this.cancelledBy = cancelledBy; }
+    public String getCancellationReason() { return cancellationReason; }
+    public void setCancellationReason(String cancellationReason) { this.cancellationReason = cancellationReason; }
 }

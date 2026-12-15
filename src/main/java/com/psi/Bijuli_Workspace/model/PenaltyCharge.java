@@ -17,6 +17,10 @@ public class PenaltyCharge extends Charge {
     @JoinColumn(name = "receipt_number_id")
     private ReceiptNumber receiptNumber;
 
+    @ManyToOne
+    @JoinColumn(name = "discount_id")
+    private Discount discount;
+
     public PenaltyCharge() {
         super.setPenaltyApplicable(false); // Penalties themselves don't incur penalties
     }
@@ -37,5 +41,8 @@ public class PenaltyCharge extends Charge {
     public void setReceiptNumber(ReceiptNumber receiptNumber) {
         this.receiptNumber = receiptNumber;
     }
+
+    public Discount getDiscount() { return discount; }
+    public void setDiscount(Discount discount) { this.discount = discount; }
 
 }

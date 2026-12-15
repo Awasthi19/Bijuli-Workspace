@@ -373,9 +373,14 @@ public class ReportService {
         } else {
             // This is a discount entry - find the corresponding discount
             Discount discount = discountRepository.findByLedgerEntryId(entry.getId());
+            if (discount == null) {
+                discount = discountRepository.findByReversalLedgerEntryId(entry.getId());
+            }
             if (discount != null) {
                 dto.setDiscountId(discount.getId());
                 dto.setDiscountReason(discount.getReason());
+                dto.setIsCancelled(discount.getCancelledAt() != null);
+                dto.setCancellationDate(discount.getCancelledAt());
             }
         }
 
@@ -422,9 +427,14 @@ public class ReportService {
             } else {
                 // This is a discount entry - find the corresponding discount
                 Discount discount = discountRepository.findByLedgerEntryId(entry.getId());
+                if (discount == null) {
+                    discount = discountRepository.findByReversalLedgerEntryId(entry.getId());
+                }
                 if (discount != null) {
                     dto.setDiscountId(discount.getId());
                     dto.setDiscountReason(discount.getReason());
+                    dto.setIsCancelled(discount.getCancelledAt() != null);
+                    dto.setCancellationDate(discount.getCancelledAt());
                 }
             }
 
@@ -506,8 +516,17 @@ public class ReportService {
             Discount discount = discountRepository.findByLedgerEntryId(entry.getId());
             if (discount != null) {
                 remarks.append("Discount: ").append(discount.getReason());
+                if (discount.getCancelledAt() != null) {
+                    remarks.append(" (reversed)");
+                }
             } else {
-                remarks.append("Unknown transaction type");
+                discount = discountRepository.findByReversalLedgerEntryId(entry.getId());
+                if (discount != null) {
+                    remarks.append("Reversal of Discount #").append(discount.getId());
+                    remarks.append(": ").append(discount.getCancellationReason());
+                } else {
+                    remarks.append("Unknown transaction type");
+                }
             }
         }
 

@@ -30,6 +30,12 @@ import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 @Service
 public class CancellationService {
 
+    public static class ActiveDiscountAllocationException extends IllegalStateException {
+        public ActiveDiscountAllocationException(Long discountId) {
+            super("Cancel discount " + discountId + " before cancelling this charge");
+        }
+    }
+
     @Autowired
     private ChargeRepository chargeRepository;
 
@@ -66,6 +72,13 @@ public class CancellationService {
         // A repeated request must not create a second ledger reversal.
         if (charge.isCancelled()) {
             throw new IllegalStateException("Charge is already cancelled: " + chargeId);
+        }
+
+        List<ChargePayment> discountAllocations = chargePaymentRepository
+                .findActiveDiscountAllocationsOnCharge(chargeId);
+        if (!discountAllocations.isEmpty()) {
+            Long discountId = discountAllocations.get(0).getDiscount().getId();
+            throw new ActiveDiscountAllocationException(discountId);
         }
 
         // A synchronized/exported invoice is reversed through a credit note.

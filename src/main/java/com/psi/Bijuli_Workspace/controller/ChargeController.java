@@ -25,7 +25,10 @@ import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePaymentForKhalti;
 import com.psi.Bijuli_Workspace.dto.TaxInvoiceDTO;
 import com.psi.Bijuli_Workspace.dto.WalletPaymentRequest;
+import com.psi.Bijuli_Workspace.customerportal.CustomerPrincipal;
+import com.psi.Bijuli_Workspace.repository.ReceiptNumberRepository;
 import com.psi.Bijuli_Workspace.service.ChargeService;
+import com.psi.Bijuli_Workspace.service.CancellationService.ActiveDiscountAllocationException;
 import com.psi.Bijuli_Workspace.service.PaymentService;
 import com.psi.Bijuli_Workspace.service.TaxInvoiceService;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
@@ -40,6 +43,9 @@ public class ChargeController {
 
     @Autowired
     private PaymentService paymentService;
+
+    @Autowired
+    private ReceiptNumberRepository receiptNumberRepository;
 
     @Autowired
     private TaxInvoiceService taxInvoiceService;
@@ -205,7 +211,7 @@ public class ChargeController {
 
             return ResponseEntity.ok(bill);
 
-        } catch (IllegalStateException e) {
+        } catch (ActiveDiscountAllocationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body("Payment already in progress");
 
@@ -258,8 +264,18 @@ public class ChargeController {
 
     @GetMapping("/bill")
     public ResponseEntity<PaidBillDTO> getBillByReceiptNumber(
-            @RequestParam Long customerId,
-            @RequestParam Long receiptId) {
+            @RequestParam(required = false) Long customerId,
+            @RequestParam Long receiptId,
+            Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof CustomerPrincipal customer) {
+            customerId = customer.customerId();
+            if (receiptNumberRepository.findById(receiptId)
+                    .filter(receipt -> !receipt.isCancelled()).isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+        } else if (customerId == null) {
+            return ResponseEntity.badRequest().build();
+        }
         PaidBillDTO bill = paymentService.getPaidBillByReceiptId(receiptId, customerId);
         return ResponseEntity.ok(bill);
     }
@@ -290,7 +306,12 @@ public class ChargeController {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String cancelledBy = authentication.getName();
 
-        String creditNoteNumber = chargeService.cancelCharge(chargeId, cancelledBy);
+        String creditNoteNumber;
+        try {
+            creditNoteNumber = chargeService.cancelCharge(chargeId, cancelledBy);
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+        }
         ActivityLogger.log(
                 cancelledBy,
                 null,

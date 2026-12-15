@@ -33,6 +33,10 @@ public class ChargePayment {
     @JoinColumn(name = "receipt_number_id")
     private ReceiptNumber receiptNumber;
 
+    @ManyToOne
+    @JoinColumn(name = "discount_id")
+    private Discount discount;
+
     @Column(nullable = false)
     private boolean cancelled = false;
 
@@ -47,6 +51,8 @@ public class ChargePayment {
     public void setPaidDate(LocalDateTime paidDate) { this.paidDate = paidDate; }
     public ReceiptNumber getReceiptNumber() { return receiptNumber; }
     public void setReceiptNumber(ReceiptNumber receiptNumber) { this.receiptNumber = receiptNumber; }
+    public Discount getDiscount() { return discount; }
+    public void setDiscount(Discount discount) { this.discount = discount; }
 
     public boolean isCancelled() {
         return cancelled;

@@ -4,7 +4,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +28,7 @@ import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.DiscountRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
+import com.psi.Bijuli_Workspace.repository.PenaltyChargeRepository;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
@@ -47,6 +52,9 @@ public class DiscountService {
     @Autowired
     private ChargePaymentRepository chargePaymentRepository;
 
+    @Autowired
+    private PenaltyChargeRepository penaltyChargeRepository;
+
     @Transactional
     public String applyDiscount(
             Long customerId,
@@ -54,10 +62,15 @@ public class DiscountService {
             String appliedBy,
             String reason) {
 
-        try {
+        if (customerId == null || discountAmount == null || discountAmount.signum() <= 0) {
+            return "Customer and a positive discount amount are required";
+        }
+
             // 1️⃣ Fetch customer
-            Customer customer = customerRepository.findById(customerId)
-                    .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + customerId));
+            Customer customer = customerRepository.findById(customerId).orElse(null);
+            if (customer == null) {
+                return "Customer not found with ID: " + customerId;
+            }
 
             // 2️⃣ Calculate current balance
             BigDecimal currentBalance = ledgerUtils.calculateCustomerBalance(customer);
@@ -84,7 +97,8 @@ public class DiscountService {
             List<Charge> unpaidCharges = chargeRepository
                     .findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(customerId);
 
-            List<Charge> newlyCreatedPenalties = new ArrayList<>();
+            List<PenaltyCharge> newlyCreatedPenalties = new ArrayList<>();
+            List<ChargePayment> allocations = new ArrayList<>();
 
             // 4️⃣ Apply discount to unpaid charges (FIFO)
             for (Charge charge : unpaidCharges) {
@@ -126,6 +140,7 @@ public class DiscountService {
                 cp.setReceiptNumber(null);
 
                 charge.addPayment(cp);
+                allocations.add(cp);
 
                 BigDecimal newTotalPaid = totalPaid.add(amountToApply);
 
@@ -155,6 +170,7 @@ public class DiscountService {
                 cp.setReceiptNumber(null);
 
                 penaltyCharge.addPayment(cp);
+                allocations.add(cp);
 
                 BigDecimal newTotalPaid = totalPaid.add(amountToApply);
 
@@ -179,11 +195,16 @@ public class DiscountService {
             discount.setReason(reason);
             discount.setDate(LocalDateTime.now());
             discount.setLedgerEntry(discountEntry);
+            discount.setAllocationTracking(true);
 
             discountRepository.save(discount);
 
+            allocations.forEach(cp -> cp.setDiscount(discount));
+            newlyCreatedPenalties.forEach(penalty -> penalty.setDiscount(discount));
+
             chargeRepository.saveAll(unpaidCharges);
             chargeRepository.saveAll(newlyCreatedPenalties);
+            chargePaymentRepository.saveAll(allocations);
 
             if (remainingDiscount.compareTo(BigDecimal.ZERO) > 0) {
                 System.out.println(
@@ -192,10 +213,116 @@ public class DiscountService {
 
             return "Success";
 
-        } catch (Exception e) {
-            e.printStackTrace();
-            return "Failed";
+    }
+
+    /** Reverse one tracked discount without changing its original ledger entry. */
+    @Transactional
+    public Discount cancelDiscount(Long discountId, String cancelledBy, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A cancellation reason is required");
         }
+        Discount discount = discountRepository.findByIdForUpdate(discountId)
+                .orElseThrow(() -> new NoSuchElementException("Discount not found: " + discountId));
+        if (discount.getCancelledAt() != null) {
+            throw new IllegalStateException("Discount is already cancelled: " + discountId);
+        }
+        if (!discount.isAllocationTracking()) {
+            throw new IllegalStateException("This older discount needs a reviewed manual correction");
+        }
+
+        Customer customer = discount.getLedgerEntry().getCustomer();
+        // Advance payments made after the discount can contain its credit, but older
+        // payments do not record their source. Do not guess which credit funded them.
+        if (chargePaymentRepository.hasUnattributedAdvancePaymentAfter(
+                customer.getId(), discount.getDate())) {
+            throw new IllegalStateException("Later advance allocations need a reviewed manual correction");
+        }
+
+        List<ChargePayment> allocations = chargePaymentRepository.findByDiscount(discount);
+        List<PenaltyCharge> penalties = penaltyChargeRepository.findByDiscount(discount);
+        for (PenaltyCharge penalty : penalties) {
+            if (penalty.isCancelled()) {
+                continue;
+            }
+            boolean hasOtherPayment = chargePaymentRepository.findByChargeId(penalty.getId()).stream()
+                    .anyMatch(cp -> !cp.isCancelled()
+                            && (cp.getDiscount() == null
+                                    || !cp.getDiscount().getId().equals(discount.getId())));
+            if (hasOtherPayment) {
+                throw new IllegalStateException("Cancel later payments on penalty " + penalty.getId() + " first");
+            }
+        }
+
+        Map<Long, Charge> affectedCharges = new LinkedHashMap<>();
+        for (ChargePayment allocation : allocations) {
+            if (allocation.isCancelled()) {
+                continue;
+            }
+            allocation.setCancelled(true);
+            chargePaymentRepository.save(allocation);
+            Charge charge = allocation.getCharge();
+            if (!charge.isCancelled()) {
+                affectedCharges.put(charge.getId(), charge);
+            }
+        }
+        chargePaymentRepository.flush();
+        for (Charge charge : affectedCharges.values()) {
+            BigDecimal activePaid = chargePaymentRepository.sumPaidAmount(charge.getId());
+            boolean fullyPaid = activePaid.compareTo(charge.getAmount()) >= 0;
+            charge.setPaid(fullyPaid);
+            charge.setPaidDate(fullyPaid
+                    ? chargePaymentRepository.findByChargeId(charge.getId()).stream()
+                            .filter(cp -> !cp.isCancelled())
+                            .map(ChargePayment::getPaidDate)
+                            .max(Comparator.naturalOrder())
+                            .orElse(null)
+                    : null);
+            chargeRepository.save(charge);
+        }
+
+        BigDecimal balance = ledgerUtils.calculateCustomerBalance(customer);
+        LocalDateTime entryTime = LocalDateTime.now();
+        if (!entryTime.isAfter(discount.getLedgerEntry().getDate())) {
+            entryTime = discount.getLedgerEntry().getDate().plusNanos(1);
+        }
+        for (PenaltyCharge penalty : penalties) {
+            if (penalty.isCancelled()) {
+                continue;
+            }
+            penalty.setCancelled(true);
+            penalty.setCancelledDate(entryTime);
+            penalty.setPaid(false);
+            penalty.setPaidDate(null);
+            penaltyChargeRepository.save(penalty);
+
+            balance = balance.subtract(penalty.getAmount());
+            LedgerEntry penaltyReversal = new LedgerEntry();
+            penaltyReversal.setCustomer(customer);
+            penaltyReversal.setDate(entryTime);
+            penaltyReversal.setDebit(BigDecimal.ZERO);
+            penaltyReversal.setCredit(penalty.getAmount());
+            penaltyReversal.setBalance(balance);
+            penaltyReversal.setCharge(penalty);
+            penaltyReversal.setEntryBy(cancelledBy);
+            ledgerEntryRepository.save(penaltyReversal);
+            entryTime = entryTime.plusNanos(1);
+        }
+
+        balance = balance.add(discount.getAmount());
+        LedgerEntry reversal = new LedgerEntry();
+        reversal.setCustomer(customer);
+        reversal.setDate(entryTime);
+        reversal.setDebit(discount.getAmount());
+        reversal.setCredit(BigDecimal.ZERO);
+        reversal.setBalance(balance);
+        reversal.setEntryBy(cancelledBy);
+        ledgerEntryRepository.save(reversal);
+
+        discount.setCancelledAt(entryTime);
+        discount.setCancelledBy(cancelledBy);
+        discount.setCancellationReason(reason.trim());
+        discount.setReversalLedgerEntry(reversal);
+        return discountRepository.save(discount);
     }
 
     public List<DiscountResponseDTO> getDiscountsByCustomer(Long customerId) {
@@ -217,7 +344,7 @@ public class DiscountService {
     private DiscountResponseDTO toDTO(Discount d) {
         LedgerEntry le = d.getLedgerEntry();
         Customer c = le.getCustomer();
-        return new DiscountResponseDTO(
+        DiscountResponseDTO dto = new DiscountResponseDTO(
                 d.getId(),
                 c.getId(),
                 c.getCustomersNameEnglish(),
@@ -227,6 +354,10 @@ public class DiscountService {
                 d.getDate(),
                 le.getEntryBy(),
                 le.getBalance());
+        dto.setCancelledAt(d.getCancelledAt());
+        dto.setCancelledBy(d.getCancelledBy());
+        dto.setCancellationReason(d.getCancellationReason());
+        return dto;
     }
 
     private PenaltyCharge createPenaltyCharge(

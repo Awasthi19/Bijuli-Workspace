@@ -2,6 +2,7 @@ package com.psi.Bijuli_Workspace.utils;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Date;
 
 import org.springframework.stereotype.Component;
 
@@ -11,6 +12,8 @@ import io.jsonwebtoken.SignatureAlgorithm;
 
 @Component
 public class JwtUtil {
+
+    public static final long CUSTOMER_TOKEN_TTL_SECONDS = 3600;
 
     private String SECRET_KEY = "xJExMjM0NWZkYjYwZTJlN2JhY2FkOTBlMTZlOGZkYmI4ZDZlMWEyMjRhNjJhMjdhMWE3ZTZhZjIzMTMyZDJjOTI0ODI="; // Use a strong, secure key
 
@@ -34,6 +37,20 @@ public class JwtUtil {
         return buildToken(username, claims);
     }
 
+    public String generateCustomerToken(Long customerId, String tenant) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("userId", customerId);
+        claims.put("branchId", tenant);
+        claims.put("scope", "CUSTOMER");
+        return Jwts.builder()
+                .setClaims(claims)
+                .setSubject("customer:" + customerId)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + CUSTOMER_TOKEN_TTL_SECONDS * 1000))
+                .signWith(SignatureAlgorithm.HS256, SECRET_KEY)
+                .compact();
+    }
+
     private String buildToken(String username, Map<String, Object> claims) {
         return Jwts.builder()
                 .setClaims(claims)
@@ -49,7 +66,8 @@ public class JwtUtil {
 
     // Extract userId from token
     public Long extractUserId(String token) {
-        return extractAllClaims(token).get("userId", Long.class);
+        Number id = extractAllClaims(token).get("userId", Number.class);
+        return id == null ? null : id.longValue();
     }
 
     public String extractBranchId(String token) {

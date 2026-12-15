@@ -13,10 +13,33 @@ import com.psi.Bijuli_Workspace.dto.reportdto.DailyReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.MiniReportDTO;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
+import com.psi.Bijuli_Workspace.model.Discount;
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 
 @Repository
 public interface ChargePaymentRepository extends JpaRepository<ChargePayment, Long> {
+    List<ChargePayment> findByDiscount(Discount discount);
+
+    @Query(value = """
+            SELECT EXISTS (
+                SELECT 1 FROM charge_payment cp
+                JOIN charge c ON c.id = cp.charge_id
+                JOIN ledger_entry le ON le.charge_id = c.id
+                WHERE c.customer_id = :customerId
+                  AND c.cancelled = false AND cp.cancelled = false
+                  AND cp.receipt_number_id IS NULL AND cp.discount_id IS NULL
+                  AND cp.paid_date >= :after
+                  AND le.debit > 0 AND le.credit > 0
+            )
+            """, nativeQuery = true)
+    boolean hasUnattributedAdvancePaymentAfter(@Param("customerId") Long customerId,
+            @Param("after") java.time.LocalDateTime after);
+
+    @Query("""
+            SELECT cp FROM ChargePayment cp
+            WHERE cp.charge.id = :chargeId AND cp.discount IS NOT NULL AND cp.cancelled = false
+            """)
+    List<ChargePayment> findActiveDiscountAllocationsOnCharge(@Param("chargeId") Long chargeId);
     List<ChargePayment> findByReceiptNumber(ReceiptNumber receiptNumber);
 
     @Query("SELECT cp FROM ChargePayment cp WHERE cp.charge.id = :chargeId")

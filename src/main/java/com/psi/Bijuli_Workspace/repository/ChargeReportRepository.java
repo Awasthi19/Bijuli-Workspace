@@ -114,7 +114,7 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                     le.customer_id,
                     SUM(le.debit - le.credit) AS adjustment
                 FROM ledger_entry le
-                JOIN discount d ON d.ledger_entry_id = le.id
+                JOIN discount d ON le.id IN (d.ledger_entry_id, d.reversal_ledger_entry_id)
                 WHERE le.date >= :startDate
                   AND le.date < :endDateExclusive
                 GROUP BY le.customer_id
@@ -124,7 +124,7 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                     le.customer_id,
                     SUM(le.debit - le.credit) AS adjustment
                 FROM ledger_entry le
-                LEFT JOIN discount d ON d.ledger_entry_id = le.id
+                LEFT JOIN discount d ON le.id IN (d.ledger_entry_id, d.reversal_ledger_entry_id)
                 WHERE le.date >= :startDate
                   AND le.date < :endDateExclusive
                   AND le.charge_id IS NULL
@@ -225,7 +225,7 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                     SUM(le.debit - le.credit) AS amount,
                     'Discount adjustment' AS description
                 FROM ledger_entry le
-                JOIN discount d ON d.ledger_entry_id = le.id
+                JOIN discount d ON le.id IN (d.ledger_entry_id, d.reversal_ledger_entry_id)
                 WHERE le.date >= :startDate
                   AND le.date < :endDateExclusive
                 HAVING COUNT(*) > 0
@@ -236,7 +236,7 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
                     SUM(le.debit - le.credit) AS amount,
                     'Other receivable adjustment' AS description
                 FROM ledger_entry le
-                LEFT JOIN discount d ON d.ledger_entry_id = le.id
+                LEFT JOIN discount d ON le.id IN (d.ledger_entry_id, d.reversal_ledger_entry_id)
                 WHERE le.date >= :startDate
                   AND le.date < :endDateExclusive
                   AND le.charge_id IS NULL
@@ -616,8 +616,15 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
     List<DailyReceiptDetailDTO> getDailyReceiptDetails(@Param("reportDate") LocalDate reportDate);
 
     // Native query for summing the amount
-    @Query(value = "SELECT COALESCE(SUM(d.amount), 0) FROM discount d " +
-            "WHERE d.date >= :startDate AND d.date <= DATE(:endDate) + INTERVAL '1 day'", nativeQuery = true)
+    @Query(value = """
+            SELECT COALESCE(SUM(amount), 0) FROM (
+                SELECT d.amount AS amount FROM discount d
+                WHERE d.date >= :startDate AND d.date <= DATE(:endDate) + INTERVAL '1 day'
+                UNION ALL
+                SELECT -d.amount AS amount FROM discount d
+                WHERE d.cancelled_at >= :startDate AND d.cancelled_at < DATE(:endDate) + INTERVAL '1 day'
+            ) activity
+            """, nativeQuery = true)
     BigDecimal getDiscountSumAmountByDateBetween(@Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
 

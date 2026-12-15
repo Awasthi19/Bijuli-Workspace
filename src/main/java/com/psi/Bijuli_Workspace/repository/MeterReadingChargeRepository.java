@@ -22,6 +22,8 @@ import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 
 @Repository
 public interface MeterReadingChargeRepository extends JpaRepository<MeterReadingCharge, Long> {
+    Page<MeterReadingCharge> findByCustomerIdAndCancelledFalseOrderByYearDescMonthDescIdDesc(
+            Long customerId, Pageable pageable);
     Optional<MeterReadingCharge> findTopByCustomerIdOrderByYearDescMonthDesc(Long customerId);
 
     Optional<MeterReadingCharge> findByInvoiceNumber(String invoiceNumber);
