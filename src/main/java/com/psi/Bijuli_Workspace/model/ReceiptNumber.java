@@ -1,5 +1,6 @@
 package com.psi.Bijuli_Workspace.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -22,6 +23,10 @@ public class ReceiptNumber {
 
     @Column(name = "cancelled_date")
     private LocalDateTime cancelledDate;
+
+    // Receipt display snapshot; ledger balances remain the source for accounting.
+    @Column(name = "balance_after_payment_snapshot", precision = 19, scale = 2)
+    private BigDecimal balanceAfterPaymentSnapshot;
 
     // Constructor
     public ReceiptNumber() {
@@ -60,6 +65,18 @@ public class ReceiptNumber {
     }
     public void setCancelledDate(LocalDateTime cancelledDate) {
         this.cancelledDate = cancelledDate;
+    }
+
+    public BigDecimal getBalanceAfterPaymentSnapshot() {
+        return balanceAfterPaymentSnapshot;
+    }
+
+    public void setBalanceAfterPaymentSnapshot(BigDecimal balanceAfterPaymentSnapshot) {
+        this.balanceAfterPaymentSnapshot = balanceAfterPaymentSnapshot;
+    }
+
+    public BigDecimal getReceiptBalance(BigDecimal ledgerBalance) {
+        return balanceAfterPaymentSnapshot == null ? ledgerBalance : balanceAfterPaymentSnapshot;
     }
 
 }

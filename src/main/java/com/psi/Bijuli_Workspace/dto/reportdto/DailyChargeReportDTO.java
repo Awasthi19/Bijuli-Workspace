@@ -85,5 +85,6 @@ public class DailyChargeReportDTO {
     public void setTotal_credits(BigDecimal total_credits) {
         this.total_credits = total_credits;
     }
+
 }
 

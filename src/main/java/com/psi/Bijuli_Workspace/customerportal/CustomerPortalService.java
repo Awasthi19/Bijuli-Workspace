@@ -38,6 +38,7 @@ import com.psi.Bijuli_Workspace.model.PenaltyCharge;
 import com.psi.Bijuli_Workspace.model.ReceiptNumber;
 import com.psi.Bijuli_Workspace.platform.service.PlatformTenantService;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
+import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.BranchRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
@@ -46,6 +47,7 @@ import com.psi.Bijuli_Workspace.tenant.TenantContext;
 import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
 import com.psi.Bijuli_Workspace.utils.JwtUtil;
+import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
 public class CustomerPortalService {
@@ -55,6 +57,8 @@ public class CustomerPortalService {
     private final CustomerRepository customers;
     private final LedgerEntryRepository ledgerEntries;
     private final ChargePaymentRepository chargePayments;
+    private final ChargeRepository charges;
+    private final LedgerUtils ledgerUtils;
     private final BranchRepository branches;
     private final MeterReadingChargeRepository meterReadings;
     private final PlatformTenantService tenants;
@@ -62,12 +66,15 @@ public class CustomerPortalService {
     private final JwtUtil jwtUtil;
 
     public CustomerPortalService(CustomerRepository customers, LedgerEntryRepository ledgerEntries,
-            ChargePaymentRepository chargePayments, MeterReadingChargeRepository meterReadings,
+            ChargePaymentRepository chargePayments, ChargeRepository charges, LedgerUtils ledgerUtils,
+            MeterReadingChargeRepository meterReadings,
             BranchRepository branches, PlatformTenantService tenants, TenantProperties tenantProperties,
             JwtUtil jwtUtil) {
         this.customers = customers;
         this.ledgerEntries = ledgerEntries;
         this.chargePayments = chargePayments;
+        this.charges = charges;
+        this.ledgerUtils = ledgerUtils;
         this.branches = branches;
         this.meterReadings = meterReadings;
         this.tenants = tenants;
@@ -180,6 +187,26 @@ public class CustomerPortalService {
             rows.addAll(receiptLines(entry, paidCharges));
             rows.add(receiptRow(entry));
         }
+        List<Charge> unpaidCharges = charges.findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(
+                principal.customerId());
+        for (Charge charge : unpaidCharges) {
+            BigDecimal unpaidAmount = charge.getAmount().subtract(chargePayments.sumPaidAmount(charge.getId()));
+            if (unpaidAmount.signum() <= 0) {
+                continue;
+            }
+
+            String paymentDate = DateFormatterUtil.formatToBSWithTime(charge.getCreatedDate());
+            rows.add(new StatementRow("UNPAID_CHARGE", null, null, paymentDate, charge.getId(),
+                    chargeType(charge), ChargeDescriptionFormatter.format(charge), unpaidAmount, null));
+
+            if (charge.isPenaltyApplicable()) {
+                BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
+                if (penalty.signum() > 0) {
+                    rows.add(new StatementRow("UNPAID_PENALTY", null, null, paymentDate, charge.getId(),
+                            "PENALTY", ChargeDescriptionFormatter.formatPenalty(charge), penalty, null));
+                }
+            }
+        }
         return new Statement(page, size, receipts.getTotalElements(), receipts.getTotalPages(),
                 receipts.hasNext(), rows);
     }
@@ -228,7 +255,7 @@ public class CustomerPortalService {
     private static StatementRow receiptRow(LedgerEntry entry) {
         return new StatementRow("RECEIPT", entry.getReceiptNumber().getId(),
                 entry.getReceiptNumber().getName(), DateFormatterUtil.formatToBSWithTime(entry.getDate()), null,
-                null, null, entry.getCredit(), entry.getBalance());
+                null, null, entry.getCredit(), entry.getReceiptNumber().getReceiptBalance(entry.getBalance()));
     }
 
     private static String chargeType(Charge charge) {

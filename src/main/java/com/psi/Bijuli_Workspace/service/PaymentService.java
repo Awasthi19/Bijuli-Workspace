@@ -217,6 +217,13 @@ public class PaymentService {
             System.out.println("Remaining amount " + remainingPayment + " recorded as advance payment");
         }
 
+        // Freeze the display balance at issue time. The dynamic penalty must not
+        // be recalculated when this receipt is retrieved after later payments.
+        chargePaymentRepository.flush();
+        receiptNumber.setBalanceAfterPaymentSnapshot(
+                paymentEntry.getBalance().add(calculatePenaltyAmount(customerId)));
+        receiptNumberRepository.save(receiptNumber);
+
         return getPaidBillByReceiptId(receiptNumber.getId(), customerId);
     }
 
@@ -688,7 +695,8 @@ public class PaymentService {
         paidBill.setReceiptNumber(paymentEntry.getReceiptNumber().getName());
         paidBill.setTotalAmount(paymentEntry.getCredit());
         paidBill.setCustomerId(customer.getId());
-        paidBill.setBalanceAfterPayment(paymentEntry.getBalance());
+        paidBill.setBalanceAfterPayment(
+                paymentEntry.getReceiptNumber().getReceiptBalance(paymentEntry.getBalance()));
         paidBill.setCustomerName(customer.getCustomersNameEnglish());
         paidBill.setCustomerNo(customer.getCustomerNo());
         paidBill.setMobileNumber(customer.getMobileNumber());

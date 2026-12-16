@@ -476,7 +476,7 @@ public class ReportService {
                     && entry.getCharge().isCancelled();
 
             if (isChargeReversal) {
-                remarks.append("Reversal of ");
+                remarks.append("रद्द गरिएको - ");
                 remarks.append(getChargeRemarks(entry.getCharge()));
                 LocalDate originalDate = ledgerEntryRepository
                         .findFirstByChargeAndDebitGreaterThanOrderByDateAscIdAsc(entry.getCharge(), BigDecimal.ZERO)
@@ -485,12 +485,12 @@ public class ReportService {
                         .orElse(null);
 
                 if (originalDate != null) {
-                    remarks.append(" | Original Date: ").append(formatBsDate(originalDate));
+                    remarks.append(" | मूल मिति: ").append(formatBsDate(originalDate));
                 }
             } else {
                 remarks.append(getChargeRemarks(entry.getCharge()));
                 if (entry.getCharge().isCancelled()) {
-                    remarks.append(" (reversed)");
+                    remarks.append(" (रद्द गरिएको)");
                 }
             }
         }
@@ -498,7 +498,7 @@ public class ReportService {
         else if (entry.getReceiptNumber() != null) {
             // Cancelled receipt → debit entry
             if (debit.compareTo(BigDecimal.ZERO) > 0) {
-                remarks.append("Reversal of Payment: ");
+                remarks.append("भुक्तानी फिर्ता: ");
                 remarks.append(entry.getReceiptNumber().getName());
 
                 LocalDate originalDate = ledgerEntryRepository
@@ -509,18 +509,18 @@ public class ReportService {
                         .orElse(null);
 
                 if (originalDate != null) {
-                    remarks.append(" | Original Date: ").append(formatBsDate(originalDate));
+                    remarks.append(" | मूल मिति: ").append(formatBsDate(originalDate));
                 }
             }
             // Normal payment → credit entry
             else if (credit.compareTo(BigDecimal.ZERO) > 0) {
-                remarks.append("Payment: ");
+                remarks.append("भुक्तानी: ");
                 remarks.append(entry.getReceiptNumber().getName());
                 if (entry.getReceiptNumber().isCancelled()) {
-                    remarks.append(" (reversed)");
+                    remarks.append(" (रद्द गरिएको)");
                 }
             } else {
-                remarks.append("Payment: "); // fallback safety
+                remarks.append("भुक्तानी: "); // fallback safety
                 remarks.append(entry.getReceiptNumber().getName());
             }
         }
@@ -529,17 +529,17 @@ public class ReportService {
         else {
             Discount discount = discountRepository.findByLedgerEntryId(entry.getId());
             if (discount != null) {
-                remarks.append("Discount: ").append(discount.getReason());
+                remarks.append("छुट: ").append(discount.getReason());
                 if (discount.getCancelledAt() != null) {
-                    remarks.append(" (reversed)");
+                    remarks.append(" (रद्द गरिएको)");
                 }
             } else {
                 discount = discountRepository.findByReversalLedgerEntryId(entry.getId());
                 if (discount != null) {
-                    remarks.append("Reversal of Discount #").append(discount.getId());
+                    remarks.append("छुट फिर्ता #").append(discount.getId());
                     remarks.append(": ").append(discount.getCancellationReason());
                 } else {
-                    remarks.append("Unknown transaction type");
+                    remarks.append("अज्ञात कारोबार प्रकार");
                 }
             }
         }
@@ -669,7 +669,7 @@ public class ReportService {
         }
 
         List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
-                .getCollectorPaymentMethodRaw(startDate, endDate);
+                .getCollectorPaymentMethodRawWithReversals(startDate, endDate);
         List<CollectorPaymentMethodReportDTO> collectionBreakdown = buildCollectorReport(rawRows);
         List<IndividualAdminChargesDTO> administrativeChargesBreakdown = chargeReportRepository
                 .findBilledAdministrativeCharges(startDate, endDate.plusDays(1));

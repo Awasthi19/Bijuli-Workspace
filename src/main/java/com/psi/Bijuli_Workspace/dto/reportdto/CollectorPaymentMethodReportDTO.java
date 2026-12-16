@@ -32,4 +32,5 @@ public class CollectorPaymentMethodReportDTO {
     public void setPaymentMethods(List<PaymentMethodEntry> paymentMethods) {
         this.paymentMethods = paymentMethods;
     }
+
 }

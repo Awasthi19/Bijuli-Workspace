@@ -427,6 +427,39 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
 
+    /**
+     * Collector receipts issued during the period.
+     *
+     * This is the original general-report behavior: cancelled receipts are
+     * excluded, but cancellation reversals are not netted into collector
+     * totals.
+     */
+    @Query(value = """
+            SELECT
+                le.entry_by AS collector,
+                SUBSTRING(rn.name, 2, 1) AS payment_prefix,
+                SUM(le.credit) AS amount,
+                MIN(rn.name) AS min_receipt,
+                MAX(rn.name) AS max_receipt
+            FROM ledger_entry le
+            JOIN receipt_number rn ON le.receipt_number_id = rn.id
+            WHERE le.date >= :startDate
+              AND le.date < DATE(:endDate) + INTERVAL '1 day'
+              AND le.receipt_number_id IS NOT NULL
+              AND rn.cancelled = false
+            GROUP BY le.entry_by, SUBSTRING(rn.name, 2, 1)
+            ORDER BY le.entry_by, SUBSTRING(rn.name, 2, 1)
+            """, nativeQuery = true)
+    List<CollectorPaymentRawDTO> getCollectorPaymentMethodRaw(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
+
+    /**
+     * Collector activity including cancellation reversals.
+     *
+     * This is intentionally used by the customer-wise billed report, where
+     * current-period collection activity must reconcile with the ledger.
+     */
     @Query(value = """
             WITH collection_activity AS (
                 SELECT
@@ -473,7 +506,7 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
             GROUP BY collector, payment_prefix
             ORDER BY collector, payment_prefix
             """, nativeQuery = true)
-    List<CollectorPaymentRawDTO> getCollectorPaymentMethodRaw(
+    List<CollectorPaymentRawDTO> getCollectorPaymentMethodRawWithReversals(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate);
 

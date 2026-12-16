@@ -180,7 +180,8 @@ public class AdditionalReportService {
         paidBill.setReceiptNumber(paymentEntry.getReceiptNumber().getName());
         paidBill.setTotalAmount(paymentEntry.getCredit());
         paidBill.setCustomerId(customer.getId());
-        paidBill.setBalanceAfterPayment(paymentEntry.getBalance());
+        paidBill.setBalanceAfterPayment(
+                paymentEntry.getReceiptNumber().getReceiptBalance(paymentEntry.getBalance()));
         paidBill.setCustomerName(customer.getCustomersNameEnglish());
         paidBill.setCustomerNo(customer.getCustomerNo());
         paidBill.setMobileNumber(customer.getMobileNumber());
