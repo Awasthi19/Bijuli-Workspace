@@ -156,6 +156,7 @@ public class ReportController {
         DashboardData dashboardData = new DashboardData();
         dashboardData.setAdvance(balanceSummary.getAdvance());
         dashboardData.setDue(balanceSummary.getDue());
+        dashboardData.setApplicablePenalty(reportService.getTotalApplicablePenalty());
         dashboardData.setTotalCustomers(customerService.getTotalCustomers());
         dashboardData.setTotalUnitConsumption(consumptionData.getTotalUnits());
         dashboardData.setMonthlyUnitConsumption(consumptionData.getMonthlyConsumption());

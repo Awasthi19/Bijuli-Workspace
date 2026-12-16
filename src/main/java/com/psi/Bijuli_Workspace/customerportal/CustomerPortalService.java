@@ -43,6 +43,7 @@ import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.tenant.TenantContext;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
 import com.psi.Bijuli_Workspace.utils.JwtUtil;
 
@@ -98,7 +99,7 @@ public class CustomerPortalService {
                     .orElseThrow(CustomerPortalService::invalidLogin);
             loginAttempts.remove(loginKey);
             String token = jwtUtil.generateCustomerToken(customer.getId(), tenant);
-            return new LoginResponse(token, "Bearer", JwtUtil.CUSTOMER_TOKEN_TTL_SECONDS,
+            return new LoginResponse(token, "Bearer", null,
                     profile(customer, tenant));
         } catch (NumberFormatException e) {
             throw invalidLogin();
@@ -207,7 +208,7 @@ public class CustomerPortalService {
         Charge charge = payment.getCharge();
         return new StatementRow("PAID_CHARGE", entry.getReceiptNumber().getId(),
                 entry.getReceiptNumber().getName(), DateFormatterUtil.formatToBSWithTime(entry.getDate()), charge.getId(),
-                chargeType(charge), chargeName(charge), payment.getAmount(), null);
+                chargeType(charge), ChargeDescriptionFormatter.format(charge), payment.getAmount(), null);
     }
 
     private static List<StatementRow> receiptLines(LedgerEntry entry, List<ChargePayment> payments) {
@@ -235,21 +236,6 @@ public class CustomerPortalService {
         if (charge instanceof AdministrativeCharge) return "ADMINISTRATIVE";
         if (charge instanceof PenaltyCharge) return "PENALTY";
         return "OTHER";
-    }
-
-    private static String chargeName(Charge charge) {
-        if (charge instanceof MeterReadingCharge meter) {
-            return "महसुल : " + meter.getMonth() + "/" + meter.getYear()
-                    + " [" + meter.getConsumptionUnits() + " युनिट]";
-        }
-        if (charge instanceof AdministrativeCharge administrative) {
-            return administrative.getDescription();
-        }
-        if (charge instanceof PenaltyCharge penalty) {
-            return penalty.getSourceCharge() == null ? "जरिवाना"
-                    : "जरिवाना : " + chargeName(penalty.getSourceCharge());
-        }
-        return "अन्य शुल्क";
     }
 
     private static String normalizeMobile(String value) {

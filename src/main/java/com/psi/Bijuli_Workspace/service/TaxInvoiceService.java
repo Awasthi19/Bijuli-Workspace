@@ -19,6 +19,7 @@ import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.Vat;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.service.AuditTrailService;
 import com.psi.Bijuli_Workspace.utils.BSDate;
@@ -92,7 +93,7 @@ public class TaxInvoiceService {
                 vatAmount,
                 money(charge.getAmount()),
                 toBs(charge.getUploadDate()),
-                "Tariff: " + periodLabel + " [" + charge.getConsumptionUnits() + " units]",
+                ChargeDescriptionFormatter.format(charge),
                 charge.isInvoiceCancelled(),
                 toBs(charge.getCancelledDate()),
                 "Meter reading mismatch");
@@ -109,8 +110,7 @@ public class TaxInvoiceService {
             dto.setInvoiceDate(toBs(charge.getUploadDate()));
         }
 
-        dto.setChargeDescription("Tariff: " + charge.getMonth() + "/" + charge.getYear()
-                + " [" + charge.getConsumptionUnits() + " units]");
+        dto.setChargeDescription(ChargeDescriptionFormatter.format(charge));
 
         Customer customer = charge.getCustomer();
         if (customer != null) {

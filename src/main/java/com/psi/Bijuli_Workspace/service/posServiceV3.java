@@ -55,6 +55,7 @@ import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.repository.VatRuleRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 
 @Service
 public class posServiceV3 {
@@ -392,7 +393,7 @@ public class posServiceV3 {
             row.setChargeId(charge.getId());
             String chargeType = resolveChargeType(charge);
             row.setChargeType(chargeType);
-            row.setDescription(buildChargeDescription(charge));
+            row.setDescription(ChargeDescriptionFormatter.format(charge));
             row.setOutstandingAmount(unpaid);
             row.setReferenceDate(resolveReferenceDate(charge));
             row.setPeriodLabel(isCreatedInCurrentBsMonth(charge, currentYear, currentMonth)
@@ -431,27 +432,6 @@ public class posServiceV3 {
             return "ADMINISTRATIVE";
         }
         return "OTHER";
-    }
-
-    private String buildChargeDescription(Charge charge) {
-        if (charge instanceof MeterReadingCharge mc) {
-            return "महसुल: " + mc.getMonth() + "/" + mc.getYear()
-                    + " [" + mc.getConsumptionUnits() + " units]";
-        }
-        if (charge instanceof AdministrativeCharge ac) {
-            return "शुल्क: " + ac.getDescription();
-        }
-        if (charge instanceof PenaltyCharge pc) {
-            Charge source = pc.getSourceCharge();
-            if (source instanceof MeterReadingCharge mc) {
-                return "जरिवाना: महसुल " + mc.getMonth() + "/" + mc.getYear()
-                        + " [" + mc.getConsumptionUnits() + " units]";
-            } else if (source instanceof AdministrativeCharge ac) {
-                return "जरिवाना: शुल्क - " + ac.getDescription();
-            }
-            return "Penalty Charge";
-        }
-        return "Charge #" + charge.getId();
     }
 
     private String resolveReferenceDate(Charge charge) {

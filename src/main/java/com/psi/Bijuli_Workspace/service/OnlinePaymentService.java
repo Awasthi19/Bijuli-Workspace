@@ -13,16 +13,15 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePaymentForKhalti;
-import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.Customer;
 import com.psi.Bijuli_Workspace.model.IdempotencyKey;
-import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.CustomerRepository;
 import com.psi.Bijuli_Workspace.repository.IdempotencyKeyRepository;
 import com.psi.Bijuli_Workspace.service.OnlinePaymentService.ReceiptNotFoundException;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
@@ -168,30 +167,6 @@ public class OnlinePaymentService {
     }
 
     // =====================================================
-    // SHARED HELPERS
-    // =====================================================
-
-    private String buildChargeDescription(Charge charge) {
-        if (charge instanceof MeterReadingCharge mc) {
-            return "Tariff: " + mc.getMonth() + "/" + mc.getYear()
-                    + " [" + mc.getConsumptionUnits() + " units]";
-        } else if (charge instanceof AdministrativeCharge ac) {
-            return "Administrative Charge: " + ac.getDescription();
-        }
-        return "Charge #" + charge.getId();
-    }
-
-    private String buildPenaltyDescription(Charge sourceCharge) {
-        if (sourceCharge instanceof MeterReadingCharge mc) {
-            return "Penalty Charge: Tariff " + mc.getMonth() + "/"
-                    + mc.getYear() + " [" + mc.getConsumptionUnits() + " units]";
-        } else if (sourceCharge instanceof AdministrativeCharge ac) {
-            return "Penalty Charge: Administrative - " + ac.getDescription();
-        }
-        return "Penalty Charge #" + sourceCharge.getId();
-    }
-
-    // =====================================================
     // KHALTI
     // =====================================================
 
@@ -219,7 +194,7 @@ public class OnlinePaymentService {
             if (unpaidAmount.compareTo(BigDecimal.ZERO) <= 0)
                 continue;
 
-            String description = buildChargeDescription(charge);
+            String description = ChargeDescriptionFormatter.format(charge);
 
             PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail detail = new PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail();
             detail.setId(String.valueOf(charge.getId()));
@@ -235,7 +210,7 @@ public class OnlinePaymentService {
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
                     PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail();
                     penaltyDetail.setId("penalty_" + charge.getId());
-                    penaltyDetail.setDescription(buildPenaltyDescription(charge));
+                    penaltyDetail.setDescription(ChargeDescriptionFormatter.formatPenalty(charge));
                     penaltyDetail.setAmount(penalty.setScale(2, RoundingMode.HALF_UP).doubleValue());
                     chargeDetails.add(penaltyDetail);
 

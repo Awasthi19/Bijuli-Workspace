@@ -10,6 +10,7 @@ import com.psi.Bijuli_Workspace.model.Vat;
 import com.psi.Bijuli_Workspace.repository.CreditNoteRepository;
 import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import com.psi.Bijuli_Workspace.utils.NumberGenerator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -138,7 +139,7 @@ public class CreditNoteService {
                 money(originalInvoice.getAmount()),
                 invoiceDate(originalInvoice),
                 bsDate(n.getCreditNoteDate()),
-                "Tariff - " + periodLabel,
+                ChargeDescriptionFormatter.format(originalInvoice),
                 n.getReason());
     }
 
@@ -163,7 +164,7 @@ public class CreditNoteService {
                 n.getReason(), customer == null ? null : customer.getCustomerNo(),
                 customer == null ? null : customer.getAddressEnglish(),
                 String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear()),
-                "Tariff - " + String.format("%02d/%d", originalInvoice.getMonth(), originalInvoice.getYear()),
+                ChargeDescriptionFormatter.format(originalInvoice),
                 originalInvoice.getConsumptionUnits(), "unit", totalReturn,
                 vatPercent, n.isSynced(), n.isExported());
     }

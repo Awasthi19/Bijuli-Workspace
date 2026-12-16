@@ -35,6 +35,7 @@ import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.PaymentMethodRepository;
 import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 
 @Service
 public class AdditionalReportService {
@@ -228,7 +229,7 @@ public class AdditionalReportService {
             ChargePaymentDTO dto = new ChargePaymentDTO();
             dto.setChargeId(charge.getId());
             applyTaxBreakdown(dto, cp.getAmount(), taxBreakdown);
-            dto.setChargeDescription("अन्य शुल्क");
+            dto.setChargeDescription(ChargeDescriptionFormatter.format(charge));
             rows.add(dto);
         }
 
@@ -305,7 +306,7 @@ public class AdditionalReportService {
             case METER_READING -> "महसुल";
             case ADMINISTRATIVE -> "विविध शुल्क";
             case PENALTY -> "जरिवाना";
-            default -> "अन्य शुल्क";
+            default -> throw new IllegalArgumentException("Unsupported charge display type: " + type);
         };
     }
 

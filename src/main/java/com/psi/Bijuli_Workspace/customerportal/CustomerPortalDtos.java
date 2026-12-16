@@ -20,7 +20,7 @@ public final class CustomerPortalDtos {
             String customerName, String tenant, String maskedMobileNumber) {
     }
 
-    public record LoginResponse(String token, String tokenType, long expiresInSeconds, Profile customer) {
+    public record LoginResponse(String token, String tokenType, Long expiresInSeconds, Profile customer) {
     }
 
     public record ConsumptionPoint(int year, int month, int units, int meterReading) {

@@ -4,11 +4,14 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -55,17 +58,22 @@ import com.psi.Bijuli_Workspace.model.Discount;
 import com.psi.Bijuli_Workspace.model.LedgerEntry;
 import com.psi.Bijuli_Workspace.model.MeterReadingCharge;
 import com.psi.Bijuli_Workspace.model.PenaltyCharge;
+import com.psi.Bijuli_Workspace.model.Rate;
+import com.psi.Bijuli_Workspace.model.RateType;
 import com.psi.Bijuli_Workspace.model.Vat;
 import com.psi.Bijuli_Workspace.repository.BranchRepository;
 import com.psi.Bijuli_Workspace.repository.ChargePaymentRepository;
+import com.psi.Bijuli_Workspace.repository.ChargeRepository;
 import com.psi.Bijuli_Workspace.repository.ChargeReportRepository;
 import com.psi.Bijuli_Workspace.repository.DiscountRepository;
 import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.PaymentMethodRepository;
+import com.psi.Bijuli_Workspace.repository.RateRepository;
 import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
 
 @Service
@@ -80,6 +88,9 @@ public class ReportService {
 
     @Autowired
     private ChargePaymentRepository chargePaymentRepository;
+
+    @Autowired
+    private ChargeRepository chargeRepository;
 
     @Autowired
     private PaymentMethodRepository paymentMethodRepository;
@@ -98,6 +109,9 @@ public class ReportService {
 
     @Autowired
     private VatRepository vatRepository;
+
+    @Autowired
+    private RateRepository rateRepository;
 
     private static final DateTimeFormatter ISO_DATE_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE;
 
@@ -539,27 +553,7 @@ public class ReportService {
     }
 
     private String getChargeRemarks(Charge charge) {
-        if (charge instanceof MeterReadingCharge meterCharge) {
-            return "Tariff: " + meterCharge.getMonth() + "/" + meterCharge.getYear()
-                    + " [" + meterCharge.getConsumptionUnits() + " units]";
-        }
-
-        if (charge instanceof PenaltyCharge pc) {
-            Charge source = pc.getSourceCharge();
-            if (source instanceof MeterReadingCharge mrc) {
-                return "Penalty: Tariff " + mrc.getMonth() + "/" + mrc.getYear();
-            }
-            if (source instanceof AdministrativeCharge ac) {
-                return "Penalty: Administrative - " + ac.getDescription();
-            }
-            return "Penalty Charge";
-        }
-
-        if (charge instanceof AdministrativeCharge adminCharge) {
-            return adminCharge.getDescription();
-        }
-
-        return "Charge";
+        return ChargeDescriptionFormatter.format(charge);
     }
 
     private List<CollectorPaymentMethodReportDTO> buildCollectorReport(
@@ -741,8 +735,6 @@ public class ReportService {
         BigDecimal discountAmount = chargeReportRepository
                 .getDiscountSumAmountByDateBetween(yearStartDate, yearEndDate);
 
-        BalanceSummary balanceSummary = ledgerEntryRepository.getSumOfPositiveAndNegativeBalance();
-
         List<MonthlyChargeReportDTO> result = new ArrayList<>();
 
         for (MonthlyRange range : monthRanges) {
@@ -797,8 +789,6 @@ public class ReportService {
         yearlyReport.setIndividualAdministrativeCharges(individualAdministrativeCharges);
         yearlyReport.setDiscountAmount(discountAmount);
 
-        yearlyReport.setBalanceSummary(balanceSummary);
-
         return yearlyReport;
     }
 
@@ -828,6 +818,72 @@ public class ReportService {
 
     public BalanceSummary getBalanceSummary() {
         return ledgerEntryRepository.getSumOfPositiveAndNegativeBalance();
+    }
+
+    public BigDecimal getTotalApplicablePenalty() {
+        List<Charge> unpaidCharges = chargeRepository.findUnpaidPenaltyApplicableCharges().stream()
+                .filter(charge -> charge instanceof MeterReadingCharge || charge instanceof AdministrativeCharge)
+                .toList();
+        if (unpaidCharges.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+
+        List<Long> chargeIds = unpaidCharges.stream().map(Charge::getId).toList();
+        Map<Long, BigDecimal> paidByCharge = new HashMap<>();
+        chargePaymentRepository.sumPaidAmountsBatch(chargeIds).forEach(row ->
+                paidByCharge.put(((Number) row[0]).longValue(), (BigDecimal) row[1]));
+
+        Map<Long, BigDecimal> vatByCharge = new HashMap<>();
+        vatRepository.findVatAmountsByChargeIds(chargeIds).forEach(row ->
+                vatByCharge.put(((Number) row[0]).longValue(), (BigDecimal) row[1]));
+
+        Map<Long, List<Rate>> ratesByCustomerType = new HashMap<>();
+        List<Rate> fallbackRates = null;
+        LocalDateTime now = LocalDateTime.now();
+        BigDecimal totalPenalty = BigDecimal.ZERO;
+
+        for (Charge charge : unpaidCharges) {
+            BigDecimal unpaid = charge.getAmount().subtract(
+                    paidByCharge.getOrDefault(charge.getId(), BigDecimal.ZERO));
+            if (unpaid.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            LocalDateTime assessedFrom = charge instanceof MeterReadingCharge meterCharge
+                    ? meterCharge.getVerifiedDate()
+                    : ((AdministrativeCharge) charge).getCreatedDate();
+            long days = assessedFrom == null ? 0 : ChronoUnit.DAYS.between(assessedFrom, now) + 1;
+
+            Long typeId = charge.getCustomer().getCustomerType() == null
+                    ? null : charge.getCustomer().getCustomerType().getId();
+            List<Rate> applicableRates = typeId == null ? List.of()
+                    : ratesByCustomerType.computeIfAbsent(typeId, ignored ->
+                            rateRepository.findByRateTypeAndCustomerTypeOrderByMinThresholdAsc(
+                                    RateType.PENALTY, charge.getCustomer().getCustomerType()));
+            if (applicableRates.isEmpty()) {
+                if (fallbackRates == null) {
+                    fallbackRates = rateRepository
+                            .getByRateTypeOnlyWithoutCustomerTypeAndAmpereRating(RateType.PENALTY);
+                }
+                applicableRates = fallbackRates;
+            }
+
+            BigDecimal rate = applicableRates.stream()
+                    .filter(candidate -> candidate.getMinThreshold() == null || days >= candidate.getMinThreshold())
+                    .filter(candidate -> candidate.getMaxThreshold() == null || days <= candidate.getMaxThreshold())
+                    .map(Rate::getValue)
+                    .filter(Objects::nonNull)
+                    .findFirst().orElse(BigDecimal.ZERO);
+            BigDecimal penaltyBase = unpaid;
+            if (charge instanceof MeterReadingCharge) {
+                BigDecimal vatAmount = vatByCharge.getOrDefault(charge.getId(), BigDecimal.ZERO);
+                if (vatAmount.compareTo(BigDecimal.ZERO) > 0 && charge.getAmount().compareTo(BigDecimal.ZERO) > 0) {
+                    penaltyBase = unpaid.multiply(charge.getAmount().subtract(vatAmount)
+                            .divide(charge.getAmount(), java.math.MathContext.DECIMAL128));
+                }
+            }
+            totalPenalty = totalPenalty.add(penaltyBase.multiply(rate.divide(BigDecimal.valueOf(100)))
+                    .setScale(0, RoundingMode.HALF_UP));
+        }
+        return totalPenalty;
     }
 
     public UnitConsumptionData getUnitConsumptionByYear(int year, int month) {
@@ -935,7 +991,7 @@ public class ReportService {
                 vatAmount,
                 invoiceTotal,
                 toBs(charge.getUploadDate()),
-                "Tariff: " + periodLabel + " [" + charge.getConsumptionUnits() + " units]",
+                ChargeDescriptionFormatter.format(charge),
                 charge.getPrintCount(),
                 copyLabelFor(charge.getPrintCount()),
                 vatExemptAmount);

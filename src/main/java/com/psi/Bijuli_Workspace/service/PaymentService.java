@@ -4,9 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -28,7 +26,6 @@ import com.psi.Bijuli_Workspace.dto.PaymentDetailDTO;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePayment;
 import com.psi.Bijuli_Workspace.dto.PaymentDetailsForOnlinePaymentForKhalti;
 import com.psi.Bijuli_Workspace.dto.TransactionDTO;
-import com.psi.Bijuli_Workspace.enums.ChargeDisplayType;
 import com.psi.Bijuli_Workspace.model.AdministrativeCharge;
 import com.psi.Bijuli_Workspace.model.Charge;
 import com.psi.Bijuli_Workspace.model.ChargePayment;
@@ -47,6 +44,7 @@ import com.psi.Bijuli_Workspace.repository.LedgerEntryRepository;
 import com.psi.Bijuli_Workspace.repository.ReceiptNumberRepository;
 import com.psi.Bijuli_Workspace.utils.BSDate;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import com.psi.Bijuli_Workspace.utils.DateFormatterUtil;
 import com.psi.Bijuli_Workspace.utils.FonepayCallbackUtil;
 import com.psi.Bijuli_Workspace.utils.LedgerUtils;
@@ -368,44 +366,18 @@ public class PaymentService {
                         }
 
                     } else if (entry.getCharge() != null) {
-                        Object charge = entry.getCharge();
+                        Charge charge = entry.getCharge();
+                        description = ChargeDescriptionFormatter.format(charge);
 
                         if (charge instanceof MeterReadingCharge meterCharge) {
-                            description = "Tariff : " + meterCharge.getMonth() + "/" + meterCharge.getYear()
-                                    + " [" + meterCharge.getConsumptionUnits() + " units]";
                             reference = String.valueOf(meterCharge.getConsumptionUnits());
-
-                            if (meterCharge.isCancelled()) {
-                                description += " (Cancelled)";
-                            }
-
-                        } else if (charge instanceof AdministrativeCharge adminCharge) {
-                            description = "Administrative Charge: " + adminCharge.getDescription();
-
-                            if (adminCharge.isCancelled()) {
-                                description += " (Cancelled)";
-                            }
                         } else if (charge instanceof PenaltyCharge pc) {
-
-                            Charge source = pc.getSourceCharge();
-
-                            if (source instanceof MeterReadingCharge meterCharge) {
-                                description = "Penalty Charge : Tariff "
-                                        + meterCharge.getMonth() + "/"
-                                        + meterCharge.getYear() + " ["
-                                        + meterCharge.getConsumptionUnits() + " units]";
-
-                            } else if (source instanceof AdministrativeCharge adminCharge) {
-                                description = "Penalty Charge : Administrative - "
-                                        + adminCharge.getDescription();
-                            }
-
                             ReceiptNumber pr = pc.getReceiptNumber();
                             reference = (pr != null) ? pr.getName() : "SYSTEM";
+                        }
 
-                            if (pc.isCancelled()) {
-                                description += " (Cancelled)";
-                            }
+                        if (charge.isCancelled()) {
+                            description += " (Cancelled)";
                         }
 
                     }
@@ -501,7 +473,7 @@ public class PaymentService {
                 }
 
                 // Build charge description
-                String description = buildChargeDescription(charge);
+                String description = ChargeDescriptionFormatter.format(charge);
                 BigDecimal chargeAmount = unpaidAmount;
 
                 // Add main charge detail
@@ -523,7 +495,7 @@ public class PaymentService {
                             + ", penalty=" + penalty);
 
                     if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-                        String penaltyDescription = buildPenaltyDescription(charge);
+                        String penaltyDescription = ChargeDescriptionFormatter.formatPenalty(charge);
 
                         PaymentDetailsForOnlinePayment.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePayment.ChargeDetail();
                         penaltyDetail.setId("penalty_" + charge.getId());
@@ -600,7 +572,7 @@ public class PaymentService {
                 continue;
 
             // Build charge description
-            String description = buildChargeDescription(charge);
+            String description = ChargeDescriptionFormatter.format(charge);
             BigDecimal chargeAmount = unpaidAmount;
 
             // Add main charge detail
@@ -617,7 +589,7 @@ public class PaymentService {
                 BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
 
                 if (penalty.compareTo(BigDecimal.ZERO) > 0) {
-                    String penaltyDescription = buildPenaltyDescription(charge);
+                    String penaltyDescription = ChargeDescriptionFormatter.formatPenalty(charge);
 
                     PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail penaltyDetail = new PaymentDetailsForOnlinePaymentForKhalti.ChargeDetail();
                     penaltyDetail.setId("penalty_" + charge.getId());
@@ -642,42 +614,6 @@ public class PaymentService {
         result.setCharges(chargeDetails);
 
         return result;
-    }
-
-    /**
-     * Helper method to build charge description
-     */
-    private String buildChargeDescription(Charge charge) {
-        if (charge instanceof MeterReadingCharge mc) {
-            return "Tariff: " + mc.getMonth() + "/" + mc.getYear()
-                    + " [" + mc.getConsumptionUnits() + " units]";
-        } else if (charge instanceof AdministrativeCharge ac) {
-            return "Administrative Charge: " + ac.getDescription();
-        } else if (charge instanceof PenaltyCharge pc) {
-            // Already-persisted penalty charges (e.g. partially paid, carried over)
-            Charge source = pc.getSourceCharge();
-            if (source instanceof MeterReadingCharge mc) {
-                return "Penalty Charge: Tariff " + mc.getMonth() + "/"
-                        + mc.getYear() + " [" + mc.getConsumptionUnits() + " units]";
-            } else if (source instanceof AdministrativeCharge ac) {
-                return "Penalty Charge: Administrative - " + ac.getDescription();
-            }
-            return "Penalty Charge";
-        }
-        return "Charge #" + charge.getId();
-    }
-
-    /**
-     * Helper method to build penalty description
-     */
-    private String buildPenaltyDescription(Charge sourceCharge) {
-        if (sourceCharge instanceof MeterReadingCharge mc) {
-            return "Penalty Charge: Tariff " + mc.getMonth() + "/"
-                    + mc.getYear() + " [" + mc.getConsumptionUnits() + " units]";
-        } else if (sourceCharge instanceof AdministrativeCharge ac) {
-            return "Penalty Charge: Administrative - " + ac.getDescription();
-        }
-        return "Penalty Charge #" + sourceCharge.getId();
     }
 
     private PenaltyCharge createPenaltyCharge(Customer customer, BigDecimal penalty,
@@ -767,7 +703,6 @@ public class PaymentService {
     private List<ChargePaymentDTO> buildChargeRows(List<ChargePayment> chargePayments, PaidBillDTO paidBill) {
 
         List<ChargePaymentDTO> rows = new ArrayList<>();
-        Map<ChargeDisplayType, BigDecimal> aggregation = new LinkedHashMap<>();
         BigDecimal totalTaxable = BigDecimal.ZERO;
         BigDecimal totalVat = BigDecimal.ZERO;
         BigDecimal totalVatExempt = BigDecimal.ZERO;
@@ -775,7 +710,6 @@ public class PaymentService {
         for (ChargePayment cp : chargePayments) {
 
             Charge charge = cp.getCharge();
-            ChargeDisplayType type = resolveDisplayType(charge);
             VatService.PaymentTaxBreakdown taxBreakdown = vatService.paymentTaxBreakdownOf(charge, cp.getAmount());
             totalTaxable = totalTaxable.add(taxBreakdown.taxableAmount());
             totalVat = totalVat.add(taxBreakdown.vatAmount());
@@ -783,43 +717,16 @@ public class PaymentService {
                 totalVatExempt = totalVatExempt.add(taxBreakdown.vatExemptAmount());
             }
 
-            boolean shouldAggregate = type == ChargeDisplayType.SANRACHANA ||
-                    type == ChargeDisplayType.BIMA ||
-                    type == ChargeDisplayType.METER_READING_PENALTY ||
-                    type == ChargeDisplayType.SANRACHANA_PENALTY;
-
-            if (shouldAggregate) {
-                aggregation.merge(type, cp.getAmount(), BigDecimal::add);
-                continue;
-            }
-
-            // ❌ NOT aggregated → per charge row
+            // Every payment remains a separate row. Charge descriptions are
+            // preserved instead of grouping tenant-specific charge types.
             ChargePaymentDTO dto = new ChargePaymentDTO();
             dto.setChargeId(charge.getId());
             applyTaxBreakdown(dto, cp.getAmount(), taxBreakdown);
 
-            if (charge instanceof MeterReadingCharge mc) {
-                dto.setChargeDescription(
-                        "महसुल : " + mc.getMonth() + "/" + mc.getYear() + " [" + mc.getConsumptionUnits()
-                                + " युनिट]");
-            } else if (charge instanceof AdministrativeCharge ac) {
-                dto.setChargeDescription(ac.getDescription());
-            } else {
-                dto.setChargeDescription("अन्य शुल्क");
-            }
+            dto.setChargeDescription(ChargeDescriptionFormatter.format(charge));
 
             rows.add(dto);
         }
-
-        // ✅ aggregated rows (sanrachana, bima, penalties)
-        aggregation.forEach((type, amount) -> {
-            ChargePaymentDTO dto = new ChargePaymentDTO();
-            dto.setChargeId(null);
-            dto.setChargeDescription(displayLabel(type));
-            applyTaxBreakdown(dto, amount,
-                    new VatService.PaymentTaxBreakdown(BigDecimal.ZERO, BigDecimal.ZERO, amount, null));
-            rows.add(dto);
-        });
 
         setTaxSummary(paidBill, totalTaxable, totalVat, totalVatExempt);
 
@@ -855,55 +762,6 @@ public class PaymentService {
 
     private BigDecimal toMoney(BigDecimal amount) {
         return (amount == null ? BigDecimal.ZERO : amount).setScale(2, RoundingMode.HALF_UP);
-    }
-
-    // ====================================================================
-    // ================== 🔥 MODIFIED METHODS END ==========================
-    // ====================================================================
-    private ChargeDisplayType resolveDisplayType(Charge charge) {
-
-        if (charge instanceof PenaltyCharge pc) {
-            Charge source = pc.getSourceCharge();
-
-            if (source instanceof MeterReadingCharge) {
-                return ChargeDisplayType.METER_READING_PENALTY;
-            }
-
-            if (source instanceof AdministrativeCharge ac) {
-                String desc = ac.getDescription().toLowerCase();
-                if (desc.contains("sanrachana")) {
-                    return ChargeDisplayType.SANRACHANA_PENALTY;
-                }
-            }
-            return ChargeDisplayType.OTHER;
-        }
-
-        if (charge instanceof MeterReadingCharge) {
-            return ChargeDisplayType.METER_READING;
-        }
-
-        if (charge instanceof AdministrativeCharge ac) {
-            String desc = ac.getDescription().toLowerCase();
-            if (desc.contains("sanrachana")) {
-                return ChargeDisplayType.SANRACHANA;
-            }
-            if (desc.contains("bima")) {
-                return ChargeDisplayType.BIMA;
-            }
-        }
-
-        return ChargeDisplayType.OTHER;
-    }
-
-    private String displayLabel(ChargeDisplayType type) {
-        return switch (type) {
-            case SANRACHANA -> "संरचना (समष्टि)";
-            case SANRACHANA_PENALTY -> "जरिवाना : संरचना";
-            case BIMA -> "बीमा (समष्टि)";
-            case METER_READING -> "महसुल (एकत्रित)";
-            case METER_READING_PENALTY -> "जरिवाना : महसुल";
-            default -> "अन्य शुल्क";
-        };
     }
 
 }

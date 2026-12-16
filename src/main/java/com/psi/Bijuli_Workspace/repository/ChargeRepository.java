@@ -21,6 +21,11 @@ public interface ChargeRepository extends JpaRepository<Charge, Long> {
 
     List<Charge> findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(Long customerId);
 
+    @Query("SELECT c FROM Charge c LEFT JOIN FETCH c.customer customer "
+            + "LEFT JOIN FETCH customer.customerType WHERE c.paid = false "
+            + "AND c.cancelled = false AND c.penaltyApplicable = true ORDER BY c.id ASC")
+    List<Charge> findUnpaidPenaltyApplicableCharges();
+
     /**
      * Batch fetch unpaid charges for multiple customers
      * Use JOIN FETCH to avoid lazy loading issues

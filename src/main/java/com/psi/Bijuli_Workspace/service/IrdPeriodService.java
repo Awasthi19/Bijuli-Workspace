@@ -17,6 +17,7 @@ import com.psi.Bijuli_Workspace.repository.CreditNoteRepository;
 import com.psi.Bijuli_Workspace.repository.MeterReadingChargeRepository;
 import com.psi.Bijuli_Workspace.repository.VatRepository;
 import com.psi.Bijuli_Workspace.utils.BSDateConverter;
+import com.psi.Bijuli_Workspace.utils.ChargeDescriptionFormatter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -275,8 +276,7 @@ public class IrdPeriodService {
     }
 
     private String chargeDescription(MeterReadingCharge invoice) {
-        return "Tariff: " + invoice.getMonth() + "/" + invoice.getYear()
-                + " [" + invoice.getConsumptionUnits() + " units]";
+        return ChargeDescriptionFormatter.format(invoice);
     }
 
     private List<IrdSalesReturnRowDTO> salesReturnRows(List<CreditNote> creditNotes) {
@@ -287,7 +287,7 @@ public class IrdPeriodService {
             BigDecimal total = money(note.getTotal());
             return new IrdSalesReturnRowDTO(invoiceDate(invoice), invoice.getInvoiceNumber(),
                     note.getCreditNoteNumber(), customerName(invoice), customerPan(invoice),
-                    "Tariff - " + String.format("%02d/%d", invoice.getMonth(), invoice.getYear()),
+                    ChargeDescriptionFormatter.format(invoice),
                     invoice.getConsumptionUnits(), "unit", taxable, tax, total,
                     total.subtract(taxable).subtract(tax).max(zero()), taxable,
                     money(invoice.getAmount()), invoice.getYear(), invoice.getMonth(),

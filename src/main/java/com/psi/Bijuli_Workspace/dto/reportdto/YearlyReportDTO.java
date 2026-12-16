@@ -11,7 +11,6 @@ public class YearlyReportDTO {
     private List<IndividualAdminChargesDTO> individualAdministrativeCharges;
 
     private BigDecimal discountAmount;
-    private BalanceSummary balanceSummary;
 
     // Constructor
     public YearlyReportDTO() {
@@ -20,14 +19,13 @@ public class YearlyReportDTO {
     public YearlyReportDTO(List<MonthlyChargeReportDTO> monthlyChargeReport,
             List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport,
             List<CancelledChargeDTO> cancelledCharges, List<CancelledReceiptDTO> cancelledReceipts,
-            List<IndividualAdminChargesDTO> individualAdministrativeCharges, BigDecimal discountAmount, BalanceSummary balanceSummary) {
+            List<IndividualAdminChargesDTO> individualAdministrativeCharges, BigDecimal discountAmount) {
         this.monthlyChargeReport = monthlyChargeReport;
         this.collectorPaymentMethodReport = collectorPaymentMethodReport;
         this.cancelledCharges = cancelledCharges;
         this.cancelledReceipts = cancelledReceipts;
         this.individualAdministrativeCharges = individualAdministrativeCharges;
         this.discountAmount = discountAmount;
-        this.balanceSummary = balanceSummary;
     }
 
     // Getters and Setters
@@ -77,14 +75,6 @@ public class YearlyReportDTO {
 
     public void setDiscountAmount(BigDecimal discountAmount) {
         this.discountAmount = discountAmount;
-    }
-
-    public BalanceSummary getBalanceSummary() {
-        return balanceSummary;
-    }
-
-    public void setBalanceSummary(BalanceSummary balanceSummary) {
-        this.balanceSummary = balanceSummary;
     }
 
 }

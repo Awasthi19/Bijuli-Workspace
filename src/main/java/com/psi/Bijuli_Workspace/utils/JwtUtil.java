@@ -13,8 +13,6 @@ import io.jsonwebtoken.SignatureAlgorithm;
 @Component
 public class JwtUtil {
 
-    public static final long CUSTOMER_TOKEN_TTL_SECONDS = 3600;
-
     private String SECRET_KEY = "xJExMjM0NWZkYjYwZTJlN2JhY2FkOTBlMTZlOGZkYmI4ZDZlMWEyMjRhNjJhMjdhMWE3ZTZhZjIzMTMyZDJjOTI0ODI="; // Use a strong, secure key
 
     // Generate JWT token with userId and username
@@ -46,7 +44,6 @@ public class JwtUtil {
                 .setClaims(claims)
                 .setSubject("customer:" + customerId)
                 .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + CUSTOMER_TOKEN_TTL_SECONDS * 1000))
                 .signWith(SignatureAlgorithm.HS256, SECRET_KEY)
                 .compact();
     }

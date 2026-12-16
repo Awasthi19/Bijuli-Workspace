@@ -7,6 +7,7 @@ import java.util.List;
 public class DashboardData {
     private BigDecimal advance; // Positive balance
     private BigDecimal due; // Negative balance (as positive amount owed)
+    private BigDecimal applicablePenalty;
     private Long totalCustomers;
     private Long totalUnitConsumption;
     private List<Long> monthlyUnitConsumption;
@@ -22,6 +23,10 @@ public class DashboardData {
         return due;
     }
 
+    public BigDecimal getApplicablePenalty() {
+        return applicablePenalty;
+    }
+
     public Long getTotalCustomers() {
         return totalCustomers;
     }
@@ -33,6 +38,10 @@ public class DashboardData {
 
     public void setDue(BigDecimal due) {
         this.due = due;
+    }
+
+    public void setApplicablePenalty(BigDecimal applicablePenalty) {
+        this.applicablePenalty = applicablePenalty;
     }
 
     public void setTotalCustomers(Long totalCustomers) {
