@@ -7,6 +7,7 @@ public class ReportDTO {
     private List<DailyChargeReportDTO> dailyChargeReport;
     private List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport;
     private List<IndividualAdminChargesDTO> individualAdministrativeCharges;
+    private List<CancelledReceiptDTO> cancelledReceipts;
 
     private BigDecimal discountAmount;
 
@@ -39,6 +40,13 @@ public class ReportDTO {
     }
     public void setIndividualAdministrativeCharges(List<IndividualAdminChargesDTO> individualAdministrativeCharges) {
         this.individualAdministrativeCharges = individualAdministrativeCharges;
+    }
+
+    public List<CancelledReceiptDTO> getCancelledReceipts() {
+        return cancelledReceipts;
+    }
+    public void setCancelledReceipts(List<CancelledReceiptDTO> cancelledReceipts) {
+        this.cancelledReceipts = cancelledReceipts;
     }
 
     public BigDecimal getDiscountAmount() {

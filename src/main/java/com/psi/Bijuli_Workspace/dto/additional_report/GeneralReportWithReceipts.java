@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.psi.Bijuli_Workspace.dto.PaidBillDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CollectorPaymentMethodReportDTO;
+import com.psi.Bijuli_Workspace.dto.reportdto.CancelledReceiptDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.IndividualAdminChargesDTO;
 
 
@@ -21,6 +22,7 @@ public class GeneralReportWithReceipts {
     private List<CollectorPaymentMethodReportDTO> collectorPaymentMethodReport;
     private List<IndividualAdminChargesDTO> individualAdministrativeCharges;
     private BigDecimal discountAmount;
+    private List<CancelledReceiptDTO> cancelledReceipts;
     
     // Getters and setters...
 
@@ -71,6 +73,13 @@ public class GeneralReportWithReceipts {
     }
     public void setDiscountAmount(BigDecimal discountAmount) {
         this.discountAmount = discountAmount;
+    }
+
+    public List<CancelledReceiptDTO> getCancelledReceipts() {
+        return cancelledReceipts;
+    }
+    public void setCancelledReceipts(List<CancelledReceiptDTO> cancelledReceipts) {
+        this.cancelledReceipts = cancelledReceipts;
     }
     
 

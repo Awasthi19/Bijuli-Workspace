@@ -125,13 +125,14 @@ public class PrinterSettings {
         private Integer copies;
         private String duplexMode;
         private Boolean printSilent;
+        private String receiptTemplateId;
 
         public Settings() {
         }
 
         public Settings(String printerName, String paperSize, Double customWidthMm,
                 Double customHeightMm, String orientation, String colorMode,
-                Integer copies, String duplexMode, Boolean printSilent) {
+                Integer copies, String duplexMode, Boolean printSilent, String receiptTemplateId) {
             this.printerName = printerName;
             this.paperSize = paperSize;
             this.customWidthMm = customWidthMm;
@@ -141,10 +142,11 @@ public class PrinterSettings {
             this.copies = copies;
             this.duplexMode = duplexMode;
             this.printSilent = printSilent;
+            this.receiptTemplateId = receiptTemplateId;
         }
 
         public static Settings defaults() {
-            return new Settings("", "A4", 80D, 200D, "portrait", "color", 1, "simplex", true);
+            return new Settings("", "A4", 80D, 200D, "portrait", "color", 1, "simplex", true, "classic");
         }
 
         public String getPrinterName() {
@@ -217,6 +219,14 @@ public class PrinterSettings {
 
         public void setPrintSilent(Boolean printSilent) {
             this.printSilent = printSilent;
+        }
+
+        public String getReceiptTemplateId() {
+            return receiptTemplateId;
+        }
+
+        public void setReceiptTemplateId(String receiptTemplateId) {
+            this.receiptTemplateId = receiptTemplateId;
         }
     }
 }

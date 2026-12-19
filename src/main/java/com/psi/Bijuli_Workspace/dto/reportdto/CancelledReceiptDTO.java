@@ -9,8 +9,10 @@ import java.time.LocalDateTime;
 public interface CancelledReceiptDTO {
     Long getReceipt_id();
     String getReceipt_name();
+    LocalDateTime getOriginal_date();
     LocalDateTime getCancelled_date();
     Long getCustomer_id();
+    String getCustomer_no();
     String getCustomer_name();
     BigDecimal getTotal_credited_amount();
 }

@@ -404,22 +404,28 @@ public interface ChargeReportRepository extends JpaRepository<Charge, Long> {
             SELECT
                 rn.id AS receipt_id,
                 rn.name AS receipt_name,
+                MIN(original_payment.date) AS original_date,
                 rn.cancelled_date AS cancelled_date,
                 cust.id AS customer_id,
+                cust.customer_no AS customer_no,
                 cust.customers_name_english AS customer_name,
-                SUM(le.credit) AS total_credited_amount
+                SUM(original_payment.credit) AS total_credited_amount
             FROM
                 receipt_number rn
-            LEFT JOIN
-                ledger_entry le ON rn.id = le.receipt_number_id
-            LEFT JOIN
-                customer cust ON le.customer_id = cust.id
+            JOIN
+                ledger_entry original_payment
+                    ON rn.id = original_payment.receipt_number_id
+                   AND original_payment.credit > 0
+                   AND original_payment.date < :startDate
+            JOIN
+                customer cust ON original_payment.customer_id = cust.id
             WHERE
                 rn.cancelled = true
                 AND rn.cancelled_date >= :startDate
-                AND rn.cancelled_date <= DATE(:endDate) + INTERVAL '1 day'
+                AND rn.cancelled_date < DATE(:endDate) + INTERVAL '1 day'
             GROUP BY
-                rn.id, rn.name, rn.cancelled_date, cust.id, cust.customers_name_english
+                rn.id, rn.name, rn.cancelled_date, cust.id,
+                cust.customer_no, cust.customers_name_english
             ORDER BY
                 rn.cancelled_date
             """, nativeQuery = true)

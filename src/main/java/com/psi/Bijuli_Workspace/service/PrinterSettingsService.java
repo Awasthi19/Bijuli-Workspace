@@ -93,11 +93,13 @@ public class PrinterSettingsService {
         Double customWidthMm = normalized.getCustomWidthMm() == null ? 80D : normalized.getCustomWidthMm();
         Double customHeightMm = normalized.getCustomHeightMm() == null ? 200D : normalized.getCustomHeightMm();
         Boolean printSilent = normalized.getPrintSilent() == null ? true : normalized.getPrintSilent();
+        String receiptTemplateId = defaultValue(normalized.getReceiptTemplateId(), "classic");
 
         requireOneOf("paperSize", paperSize, List.of("A4", "Custom"));
         requireOneOf("orientation", orientation, List.of("portrait", "landscape"));
         requireOneOf("colorMode", colorMode, List.of("color", "grayscale"));
         requireOneOf("duplexMode", duplexMode, List.of("simplex", "shortEdge", "longEdge"));
+        requireOneOf("receiptTemplateId", receiptTemplateId, List.of("classic", "a5-compact", "a5-detailed"));
 
         if (copies < 1 || copies > 99) {
             throw new IllegalArgumentException("copies must be an integer from 1 to 99");
@@ -106,7 +108,7 @@ public class PrinterSettingsService {
         requirePositiveNumber("customHeightMm", customHeightMm);
 
         return new Settings(printerName, paperSize, customWidthMm, customHeightMm,
-                orientation, colorMode, copies, duplexMode, printSilent);
+                orientation, colorMode, copies, duplexMode, printSilent, receiptTemplateId);
     }
 
     private static String defaultValue(String value, String defaultValue) {

@@ -643,6 +643,7 @@ public class ReportService {
 
         ReportDTO reportDTO = new ReportDTO(dailyChargeReportDTOs, collectorPaymentMethodReport,
                 individualAdministrativeCharges, discountAmount);
+        reportDTO.setCancelledReceipts(chargeReportRepository.findCancelledReceipts(startDate, endDate));
         return reportDTO;
     }
 

@@ -152,6 +152,7 @@ public class AdditionalReportService {
         report.setEndDate(endDate);
         report.setTotalReceipts(paidBills.size());
         report.setTotalAmount(calculateTotalAmount(paidBills));
+        report.setCancelledReceipts(chargeReportRepository.findCancelledReceipts(startDate, endDate));
 
         // Fetch additional report data
         List<CollectorPaymentRawDTO> rawRows = chargeReportRepository
