@@ -197,13 +197,13 @@ public class CustomerPortalService {
 
             String paymentDate = DateFormatterUtil.formatToBSWithTime(charge.getCreatedDate());
             rows.add(new StatementRow("UNPAID_CHARGE", null, null, paymentDate, charge.getId(),
-                    chargeType(charge), ChargeDescriptionFormatter.format(charge), unpaidAmount, null));
+                    chargeType(charge), ChargeDescriptionFormatter.format(charge), unpaidAmount));
 
             if (charge.isPenaltyApplicable()) {
                 BigDecimal penalty = ledgerUtils.calculatePenaltyOnOutstandingAmount(charge);
                 if (penalty.signum() > 0) {
                     rows.add(new StatementRow("UNPAID_PENALTY", null, null, paymentDate, charge.getId(),
-                            "PENALTY", ChargeDescriptionFormatter.formatPenalty(charge), penalty, null));
+                            "PENALTY", ChargeDescriptionFormatter.formatPenalty(charge), penalty));
                 }
             }
         }
@@ -235,7 +235,7 @@ public class CustomerPortalService {
         Charge charge = payment.getCharge();
         return new StatementRow("PAID_CHARGE", entry.getReceiptNumber().getId(),
                 entry.getReceiptNumber().getName(), DateFormatterUtil.formatToBSWithTime(entry.getDate()), charge.getId(),
-                chargeType(charge), ChargeDescriptionFormatter.format(charge), payment.getAmount(), null);
+                chargeType(charge), ChargeDescriptionFormatter.format(charge), payment.getAmount());
     }
 
     private static List<StatementRow> receiptLines(LedgerEntry entry, List<ChargePayment> payments) {
@@ -247,7 +247,7 @@ public class CustomerPortalService {
         if (entry.getCredit().compareTo(allocated) > 0) {
             rows.add(new StatementRow("ADVANCE_CREDIT", entry.getReceiptNumber().getId(),
                     entry.getReceiptNumber().getName(), DateFormatterUtil.formatToBSWithTime(entry.getDate()), null,
-                    null, "Advance credit", entry.getCredit().subtract(allocated), null));
+                    null, "Advance credit", entry.getCredit().subtract(allocated)));
         }
         return rows;
     }
@@ -255,7 +255,7 @@ public class CustomerPortalService {
     private static StatementRow receiptRow(LedgerEntry entry) {
         return new StatementRow("RECEIPT", entry.getReceiptNumber().getId(),
                 entry.getReceiptNumber().getName(), DateFormatterUtil.formatToBSWithTime(entry.getDate()), null,
-                null, null, entry.getCredit(), entry.getReceiptNumber().getReceiptBalance(entry.getBalance()));
+                null, null, entry.getCredit());
     }
 
     private static String chargeType(Charge charge) {

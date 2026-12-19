@@ -1,6 +1,7 @@
 // ChargeRepository.java
 package com.psi.Bijuli_Workspace.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +21,15 @@ public interface ChargeRepository extends JpaRepository<Charge, Long> {
     java.util.Optional<Charge> findByIdForUpdate(@Param("id") Long id);
 
     List<Charge> findByCustomerIdAndPaidFalseAndCancelledFalseOrderByIdAsc(Long customerId);
+
+    List<Charge> findByCustomerIdAndPaidFalseAndCancelledFalseAndCreatedDateBetweenOrderByIdAsc(
+            Long customerId, LocalDateTime startDate, LocalDateTime endDate);
+
+    List<Charge> findByCustomerIdAndPaidFalseAndCancelledFalseAndCreatedDateGreaterThanEqualOrderByIdAsc(
+            Long customerId, LocalDateTime startDate);
+
+    List<Charge> findByCustomerIdAndPaidFalseAndCancelledFalseAndCreatedDateLessThanEqualOrderByIdAsc(
+            Long customerId, LocalDateTime endDate);
 
     @Query("SELECT c FROM Charge c LEFT JOIN FETCH c.customer customer "
             + "LEFT JOIN FETCH customer.customerType WHERE c.paid = false "

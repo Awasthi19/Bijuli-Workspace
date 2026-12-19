@@ -162,6 +162,9 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
        @Query("SELECT c FROM Customer c WHERE c.active = true")
        List<Customer> findAllActiveCustomers();
 
+       @Query("SELECT c FROM Customer c WHERE c.active = true AND c.zone.id = :zoneId")
+       List<Customer> findAllActiveCustomersByZoneId(@Param("zoneId") Long zoneId);
+
        @Query("SELECT c FROM Customer c WHERE c.active = false")
        List<Customer> findAllInactiveCustomers();
 

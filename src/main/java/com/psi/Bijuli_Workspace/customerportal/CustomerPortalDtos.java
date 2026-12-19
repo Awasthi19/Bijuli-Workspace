@@ -37,7 +37,7 @@ public final class CustomerPortalDtos {
 
     public record StatementRow(String rowType, Long receiptId, String receiptNumber,
             String paymentDate, Long chargeId, String chargeType, String chargeName,
-            BigDecimal amount, BigDecimal balanceAfterPayment) {
+            BigDecimal amount) {
     }
 
     public record Statement(int page, int size, long totalReceipts, int totalPages,

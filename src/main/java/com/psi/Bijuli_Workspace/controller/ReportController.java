@@ -25,6 +25,7 @@ import com.psi.Bijuli_Workspace.dto.DashboardData;
 import com.psi.Bijuli_Workspace.dto.CancelledInvoiceResponse;
 import com.psi.Bijuli_Workspace.dto.additional_report.GeneralReportWithReceipts;
 import com.psi.Bijuli_Workspace.dto.reportdto.BalanceSummary;
+import com.psi.Bijuli_Workspace.dto.reportdto.AdminStatementDtos.Statement;
 import com.psi.Bijuli_Workspace.dto.reportdto.ChargedReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.CustomerDueDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.DailyReceiptDetailDTO;
@@ -39,6 +40,7 @@ import com.psi.Bijuli_Workspace.dto.reportdto.VatIssuedReportDTO;
 import com.psi.Bijuli_Workspace.dto.reportdto.YearlyReportDTO;
 import com.psi.Bijuli_Workspace.model.Branch;
 import com.psi.Bijuli_Workspace.service.AdditionalReportService;
+import com.psi.Bijuli_Workspace.service.AdminStatementService;
 import com.psi.Bijuli_Workspace.service.CustomerService;
 import com.psi.Bijuli_Workspace.service.MeterRankingService;
 import com.psi.Bijuli_Workspace.service.ReportService;
@@ -67,6 +69,9 @@ public class ReportController {
     @Autowired
     private TaxInvoiceService taxInvoiceService;
 
+    @Autowired
+    private AdminStatementService adminStatementService;
+
     @GetMapping("/meter-reading")
     public ResponseEntity<Page<MeterReadingDTO>> getMeterReadings(
             @RequestParam Long customerId,
@@ -91,6 +96,17 @@ public class ReportController {
             @PageableDefault(size = 12, sort = { "date", "id" }, direction = Sort.Direction.DESC) Pageable pageable) {
         Page<LedgerReportDTO> page = reportService.getLedgerDetails(customerId, startDate, endDate, pageable);
         return ResponseEntity.ok(page);
+    }
+
+    @GetMapping("/statement")
+    public ResponseEntity<Statement> getStatement(
+            @RequestParam Long customerId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        return ResponseEntity.ok(adminStatementService.statement(
+                customerId, page, size, startDate, endDate));
     }
 
     @GetMapping("/ledger/by-year")

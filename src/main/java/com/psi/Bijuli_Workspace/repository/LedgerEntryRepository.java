@@ -79,6 +79,52 @@ public interface LedgerEntryRepository extends JpaRepository<LedgerEntry, Long> 
             """)
     Page<LedgerEntry> findCustomerReceiptEntries(@Param("customerId") Long customerId, Pageable pageable);
 
+    @Query(value = """
+            SELECT le FROM LedgerEntry le JOIN FETCH le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+              AND le.date BETWEEN :startDate AND :endDate
+            ORDER BY le.date DESC, le.id DESC
+            """, countQuery = """
+            SELECT COUNT(le) FROM LedgerEntry le JOIN le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+              AND le.date BETWEEN :startDate AND :endDate
+            """)
+    Page<LedgerEntry> findCustomerReceiptEntriesByDateBetween(
+            @Param("customerId") Long customerId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate,
+            Pageable pageable);
+
+    @Query(value = """
+            SELECT le FROM LedgerEntry le JOIN FETCH le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+              AND le.date >= :startDate
+            ORDER BY le.date DESC, le.id DESC
+            """, countQuery = """
+            SELECT COUNT(le) FROM LedgerEntry le JOIN le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+              AND le.date >= :startDate
+            """)
+    Page<LedgerEntry> findCustomerReceiptEntriesByDateGreaterThanEqual(
+            @Param("customerId") Long customerId,
+            @Param("startDate") LocalDateTime startDate,
+            Pageable pageable);
+
+    @Query(value = """
+            SELECT le FROM LedgerEntry le JOIN FETCH le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+              AND le.date <= :endDate
+            ORDER BY le.date DESC, le.id DESC
+            """, countQuery = """
+            SELECT COUNT(le) FROM LedgerEntry le JOIN le.receiptNumber rn
+            WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0
+              AND le.date <= :endDate
+            """)
+    Page<LedgerEntry> findCustomerReceiptEntriesByDateLessThanEqual(
+            @Param("customerId") Long customerId,
+            @Param("endDate") LocalDateTime endDate,
+            Pageable pageable);
+
     @Query("""
             SELECT COALESCE(SUM(le.credit), 0) FROM LedgerEntry le JOIN le.receiptNumber rn
             WHERE le.customer.id = :customerId AND rn.cancelled = false AND le.credit > 0

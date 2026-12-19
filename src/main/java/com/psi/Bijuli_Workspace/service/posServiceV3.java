@@ -86,7 +86,7 @@ public class posServiceV3 {
     private BranchService branchService;
 
     public PosV3DownloadDataDTO getDownloadSnapshot() throws Exception {
-        return getDownloadSnapshotInternal(true, false, false);
+        return getDownloadSnapshotInternal(true, false, false, null);
     }
 
     /**
@@ -95,11 +95,15 @@ public class posServiceV3 {
      * Nepali name and always includes meter-reading context.
      */
     public PosV3DownloadDataDTO getDownloadSnapshotV4() throws Exception {
-        return getDownloadSnapshotInternal(false, true, true);
+        return getDownloadSnapshotV4(null);
+    }
+
+    public PosV3DownloadDataDTO getDownloadSnapshotV4(Long zoneId) throws Exception {
+        return getDownloadSnapshotInternal(false, true, true, zoneId);
     }
 
     private PosV3DownloadDataDTO getDownloadSnapshotInternal(boolean includePositiveBalanceCustomers,
-            boolean includeNepaliNames, boolean includeMeterContextForAllCustomers) throws Exception {
+            boolean includeNepaliNames, boolean includeMeterContextForAllCustomers, Long zoneId) throws Exception {
         BSDate bsDate = BSDateConverter.getCurrentBSDate();
         int newYear = bsDate.getBsYear();
         int newMonth = bsDate.getBsMonth();
@@ -118,7 +122,9 @@ public class posServiceV3 {
         Set<Long> meterReadingCustomerIds = previousReadingMap.keySet();
 
         Set<Long> allCustomerIds = new java.util.HashSet<>();
-        allCustomerIds.addAll(meterReadingCustomerIds);
+        if (zoneId == null) {
+            allCustomerIds.addAll(meterReadingCustomerIds);
+        }
         List<Customer> activeCustomers = null;
         if (includePositiveBalanceCustomers) {
             // v3 also includes customers who still owe money after their
@@ -127,7 +133,9 @@ public class posServiceV3 {
         } else {
             // v4 deliberately has no positive-ledger filter: include every
             // active customer, regardless of payment state or reading state.
-            activeCustomers = customerRepository.findAllActiveCustomers();
+            activeCustomers = zoneId == null
+                    ? customerRepository.findAllActiveCustomers()
+                    : customerRepository.findAllActiveCustomersByZoneId(zoneId);
             allCustomerIds.addAll(activeCustomers.stream()
                     .map(Customer::getId)
                     .collect(Collectors.toSet()));
