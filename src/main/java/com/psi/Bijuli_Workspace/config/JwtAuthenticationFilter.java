@@ -37,6 +37,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain)
             throws ServletException, IOException {
 
+        TenantContext.clear();
+        try {
+            filterRequest(request, response, filterChain);
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private void filterRequest(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
         String authorizationHeader = request.getHeader("Authorization");
 
         // The public login must use only the tenant supplied in its request body.

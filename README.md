@@ -1,5 +1,12 @@
 # Bijuli Workspace
 
+Inventory backend and frontend API guide: [docs/inventory-frontend.md](docs/inventory-frontend.md).
+Inventory reporting endpoints and response shapes: [docs/inventory-reports.md](docs/inventory-reports.md).
+
+## Inventory references
+
+The backend now generates party codes (`PTY-0001`) and product codes (`PRD-0001`); they are not create/update request fields and do not reset. Sales, purchase, receipt, payment, return, and opening references use fiscal-year counters, for example `INV-HA-0001`, `PUR-HA-0001`, and `RC-HA-0001`. Four digits are a minimum width, so values grow naturally after `9999`. Existing record references are retained. Run [inventory-number-counters.sql](src/main/resources/db/inventory-number-counters.sql) once in each deployment to create the tenant-local counter table.
+
 # RUN
 
 ```bash
